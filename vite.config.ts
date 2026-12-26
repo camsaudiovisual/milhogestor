@@ -69,6 +69,13 @@ function politicaDeSeguranca(supabase = ""): Plugin {
   }
 }
 
+/** O tema é escolhido no script. Esperar por ele evita um clarão antes da tela escura. */
+const esperarTema: Plugin = {
+  name: "milhogestor-esperar-tema",
+  apply: "build",
+  transformIndexHtml: { order: "post", handler: (html) => html.replace('<script type="module"', '<script type="module" blocking="render"') },
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }) => {
   const android = mode === "android"
@@ -84,7 +91,7 @@ export default defineConfig(({ command, mode }) => {
   return {
     base,
     envDir: semConta ? false : raiz,
-    plugins: [react(), tailwindcss(), !android && semInternet(base), politicaDeSeguranca(nuvem ? origemDoSupabase(env.VITE_SUPABASE_URL) : "")],
+    plugins: [react(), tailwindcss(), esperarTema, !android && semInternet(base), politicaDeSeguranca(nuvem ? origemDoSupabase(env.VITE_SUPABASE_URL) : "")],
     resolve: { alias: { "@": resolve(raiz, "./src") } },
     build: {
       chunkSizeWarningLimit: 900,

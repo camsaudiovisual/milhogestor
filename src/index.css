@@ -4,7 +4,7 @@
 @import "@fontsource-variable/figtree";
 @import "./movimento.css";
 
-/* O app só tem tema claro, melhor para ler no sol. A variante fica porque os componentes do shadcn a usam. */
+/* Abre claro, melhor para ler no sol. O botão de lib/tema.ts põe .dark no html, e os avisos usam .dark sempre. */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -37,7 +37,9 @@
   --color-milho-claro: var(--milho-claro);
   --color-terra: var(--terra);
   --color-mata: var(--mata);
-  --shadow-papel: 0 1px 3px #0b36200a, 0 5px 16px -6px #0b362010, 0 0 0 1px #0b36200b;
+  --color-tinta: var(--tinta);
+  --color-titulo: var(--titulo);
+  --shadow-papel: var(--sombra-papel);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -56,7 +58,10 @@
   --folha: #159447; /* 3,9:1 no branco: só ícones, gráficos e texto grande */
   --milho: #ffc928; /* sempre com texto escuro por cima */
   --milho-claro: #fff6d9;
+  --tinta: #112c20; /* texto sobre o amarelo, igual nos dois temas */
   --terra: #8a4b14; /* gastos nos gráficos */
+  --planta: #075b25; /* folhas escuras dos desenhos */
+  --titulo: var(--mata);
 
   --background: #f3f5f3;
   --foreground: #112c20;
@@ -80,7 +85,42 @@
   --lateral: var(--mata);
   --lateral-realce: var(--verde-escuro);
   --lateral-texto: #e1f0e6;
+  --sombra-papel: 0 1px 3px #0b36200a, 0 5px 16px -6px #0b362010, 0 0 0 1px #0b36200b;
+  --sombra-barra: 0 3px 20px #0a321b1f, 0 0 0 1px #0a321b0e;
   --radius: 0.6875rem;
+}
+
+.dark {
+  color-scheme: only dark;
+
+  --folha: #4cc57a;
+  --milho-claro: #3a2f0f;
+  --terra: #d99155;
+  --planta: #2fae60;
+  --titulo: #ecf6ef;
+
+  --background: #0b130e;
+  --foreground: #e6efe9;
+  --card: #151f19;
+  --card-foreground: var(--foreground);
+  --popover: #1b2720;
+  --popover-foreground: var(--foreground);
+  --primary: #7ed99a;
+  --primary-hover: #9be6b1;
+  --primary-foreground: #07250f;
+  --secondary: #1f3828;
+  --secondary-foreground: #a5e8b9;
+  --muted: #223029;
+  --muted-foreground: #a6b8ac;
+  --accent: var(--secondary);
+  --accent-foreground: var(--secondary-foreground);
+  --destructive: #ff9d8a;
+  --border: #29372f;
+  --input: #6f8377;
+  --ring: #8be0a5;
+  --lateral: #0a2417;
+  --sombra-papel: 0 0 0 1px #ffffff0f;
+  --sombra-barra: 0 6px 24px #00000080, 0 0 0 1px #ffffff1a;
 }
 
 @layer base {
@@ -177,7 +217,7 @@
 }
 
 .valor-safra {
-  font-size: clamp(1.5rem, 8.5cqi, 2.25rem);
+  font-size: clamp(1.75rem, 10cqi, 2.75rem);
   overflow-wrap: anywhere;
   max-width: 70%;
 }
@@ -186,7 +226,11 @@
   color: white;
 }
 
-.valor-safra > span > span {
+.valor-safra .centavos {
+  font-size: 0.6em;
+}
+
+.valor-safra > span > span:not(.centavos) {
   display: block;
   font-size: 1rem;
   letter-spacing: 0;
@@ -217,6 +261,12 @@
 }
 
 @container tela (width < 23rem) {
+  /* De ponta a ponta, para cada dia continuar fácil de tocar. */
+  .semana {
+    margin-inline: -1rem;
+    padding-inline: 2px;
+    border-radius: 0;
+  }
   .atalho {
     font-size: 0.8125rem;
     overflow-wrap: anywhere;
@@ -349,7 +399,7 @@
 
 .barra > div {
   pointer-events: auto;
-  box-shadow: 0 3px 20px #0a321b1f, 0 0 0 1px #0a321b0e;
+  box-shadow: var(--sombra-barra);
 }
 
 /* Com duas escolhas, reservar espaço para o nome da safra no celular. */

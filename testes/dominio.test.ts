@@ -12,7 +12,7 @@ import {
   resumo,
   sementesPorMetro,
 } from "../src/dominio/calculos.ts"
-import { anoAgricola, atraso, dataBR, diasEntre, dinheiro, epocaDoMes, hoje, lerNumero, paraCampo, quando, quantia, somarDias } from "../src/dominio/formato.ts"
+import { anoAgricola, atraso, dataBR, diasEntre, dinheiro, epocaDoMes, hoje, lerNumero, paraCampo, quando, quantia, semanaDe, somarDias } from "../src/dominio/formato.ts"
 import { avisoDoCampo, lerCampos } from "../src/dominio/formulario.ts"
 import type { Campo } from "../src/dominio/formulario.ts"
 import { montarRelatorio, RELATORIOS } from "../src/dominio/relatorios.ts"
@@ -200,6 +200,8 @@ test("TST-DOM-10 datas não mudam de dia com o fuso", () => {
   assert.equal(somarDias("2026-12-31", 1), "2027-01-01")
   assert.equal(diasEntre("2026-10-01", "2027-02-04"), 126)
   assert.equal(dataBR("2026-12-26"), "26/12/2026")
+  const virada = ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"]
+  for (const dia of [virada[0], virada[4], virada[6]]) assert.deepEqual(semanaDe(dia), virada)
   assert.deepEqual([quando("2026-12-27", "2026-12-26"), quando("2026-12-20", "2026-12-26")], ["amanhã", "há 6 dias"])
   assert.deepEqual([anoAgricola("2026-12-26"), anoAgricola("2027-02-01"), anoAgricola("2027-07-01")], ["2026/2027", "2026/2027", "2027/2028"])
 })

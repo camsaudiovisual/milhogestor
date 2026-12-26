@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Alert02Icon, ArrowRight01Icon, CheckmarkCircle02Icon, Coins01Icon, InformationCircleIcon } from "@hugeicons/core-free-icons"
 import { cn } from "cn"
-import { Barras, GraficoAcumulado } from "@/components/graficos"
+import { Barras, GraficoAcumulado, Segmentos } from "@/components/graficos"
 import { ICONES_DIARIO } from "@/components/icones-diario"
 import { Milharal } from "@/components/milharal"
 import { Pagina } from "@/components/pagina"
@@ -20,7 +20,7 @@ import type { TipoDiario } from "@/dominio/tipos"
 import { useTelaLarga } from "@/lib/hooks"
 import { enderecoDe, Link } from "@/lib/rotas"
 import { marcarComoFeita } from "./diario"
-import { FaltaParaEstimar, Resultado } from "./financeiro"
+import { FaltaParaEstimar, Resultado, Valor } from "./financeiro"
 
 function Secao({ titulo, rota, verTudo, className, children }: { titulo: string; rota?: string; verTudo?: string; className?: string; children: ReactNode }) {
   return (
@@ -42,7 +42,7 @@ function Secao({ titulo, rota, verTudo, className, children }: { titulo: string;
 }
 
 const ALERTA = {
-  grave: { icone: Alert02Icon, cor: "bg-destructive text-white" },
+  grave: { icone: Alert02Icon, cor: "bg-destructive text-card" },
   atencao: { icone: Alert02Icon, cor: "bg-milho-claro text-foreground" },
   lembrete: { icone: InformationCircleIcon, cor: "bg-secondary text-primary" },
 }
@@ -89,7 +89,7 @@ function PrimeirosPassos() {
         <ol className="passos mt-3">
           {passos.map((p, i) => (
             <li key={p.rota} aria-current={i === atual ? "step" : undefined} className="relative flex min-h-16 items-center gap-3 py-2 leading-snug">
-              <span className={cn("relative grid size-8 shrink-0 place-items-center rounded-full font-bold ring-4 ring-card", p.feito ? "bg-secondary text-primary" : i === atual ? "bg-milho" : "bg-muted text-muted-foreground")}>
+              <span className={cn("relative grid size-8 shrink-0 place-items-center rounded-full font-bold ring-4 ring-card", p.feito ? "bg-secondary text-primary" : i === atual ? "bg-milho text-tinta" : "bg-muted text-muted-foreground")}>
                 {p.feito ? <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={2} className="size-5" aria-label="Feito" /> : i + 1}
               </span>
               <span className="min-w-0 flex-1">
@@ -158,15 +158,26 @@ export function Painel() {
   )
 
   const resultado = safra && (
-    <Card className="resumo-safra gap-0 pt-0">
-      <CardContent className="saldo relative isolate overflow-hidden bg-mata py-4 text-white @5xl/app:py-5">
+    <Card className="resumo-safra gap-0 rounded-[1.75rem] pt-0">
+      <CardContent className="saldo relative isolate overflow-hidden bg-mata py-5 text-white @5xl/app:py-6">
         <Milharal />
         <h2 className="text-[0.9375rem] leading-snug font-medium tracking-normal text-[#e1f0e6]">{r.resultadoEstimado != null ? "Resultado estimado da safra" : "Gastos acumulados na safra"}</h2>
         <p key={`${safra.id}-${fazenda?.id}`} className="valor-safra mt-1 leading-tight font-bold tracking-[-0.04em]">
-          {r.resultadoEstimado != null ? <Resultado valor={r.resultadoEstimado} /> : <span className="tabular-nums">{dinheiro(r.gastos)}</span>}
+          {r.resultadoEstimado != null ? <Resultado valor={r.resultadoEstimado} /> : <span className="tabular-nums"><Valor valor={r.gastos} /></span>}
         </p>
       </CardContent>
       <CardContent className="pt-(--card-spacing)">
+        {r.areaPlantada > 0 && (
+          <div className="mb-5">
+            <p className="mb-2 flex flex-wrap justify-between gap-x-3 text-[0.9375rem] leading-tight">
+              <span className="text-muted-foreground">Área colhida</span>
+              <span className="font-bold tabular-nums">
+                {numero(r.areaColhida)} de {numero(r.areaPlantada)} ha
+              </span>
+            </p>
+            <Segmentos parte={r.areaColhida / r.areaPlantada} />
+          </div>
+        )}
         <FaltaParaEstimar r={r} safraId={safra.id} />
         <dl className="indicadores grid grid-cols-2 gap-x-3 gap-y-3.5 not-first:mt-4">
           <Indicador nome="Área total" valor={`${numero(r.areaTotal)} ha`} />
@@ -280,8 +291,8 @@ export function Painel() {
         ) : (
           <>
             {urgente && cartaoDeAlertas}
-            {atalhos}
             {resultado}
+            {atalhos}
             {proximas}
             {!urgente && cartaoDeAlertas}
             {estagios}

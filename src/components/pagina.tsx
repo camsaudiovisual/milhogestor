@@ -6,6 +6,7 @@ import { cn } from "cn"
 import { Espiga } from "@/components/marca"
 import { Filtro } from "@/components/filtro"
 import { IconeDoEnvio, situacaoDoEnvio } from "@/components/envio"
+import { BotaoDeTema } from "@/components/tema"
 import { Button } from "@/components/ui/button"
 import { BotaoLink } from "@/components/botao-link"
 import { NativeSelectOption } from "@/components/ui/native-select"
@@ -16,15 +17,17 @@ import { plural } from "@/dominio/formato"
 import { nomeDaSafra } from "@/dominio/listas"
 import { voltar } from "@/lib/rotas"
 
-const NO_TOPO = "text-mata hover:bg-secondary [&_svg]:size-[1.375rem]"
-const CONTADOR = "absolute top-0 right-0 min-w-[20px] rounded-full bg-milho px-1 text-center text-[clamp(12px,0.75rem,15px)] leading-[20px] font-bold text-foreground"
+const NO_TOPO = "text-titulo hover:bg-secondary [&_svg]:size-[1.375rem]"
+const CONTADOR = "absolute top-0 right-0 min-w-[20px] rounded-full bg-milho px-1 text-center text-[clamp(12px,0.75rem,15px)] leading-[20px] font-bold text-tinta"
 
-function Atalhos() {
+function Atalhos({ principal }: { principal: boolean }) {
   const armazem = useArmazem()
   const envio = situacaoDoEnvio(armazem)
   const avisos = alertas(armazem.dados).length
   return (
     <div className="ml-auto flex items-center rounded-full bg-card shadow-papel">
+      {/* No celular, as telas com a seta de voltar deixam o espaço para o título. */}
+      <BotaoDeTema className={cn(NO_TOPO, !principal && "hidden @5xl/app:inline-flex")} />
       <BotaoLink variant="ghost" size="icon" className={cn("relative", NO_TOPO)} para="/envio" aria-label={envio.texto}>
         <IconeDoEnvio />
         {(envio.fila > 0 || envio.atencao) && <span className={CONTADOR}>{envio.fila || "!"}</span>}
@@ -118,16 +121,16 @@ export function Pagina({
               <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={2} className="size-6" aria-hidden="true" />
             </Button>
           ) : (
-            <Espiga className="-ml-1 size-9 @5xl/app:hidden" />
+            <Espiga className="-ml-1 size-9 @max-[22rem]:hidden @5xl/app:hidden" />
           )}
-          <h1 ref={h1} tabIndex={-1} className="min-w-0 flex-1 text-[1.35rem] leading-tight font-bold tracking-[-0.035em] text-mata outline-none @max-xs:order-last @max-xs:basis-full @5xl/app:text-[2rem]">
+          <h1 ref={h1} tabIndex={-1} className="min-w-0 flex-1 text-[1.35rem] leading-tight font-bold tracking-[-0.035em] text-titulo outline-none @max-xs:order-last @max-xs:basis-full @5xl/app:text-[2rem]">
             {titulo}
           </h1>
           {acao && <div className="hidden @5xl/app:block">{acao}</div>}
-          <Atalhos />
+          <Atalhos principal={!voltarPara} />
         </div>
         {comRecorte && <EscolhaDoRecorte filtro={filtro} />}
-        <div role="status">{semInternet && <p className="bg-milho px-2 py-1.5 text-center text-sm font-semibold text-foreground">Sem internet. Tudo fica guardado no aparelho.</p>}</div>
+        <div role="status">{semInternet && <p className="bg-milho px-2 py-1.5 text-center text-sm font-semibold text-tinta">Sem internet. Tudo fica guardado no aparelho.</p>}</div>
       </header>
       <div className={cn("conteudo mx-auto px-4 pt-3 pb-4 @5xl/app:px-8 @5xl/app:py-6", largura)}>
         {acao && <div className="mb-4 grid @5xl/app:hidden">{acao}</div>}

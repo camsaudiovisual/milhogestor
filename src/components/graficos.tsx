@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useId, useState } from "react"
 import type { KeyboardEvent, PointerEvent } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons"
@@ -26,7 +26,7 @@ export function Barras({ itens, media, cor = "bg-folha" }: { itens: Barra[]; med
                 {i.detalhe && <span className="ml-2 inline-block min-w-10 text-right font-normal text-muted-foreground">{i.detalhe}</span>}
               </span>
             </div>
-            <div className="relative mt-2 h-2.5 rounded-full bg-muted">
+            <div className="relative mt-2 h-3.5 rounded-full bg-muted">
               <div className={cn("barra-dados h-full origin-left rounded-full", cor)} style={{ width: largura(i.valor) }} />
               {media && <span className="absolute -inset-y-1 w-0.5 bg-foreground" style={{ left: `calc(${largura(media.valor)} - 1px)` }} />}
             </div>
@@ -43,6 +43,21 @@ export function Barras({ itens, media, cor = "bg-folha" }: { itens: Barra[]; med
   )
 }
 
+const SEGMENTOS = 24
+
+/** Barra em pedaços. O número vai escrito ao lado, por isso o leitor de tela não a anuncia. */
+export function Segmentos({ parte }: { parte: number }) {
+  // Pouco não é nada, e quase tudo não é tudo.
+  const cheios = parte >= 1 ? SEGMENTOS : parte > 0 ? Math.min(SEGMENTOS - 1, Math.max(1, Math.round(parte * SEGMENTOS))) : 0
+  return (
+    <div aria-hidden="true" className="flex gap-[3px]">
+      {Array.from({ length: SEGMENTOS }, (_, i) => (
+        <span key={i} className={cn("h-2.5 flex-1 rounded-[3px]", i < cheios ? "bg-folha" : "bg-muted")} />
+      ))}
+    </div>
+  )
+}
+
 /** Valores redondos para o eixo, de zero até passar do máximo. */
 function marcas(maximo: number) {
   const bruto = maximo / 3
@@ -52,8 +67,8 @@ function marcas(maximo: number) {
 }
 
 const SERIES = [
-  { nome: "Gastos", campo: "gastos", traco: "stroke-terra", marca: "bg-terra", ponto: "fill-terra", area: "fill-terra/10" },
-  { nome: "Vendas", campo: "vendas", traco: "stroke-folha", marca: "bg-folha", ponto: "fill-folha", area: "fill-folha/10" },
+  { nome: "Gastos", campo: "gastos", traco: "stroke-terra", marca: "bg-terra", ponto: "fill-terra", area: "[stop-color:var(--terra)]" },
+  { nome: "Vendas", campo: "vendas", traco: "stroke-folha", marca: "bg-folha", ponto: "fill-folha", area: "[stop-color:var(--folha)]" },
 ] as const
 
 const ALTURA = 206
@@ -62,6 +77,7 @@ const M = { topo: 12, direita: 8, baixo: 12, esquerda: 6 }
 /** Gastos e vendas acumulados na safra. Tocar, passar o mouse ou usar as setas mostra o valor do dia. */
 export function GraficoAcumulado({ pontos }: { pontos: { data: string; gastos: number; vendas: number }[] }) {
   const [ref, largura] = useLargura()
+  const id = useId()
   const [foco, setFoco] = useState<number | null>(null)
   const ultimo = pontos[pontos.length - 1]
   const primeiro = pontos[0]
@@ -132,8 +148,13 @@ export function GraficoAcumulado({ pontos }: { pontos: { data: string; gastos: n
                 const p = selecionado ?? ultimo
                 return (
                   <g key={s.nome}>
-                    <path d={`${caminho}V${y(0)}Z`} className={s.area} />
+                    <linearGradient id={id + s.campo} x2="0" y2="1">
+                      <stop stopOpacity="0.32" className={s.area} />
+                      <stop offset="1" stopOpacity="0" className={s.area} />
+                    </linearGradient>
+                    <path d={`${caminho}V${y(0)}Z`} fill={`url(#${id + s.campo})`} />
                     <path d={caminho} fill="none" strokeWidth="2.5" strokeLinejoin="round" className={s.traco} />
+                    <circle cx={x(p.data)} cy={y(p[s.campo])} r="8" opacity="0.25" className={s.ponto} />
                     <circle cx={x(p.data)} cy={y(p[s.campo])} r="4.5" className={s.ponto} />
                   </g>
                 )

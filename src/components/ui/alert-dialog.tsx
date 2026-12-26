@@ -28,7 +28,7 @@ function AlertDialogOverlay({
     <AlertDialogPrimitive.Backdrop
       data-slot="alert-dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-foreground/60 duration-100 motion-reduce:animate-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 isolate z-50 bg-black/55 backdrop-blur-sm duration-150 motion-reduce:animate-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
       )}
       {...props}
@@ -50,7 +50,7 @@ function AlertDialogContent({
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 max-h-[calc(100dvh-2rem)] gap-6 overflow-y-auto rounded-3xl bg-popover p-6 text-popover-foreground ring-1 ring-foreground/5 duration-150 focus-visible:outline-ring data-[size=default]:max-w-md data-[size=sm]:max-w-xs data-[size=default]:@min-[40rem]/app:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:data-open:zoom-in-100 motion-reduce:data-closed:zoom-out-100",
+          "group/alert-dialog-content fixed inset-x-0 bottom-0 z-50 mx-auto grid w-full max-h-[calc(100dvh-2rem)] gap-6 overflow-y-auto rounded-t-[1.75rem] bg-popover p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] @min-[40rem]/app:inset-0 @min-[40rem]/app:m-auto @min-[40rem]/app:h-fit @min-[40rem]/app:rounded-3xl text-popover-foreground ring-1 ring-foreground/5 duration-250 focus-visible:outline-ring @min-[40rem]/app:data-[size=default]:max-w-md @min-[40rem]/app:data-[size=sm]:max-w-xs data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-16 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-bottom-16",
           className
         )}
         {...props}

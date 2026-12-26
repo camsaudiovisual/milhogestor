@@ -9,6 +9,7 @@ import { ICONES_DIARIO } from "@/components/icones-diario"
 import { Vazio } from "@/components/lista"
 import { Pagina } from "@/components/pagina"
 import { TelaDeRegistro } from "@/components/registro"
+import { Semana } from "@/components/semana"
 import { Button } from "@/components/ui/button"
 import { BotaoLink } from "@/components/botao-link"
 import { Card } from "@/components/ui/card"
@@ -84,6 +85,7 @@ export function DiarioDeCampo() {
   const d = useDados()
   const { recorte } = useRecorte()
   const [tipo, setTipo] = useState("")
+  const [dia, setDia] = useState("")
   const [limite, setLimite] = useState(POR_VEZ)
   // No celular, o botão Registrar da barra de baixo já faz isso.
   const telaLarga = useTelaLarga()
@@ -93,7 +95,8 @@ export function DiarioDeCampo() {
     // Registro sem safra aparece em qualquer safra.
     ...(recorte.safraId ? filtrar(d, { ...recorte, safraId: null }).diario.filter((x) => !x.safra_id) : []),
   ]
-  const registros = doRecorte.filter((x) => !tipo || x.tipo === tipo)
+  const doTipo = doRecorte.filter((x) => !tipo || x.tipo === tipo)
+  const registros = doTipo.filter((x) => !dia || x.data === dia)
   const aFazer = registros.filter((x) => x.situacao === "planejada").sort((a, b) => a.data.localeCompare(b.data))
   const feitas = registros.filter((x) => x.situacao === "feita").sort((a, b) => b.data.localeCompare(a.data))
   const visiveis = feitas.slice(0, limite)
@@ -132,6 +135,7 @@ export function DiarioDeCampo() {
     <Pagina titulo="Diário de campo" comRecorte filtro={telaLarga && filtro} acao={telaLarga && doRecorte.length > 0 && novo}>
       {!telaLarga && filtro}
       <div className="flex flex-col gap-5">
+        {doRecorte.length > 0 && <Semana datas={doTipo.map((x) => x.data)} dia={dia} escolher={setDia} />}
         {aFazer.length > 0 && bloco("Para fazer", aFazer)}
         {[...new Set(visiveis.map((x) => x.data))].map((data) =>
           bloco(data >= hoje() ? "Hoje" : `${dataBR(data)}, ${quando(data)}`, visiveis.filter((x) => x.data === data))
@@ -142,8 +146,9 @@ export function DiarioDeCampo() {
           </Button>
         )}
         {!registros.length && (
-          <Vazio icone={NotebookTextIcon} titulo={doRecorte.length ? "Nenhum registro deste tipo" : "O diário está em branco"} texto={doRecorte.length ? undefined : "Anote o que foi feito em cada talhão. Funciona sem internet."}>
+          <Vazio icone={NotebookTextIcon} titulo={dia ? `Nenhum registro em ${dataBR(dia)}` : doRecorte.length ? "Nenhum registro deste tipo" : "O diário está em branco"} texto={doRecorte.length ? undefined : "Anote o que foi feito em cada talhão. Funciona sem internet."}>
             {!doRecorte.length && novo}
+            {dia && <Button variant="secondary" onClick={() => setDia("")}>Ver todos os dias</Button>}
           </Vazio>
         )}
       </div>

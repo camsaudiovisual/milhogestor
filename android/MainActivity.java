@@ -27,6 +27,7 @@ public final class MainActivity extends Activity {
     private final AtomicReference<String> retorno = new AtomicReference<>("");
     private String servidor = "";
     private WebView web;
+    private FrameLayout raiz;
     private Atualizacoes atualizacoes;
     private ValueCallback<Uri[]> selecao;
     private Uri foto;
@@ -41,6 +42,16 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Barras do celular e fundo da abertura na cor do tema, que fica guardada para a próxima vez. */
+    private void pintar(boolean escuro) {
+        int fundo = escuro ? 0xff0b130e : 0xfff3f5f3;
+        raiz.setBackgroundColor(fundo);
+        web.setBackgroundColor(fundo);
+        getWindow().setStatusBarColor(fundo);
+        getWindow().setNavigationBarColor(fundo);
+        getWindow().getDecorView().setSystemUiVisibility(escuro ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+    }
+
     @Override protected void onCreate(Bundle estado) {
         super.onCreate(estado);
         PackageInfo pacote = WebView.getCurrentWebViewPackage();
@@ -53,7 +64,7 @@ public final class MainActivity extends Activity {
 
         Arquivos.limpar(this);
         atualizacoes = new Atualizacoes(this);
-        FrameLayout raiz = new FrameLayout(this);
+        raiz = new FrameLayout(this);
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
             raiz.setOnApplyWindowInsetsListener((v, janela) -> {
@@ -62,11 +73,8 @@ public final class MainActivity extends Activity {
                 return WindowInsets.CONSUMED;
             });
         }
-        getWindow().setStatusBarColor(0xffffffff);
-        getWindow().setNavigationBarColor(0xffffffff);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-
         web = new WebView(this);
+        pintar(getPreferences(MODE_PRIVATE).getBoolean("escuro", false));
         raiz.addView(web);
         setContentView(raiz);
         WebSettings config = web.getSettings();
@@ -199,6 +207,10 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void verificar() { runOnUiThread(() -> atualizacoes.verificar(true)); }
         @JavascriptInterface public void entrar(String endereco) { runOnUiThread(() -> abrirLogin(endereco)); }
         @JavascriptInterface public String retorno() { return retorno.getAndSet(""); }
+        @JavascriptInterface public void tema(boolean escuro) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("escuro", escuro).apply();
+            runOnUiThread(() -> { if (web != null) pintar(escuro); });
+        }
         @JavascriptInterface public void limparHistorico() {
             runOnUiThread(() -> { if (web != null) web.clearHistory(); });
             Arquivos.limpar(MainActivity.this);

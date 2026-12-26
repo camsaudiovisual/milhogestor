@@ -15,7 +15,7 @@ export function Filtro({ icone = FilterHorizontalIcon, className, ...props }: Co
       />
       <NativeSelect
         size="sm"
-        className="w-full [&>select]:rounded-full [&>select]:border-transparent [&>select]:pr-9 [&>select]:pl-10 [&>select]:font-semibold [&>select]:text-mata [&>select]:shadow-papel [&>select]:hover:bg-secondary [&>select]:focus-visible:outline-2 [&>select]:focus-visible:outline-ring [&>svg]:right-3"
+        className="w-full [&>select]:rounded-full [&>select]:border-transparent [&>select]:pr-9 [&>select]:pl-10 [&>select]:font-semibold [&>select]:text-titulo [&>select]:shadow-papel [&>select]:hover:bg-secondary [&>select]:focus-visible:outline-2 [&>select]:focus-visible:outline-ring [&>svg]:right-3"
         {...props}
       />
     </div>

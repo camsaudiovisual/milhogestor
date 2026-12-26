@@ -15,7 +15,7 @@ const FILEIRAS = [
 
 export function Espiga({ fundo = "claro", className }: { fundo?: "claro" | "escuro"; className?: string }) {
   const id = useId()
-  const [folhaA, folhaB] = fundo === "claro" ? ["#159447", "#075b25"] : ["#5cc983", "#2fae60"]
+  const [folhaA, folhaB] = fundo === "claro" ? ["var(--folha)", "var(--planta)"] : ["#5cc983", "#2fae60"]
   return (
     <svg viewBox="0 0 64 64" className={cn("shrink-0", className)} aria-hidden="true">
       <clipPath id={id}>

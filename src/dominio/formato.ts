@@ -46,6 +46,12 @@ export const dataBR = (data: string) => data.slice(0, 10).split("-").reverse().j
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 export const diaMes = (data: string) => `${Number(data.slice(8, 10))} ${MESES[Number(data.slice(5, 7)) - 1]}`
+export const DIAS_DA_SEMANA = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
+/** Os sete dias, de segunda a domingo, da semana em que a data cai. */
+export function semanaDe(data: string) {
+  const segunda = somarDias(data, -((new Date(emUTC(data)).getUTCDay() + 6) % 7))
+  return DIAS_DA_SEMANA.map((_, i) => somarDias(segunda, i))
+}
 /** "2026-09" vira "set/2026". */
 export const mesAno = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1]}/${mes.slice(0, 4)}`
 

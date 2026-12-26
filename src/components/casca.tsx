@@ -82,7 +82,7 @@ function MenuLateral() {
       <Link para="/" className="rounded-lg px-2 pt-2 focus-visible:outline-milho">
         <Marca fundo="escuro" />
       </Link>
-      <BotaoLink para="/registrar" aria-current={ativa("/registrar") ? "page" : undefined} className="my-1 bg-milho text-foreground hover:bg-[#ffda62] focus-visible:outline-white aria-[current=page]:bg-milho-claro aria-[current=page]:text-mata aria-[current=page]:ring-2 aria-[current=page]:ring-milho aria-[current=page]:ring-offset-2 aria-[current=page]:ring-offset-lateral">
+      <BotaoLink para="/registrar" aria-current={ativa("/registrar") ? "page" : undefined} className="my-1 bg-milho text-tinta hover:bg-[#ffda62] focus-visible:outline-white aria-[current=page]:bg-milho-claro aria-[current=page]:text-titulo aria-[current=page]:ring-2 aria-[current=page]:ring-milho aria-[current=page]:ring-offset-2 aria-[current=page]:ring-offset-lateral">
         <HugeiconsIcon icon={Add01Icon} strokeWidth={2.5} data-icon="inline-start" aria-hidden="true" />
         Registrar
       </BotaoLink>
@@ -105,10 +105,10 @@ function BarraInferior() {
   const indice = BARRA.findIndex(({ rota }) => ativa(rota))
   return (
     <nav aria-label="Menu principal" className="barra fixed inset-x-0 bottom-0 z-30 @5xl/app:hidden">
-      <div className="relative isolate mx-auto max-w-lg rounded-[32px] bg-card">
-        <div aria-hidden="true" className="selecao-abas pointer-events-none absolute top-[7px] left-0 -z-10 flex h-[min(2.25rem,44px)] w-1/5 justify-center"
+      <div className="relative isolate mx-auto max-w-lg rounded-[32px] bg-card/85 backdrop-blur-xl">
+        <div aria-hidden="true" className="selecao-abas pointer-events-none absolute inset-y-[5px] left-0 -z-10 w-1/5 px-px"
           style={{ transform: `translateX(${Math.max(0, indice) * 100}%)`, opacity: indice < 0 || ativa("/registrar") ? 0 : 1 }}>
-          <span className="w-[calc(100%-10px)] max-w-16 rounded-full bg-secondary" />
+          <span className="block h-full rounded-[20px] bg-primary" />
         </div>
         <ul className="grid grid-cols-5">
           {BARRA.map(({ rota, nome, icone }) => (
@@ -117,15 +117,15 @@ function BarraInferior() {
                 para={rota}
                 aria-current={ativa(rota) ? "page" : undefined}
                 className={cn(
-                  "aba flex min-h-[min(4.375rem,94px)] flex-col items-center justify-center gap-[4px] rounded-3xl text-[clamp(12px,3.4vw,0.8125rem)] leading-tight tracking-tight focus-visible:-outline-offset-4",
-                  ativa(rota) ? "font-bold text-primary" : "font-semibold text-muted-foreground"
+                  "aba flex min-h-[min(4.375rem,94px)] flex-col items-center justify-center gap-[4px] rounded-3xl text-[clamp(12px,3.4vw,0.8125rem)] leading-tight font-semibold tracking-tight focus-visible:-outline-offset-4",
+                  ativa(rota) ? (rota === "/registrar" ? "text-primary" : "text-primary-foreground") : "text-muted-foreground"
                 )}
               >
                 <span
                   className={cn(
                     "grid h-[min(2rem,36px)] w-[min(3.25rem,15vw)] place-items-center",
-                    rota === "/registrar" && "-mt-[6px] h-[min(2.375rem,42px)] rounded-[16px] bg-milho text-foreground shadow-[inset_0_-2px_0_#0000001a,0_2px_6px_#00000014]",
-                    rota === "/registrar" && ativa(rota) && "bg-primary text-white"
+                    rota === "/registrar" && "-mt-[6px] h-[min(2.375rem,42px)] rounded-[16px] bg-milho text-tinta shadow-[inset_0_-2px_0_#0000001a,0_2px_6px_#00000014]",
+                    rota === "/registrar" && ativa(rota) && "bg-primary text-primary-foreground"
                   )}
                 >
                   <HugeiconsIcon icon={icone} strokeWidth={rota === "/registrar" ? 2.5 : 2} className="size-[min(1.5rem,29px)]" aria-hidden="true" />

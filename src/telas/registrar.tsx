@@ -46,7 +46,7 @@ function Atividade({ tipo }: { tipo: TipoDiario }) {
   return (
     <Link
       para={`/diario/novo?tipo=${tipo}`}
-      className="acao-campo flex min-h-16 items-center gap-2 bg-card px-3 py-3 text-[0.9375rem] leading-tight font-semibold wrap-anywhere hover:bg-[#eef5ef] focus-visible:-outline-offset-3 active:bg-secondary @min-[40rem]/app:gap-4 @min-[40rem]/app:px-5 @min-[40rem]/app:text-base @5xl/app:min-h-[4.5rem]"
+      className="acao-campo flex min-h-16 items-center gap-2 bg-card px-3 py-3 text-[0.9375rem] leading-tight font-semibold wrap-anywhere hover:bg-secondary/60 focus-visible:-outline-offset-3 active:bg-secondary @min-[40rem]/app:gap-4 @min-[40rem]/app:px-5 @min-[40rem]/app:text-base @5xl/app:min-h-[4.5rem]"
     >
       <HugeiconsIcon icon={ICONES_DIARIO[tipo]} strokeWidth={1.8} className="size-6 shrink-0 text-primary @min-[40rem]/app:size-7" aria-hidden="true" />
       {TIPOS_DIARIO[tipo]}

@@ -38,11 +38,22 @@ const ICONES: Record<CategoriaDespesa, IconSvgElement> = {
   outras: ReceiptTextIcon,
 }
 
+/** Os centavos ficam menores onde o número é grande. */
+export function Valor({ valor }: { valor: number }) {
+  const texto = dinheiro(valor)
+  return (
+    <>
+      {texto.slice(0, -3)}
+      <span className="centavos">{texto.slice(-3)}</span>
+    </>
+  )
+}
+
 /** Valor em destaque, verde se sobrou e vermelho se faltou. Sem a palavra, o rótulo ao lado precisa dizer. */
 export function Resultado({ valor, semPalavra }: { valor: number; semPalavra?: boolean }) {
   return (
     <span className={cn("tabular-nums", valor < 0 ? "text-destructive" : "text-primary")}>
-      {dinheiro(Math.abs(valor))} {!semPalavra && <span className="font-semibold">de {valor < 0 ? "prejuízo" : "lucro"}</span>}
+      <Valor valor={Math.abs(valor)} /> {!semPalavra && <span className="font-semibold">de {valor < 0 ? "prejuízo" : "lucro"}</span>}
     </span>
   )
 }

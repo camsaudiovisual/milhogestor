@@ -9,6 +9,7 @@
   .destaques a,
   .atalho > span,
   .aba > span,
+  .dia,
   [data-slot="toggle-group-item"] {
     transition:
       transform 180ms var(--mola),
@@ -24,7 +25,8 @@
   }
 
   .atalho:active > span,
-  .aba:active > span {
+  .aba:active > span,
+  button:active > .dia {
     transform: scale(0.9);
     transition-duration: 70ms;
   }
@@ -83,7 +85,7 @@
   }
 
   .valor-safra {
-    animation: abrir-pagina 200ms var(--entrada);
+    animation: subir-numero 420ms var(--entrada);
   }
 
   .milharal circle {
@@ -113,6 +115,34 @@
 
   [data-em-tela] .barra-dados {
     animation: preencher-barra 245ms var(--entrada);
+  }
+
+  /* Troca de tema: a tela nova cobre a antiga em um círculo que sai do botão. */
+  ::view-transition-old(root) {
+    animation: none;
+  }
+  ::view-transition-new(root) {
+    animation: abrir-tema 420ms var(--entrada);
+    mix-blend-mode: normal;
+  }
+}
+
+@keyframes abrir-tema {
+  from {
+    clip-path: circle(0 at var(--tema-x) var(--tema-y));
+  }
+  to {
+    clip-path: circle(150vmax at var(--tema-x) var(--tema-y));
+  }
+}
+
+@keyframes subir-numero {
+  from {
+    transform: translateY(60%);
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
   }
 }
 

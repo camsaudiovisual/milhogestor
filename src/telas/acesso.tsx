@@ -34,7 +34,7 @@ function Moldura({ titulo, texto, foto = "colheitadeira", children }: { titulo: 
         <p className="mt-1 font-medium text-white @5xl/app:mt-3 @5xl/app:text-xl">Planeje • Controle • Produza Mais.</p>
       </div>
       <div className="relative mx-auto -mt-6 flex w-full max-w-md flex-col justify-center rounded-t-[1.75rem] bg-card px-6 py-7 @5xl/app:mt-0">
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-mata @5xl/app:text-[2.25rem]">{titulo}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-titulo @5xl/app:text-[2.25rem]">{titulo}</h1>
         {texto && <p className="mt-1.5 text-muted-foreground">{texto}</p>}
         <div className="mt-6">{children}</div>
       </div>

@@ -41,6 +41,8 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | REQ-12.6 | Preparado para crescer | Busca em partes, índices, listas aos poucos | TST-E2E-36, 53 |
 | REQ-12.7 | Privacidade, aceite, acesso, cópia e exclusão dos dados. Revisão legal pendente | `/cadastro`, `/privacidade`, `/perfil` | TST-DB-10, 11, TST-E2E-20, 25, 26, 84 |
 | REQ-12.8 | Link para testar no navegador sem conta. Pedido de 26/12/2026 | Site de demonstração no GitHub Pages | TST-E2E-96 e 97 |
+| REQ-12.9 | Escolher entre modo claro e escuro. Pedido de 26/12/2026 | Botão no topo das telas principais. Abre claro, e a escolha fica no aparelho | TST-E2E-45, 54 |
+| REQ-12.10 | Visual inspirado nas cinco referências enviadas em 26/12/2026 | Barra flutuante, cartão de resultado, área colhida, faixa da semana no `/diario`, avisos e janelas | TST-DOM-10, TST-E2E-40 a 47, 55 |
 | REQ-13 | Básico, Produtor e Profissional, limites, vencimento e pagamentos, sem cobrança real | `/plano`, tabelas `planos`, `assinaturas` e `pagamentos` | TST-DB-05, 06, TST-DOM-07, TST-E2E-24, 27, 76 |
 | REQ-14.1 | Tudo ligado ao banco, com contas automáticas, conferência dos campos e confirmação | Todas as telas | TST-DOM-09, 10, 14, TST-DB-09, TST-E2E-01 a 05, 25, 30 a 35, 65 |
 | REQ-14.2 | Simples para o produtor usar sozinho | Primeiros passos no início e botão Registrar | TST-E2E-01, 41, 44, 47, 48, 70, 73 |

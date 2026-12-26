@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 import amostra
-from base import COMPUTADOR, DIST, abrir, aparelho, cadastrar, enviado, executar, expect, gravar, ir, salvar, servidor, tocar, ver
+from base import COMPUTADOR, DIST, abrir, aparelho, cadastrar, enviado, executar, expect, gravar, ir, sair, salvar, servidor, tocar, ver
 
 PUBLICAS = ["/entrar", "/cadastro", "/recuperar-senha", "/nova-senha", "/privacidade"]
 PRINCIPAIS = "/ /registrar /diario /financeiro /mais /fazendas /safras /plantios /lavoura /colheitas /insumos /relatorios /alertas /envio /plano".split()
@@ -202,18 +202,83 @@ def TST_E2E_44(p):
 
 
 def TST_E2E_45(p):
-    """Todo texto passa no contraste mínimo da norma (4,5 ou 3 para letra grande), no celular e no computador."""
+    """Todo texto passa no contraste mínimo da norma (4,5 ou 3 para letra grande), no celular e no computador, nos dois temas."""
     p.goto("/entrar")
-    percorrer(p, PUBLICAS, lambda _: p.evaluate(CONTRASTE))
+    for escuro in (False, True):
+        p.evaluate("e => document.documentElement.classList.toggle('dark', e)", escuro)
+        percorrer(p, PUBLICAS, lambda _: p.evaluate(CONTRASTE))
     ids = fazenda_de_exemplo(p)
-    for tamanho in (dict(width=390, height=844), COMPUTADOR["viewport"]):
-        p.set_viewport_size(tamanho)
-        percorrer(p, PRINCIPAIS + formularios(ids), lambda _: p.evaluate(CONTRASTE))
-    p.set_viewport_size(dict(width=390, height=844))
-    ir(p, "/despesas/nova")
-    tocar(p, "Salvar")
-    ver(p, "Preencha este campo.")
-    assert not p.evaluate(CONTRASTE)
+    for escuro in (False, True):
+        p.evaluate("e => document.documentElement.classList.toggle('dark', e)", escuro)
+        for tamanho in (dict(width=390, height=844), COMPUTADOR["viewport"]):
+            p.set_viewport_size(tamanho)
+            percorrer(p, PRINCIPAIS + formularios(ids), lambda _: p.evaluate(CONTRASTE))
+        p.set_viewport_size(dict(width=390, height=844))
+        ir(p, "/despesas/nova")
+        tocar(p, "Salvar")
+        ver(p, "Preencha este campo.")
+        assert not p.evaluate(CONTRASTE)
+
+
+def TST_E2E_54(p):
+    """O botão troca entre claro e escuro, e a escolha fica no aparelho, vale nas outras abas e continua depois de sair."""
+    escuro = "document.documentElement.classList.contains('dark')"
+    fundo = "getComputedStyle(document.body).backgroundColor"
+    fazenda_de_exemplo(p)
+    ir(p, "/")
+    claro = p.evaluate(fundo)
+    assert not p.evaluate(escuro)
+    outra = p.context.new_page()
+    outra.goto(p.base + "/")
+    outra.get_by_role("button", name="Usar modo escuro").wait_for()
+    tocar(p, "Usar modo escuro")
+    p.get_by_role("button", name="Usar modo claro").wait_for()
+    assert p.evaluate(fundo) != claro
+    outra.wait_for_function(escuro)
+    p.reload()
+    p.get_by_role("button", name="Usar modo claro").wait_for()
+    p.set_viewport_size(COMPUTADOR["viewport"])
+    ir(p, "/perfil")
+    tocar(p, "Usar modo claro")
+    p.get_by_role("button", name="Usar modo escuro").wait_for()
+    assert p.evaluate(fundo) == claro and p.evaluate("localStorage.getItem('milhogestor-tema')") == "claro"
+    tocar(p, "Usar modo escuro")
+    p.get_by_role("button", name="Usar modo claro").wait_for()
+    sair(p)
+    assert p.evaluate(escuro)
+    p.reload()
+    p.locator("#email").wait_for()
+    assert p.evaluate(escuro)
+
+
+def TST_E2E_55(p):
+    """No Diário, tocar em um dia da semana mostra só os registros dele, e tocar de novo volta para todos."""
+    fazenda_de_exemplo(p)
+    ir(p, "/diario")
+    semana = p.get_by_role("region", name="Semana")
+    registros = p.locator("main li a[href*='/diario/']")
+    todos = registros.count()
+    hoje = semana.locator("[aria-current=date]")
+    expect(hoje).to_have_count(1)
+    expect(semana.locator("button[aria-pressed]")).to_have_count(7)
+    for _ in range(60):
+        com_registro = semana.get_by_role("button", name=re.compile(r"\d registros?$"))
+        if com_registro.count():
+            break
+        tocar(p, "Semana anterior")
+    dia = com_registro.first
+    quantos = int(re.search(r"(\d+) registros?$", dia.get_attribute("aria-label")).group(1))
+    dia.click()
+    expect(registros).to_have_count(quantos)
+    assert quantos < todos
+    semana.locator("button[aria-pressed=true]").click()
+    expect(registros).to_have_count(todos)
+    for _ in range(30):
+        tocar(p, "Próxima semana")
+    semana.locator("button[aria-pressed]").first.click()
+    ver(p, "Nenhum registro em ")
+    tocar(p, "Ver todos os dias")
+    expect(registros).to_have_count(todos)
 
 
 def TST_E2E_46(p):
