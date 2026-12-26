@@ -14,6 +14,7 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | REQ-01.2 | Logotipo de espiga com folhas verdes | Entrada, menu, ícone e PDF | TST-E2E-45, 70. Provisório, veja BKL-01 |
 | REQ-01.3 | Ícones e fotos do campo, botões arredondados, menu simples, sem excesso | Todas as telas | TST-E2E-40 a 43, 47, 48, 70 |
 | REQ-02.1 | Cadastro, login e recuperação de senha | `/cadastro`, `/entrar`, `/recuperar-senha`, `/nova-senha` | TST-DB-02, TST-E2E-20, 21 |
+| REQ-02.5 | Criar conta e entrar com o Google, se a pessoa quiser. Pedido de 26/12/2026 | `/entrar`, `/cadastro` e início do APK, depois de configurado. Veja BKL-15 | TST-DB-15, TST-E2E-29, 38, 39, 93 a 95 |
 | REQ-02.2 | Perfil do produtor | `/perfil` | TST-E2E-30 |
 | REQ-02.3 | Uma ou mais propriedades | `/fazendas` | TST-DOM-05, TST-E2E-24, 71 |
 | REQ-02.4 | Cada produtor vê somente os próprios dados | Regras do banco | TST-DB-01, 03, 04, 07, 08, 10, 14, TST-E2E-22, 28, 84, 86 |
@@ -33,12 +34,13 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | REQ-11.1 | Sete relatórios em PDF | `/relatorios` | TST-DOM-17, 20 a 22, TST-E2E-50, 52, 53 |
 | REQ-11.2 | Filtro por período, fazenda, safra e talhão | `/relatorios` | TST-DOM-18, 19, TST-E2E-51, 71 |
 | REQ-12.1 | Celular, tablet e computador | Todas as telas | TST-E2E-40 a 48 |
-| REQ-12.2 | Login, permissões por produtor e fotos privadas | `supabase/migrations`, `src/dados` | TST-DB-01 a 14, TST-E2E-13, 21, 84, 86 |
+| REQ-12.2 | Login, permissões por produtor e fotos privadas | `supabase/migrations`, `src/dados` | TST-DB-01 a 15, TST-E2E-13, 21, 84, 86 |
 | REQ-12.3 | Backup e restauração com confirmação | `/perfil` exporta os registros em JSON. Banco e fotos precisam de cópias próprias no servidor | TST-E2E-25, 64 |
 | REQ-12.4 | Instalação no aparelho | Botão "Instalar no aparelho" em Mais e Meu perfil, se disponível | TST-E2E-45, 46, 77 |
 | REQ-12.5 | Uso sem internet, com envio depois | Todas as telas, `/envio` | TST-E2E-10 a 19, 23, 28, 60 a 65, 80 a 88 |
 | REQ-12.6 | Preparado para crescer | Busca em partes, índices, listas aos poucos | TST-E2E-36, 53 |
 | REQ-12.7 | Privacidade, aceite, acesso, cópia e exclusão dos dados. Revisão legal pendente | `/cadastro`, `/privacidade`, `/perfil` | TST-DB-10, 11, TST-E2E-20, 25, 26, 84 |
+| REQ-12.8 | Link para testar no navegador sem conta. Pedido de 26/12/2026 | Site de demonstração no GitHub Pages | TST-E2E-96 |
 | REQ-13 | Básico, Produtor e Profissional, limites, vencimento e pagamentos, sem cobrança real | `/plano`, tabelas `planos`, `assinaturas` e `pagamentos` | TST-DB-05, 06, TST-DOM-07, TST-E2E-24, 27, 76 |
 | REQ-14.1 | Tudo ligado ao banco, com contas automáticas, conferência dos campos e confirmação | Todas as telas | TST-DOM-09, 10, 14, TST-DB-09, TST-E2E-01 a 05, 25, 30 a 35, 65 |
 | REQ-14.2 | Simples para o produtor usar sozinho | Primeiros passos no início e botão Registrar | TST-E2E-01, 41, 44, 47, 48, 70, 73 |
@@ -68,11 +70,13 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 
 ## O que foi verificado
 
-Em 26/12/2026, passaram os 36 testes de cálculos e banco e os 63 cenários do Chromium. Também passaram a checagem de tipos, o lint e a geração dos pacotes local e de produção. O pacote de produção ainda precisa das quatro configurações indicadas no [guia](../README.md#publicar).
+Em 26/12/2026, passaram os 37 testes de cálculos e banco e os 66 cenários do Chromium da versão com contas. Também passaram a checagem de tipos, o lint e a geração dos pacotes local e de produção. O pacote de produção ainda precisa das quatro configurações indicadas no [guia](../README.md#publicar).
 
 O ambiente local usa a migração SQL do projeto no PGlite e uma API de teste. O Chromium executa os fluxos com toque simulado, teclado, perda de sinal, falhas no envio de fotos, duas abas, dois aparelhos simulados e contas distintas. A verificação de instalação cobre o manifesto, o serviço offline e a resposta a um evento de instalação simulado. A instalação pelo sistema operacional ainda exige um telefone real.
 
 No [APK de teste](android.md), os cenários TST-E2E-90 a 92 verificam o isolamento dos perfis, a exclusão de um perfil, a abertura com preferências corrompidas, fotos e registros sem sincronização. No emulador Android 16, o APK assinado abriu a fazenda fictícia e guardou um lançamento com foto após fechar e reabrir sem rede. Também foram verificados o seletor de arquivos, o backup, o PDF, a troca de perfis e a abertura do compartilhamento do Android.
+
+A entrada com o Google foi conferida com um servidor local no lugar do Google e do Supabase. No emulador Android 16, o app abriu o navegador, voltou sozinho, pediu o aceite, sincronizou depois do modo avião e terminou o login mesmo com o app encerrado no meio. O login em uma conta Google de verdade ainda não foi testado.
 
 Na demonstração em execução no computador, uma nova sessão entrou na Fazenda Santa Rita, confirmou duas safras e três talhões, baixou o resumo da Safrinha 2025/2026 sem internet e reabriu o painel offline. No exemplo, R$ 439.680,00 em vendas menos R$ 187.800,00 de despesas resultaram em R$ 251.880,00. A reconexão terminou sem erros no navegador.
 
@@ -96,3 +100,5 @@ O WebKit no Windows passou por verificações parciais, incluindo anexos sem con
 | BKL-12 | Link de e-mail à prova de antivírus que abre links sozinho | Alguns serviços de e-mail gastam o link antes da pessoa |
 | BKL-13 | Pedir novo aceite quando a política mudar | A versão aceita já fica gravada |
 | BKL-14 | Medir a sincronização inicial em aparelhos reais com milhares de registros | O app ainda baixa todas as páginas ao atualizar. Avaliar a carga do servidor e a gravação no navegador antes de ampliar o uso comercial |
+| BKL-15 | Ligar a entrada com o Google e testar com uma conta de verdade | Depende do projeto no Supabase e do cadastro do app no Google |
+| BKL-16 | Levar os registros de um perfil sem conta para a conta | Hoje os dois ficam separados |

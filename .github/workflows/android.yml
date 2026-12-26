@@ -1,4 +1,4 @@
-name: Publicar MilhoGestor para Android
+name: Publicar MilhoGestor
 
 on:
   push:
@@ -54,12 +54,31 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
           test -x "$ANDROID_HOME/build-tools/36.0.0/aapt2"
           npm run android -- "$NUMERO"
+      - name: Gerar site de demonstração
+        run: npm run demonstracao
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist-demonstracao/milhogestor
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: compilado
           path: android/build/MilhoGestor-sem-assinatura.apk
           if-no-files-found: error
           retention-days: 1
+
+  site:
+    needs: compilar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: site
 
   publicar:
     needs: compilar
