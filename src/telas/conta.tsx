@@ -30,7 +30,7 @@ import { alertas, planoAtual } from "@/dominio/calculos"
 import { dataBR, dinheiro, hoje, paraCampo, plural } from "@/dominio/formato"
 import { baixarArquivo } from "@/lib/arquivos"
 import { useInstalacao } from "@/lib/instalar"
-import { Link, navegar } from "@/lib/rotas"
+import { Link } from "@/lib/rotas"
 import { ANDROID } from "@/lib/android"
 import { ListaDeAlertas } from "./painel"
 
@@ -210,7 +210,7 @@ function BotaoDeSair() {
   const [aberto, setAberto] = useState(false)
   const [saindo, setSaindo] = useState(false)
   if (ANDROID) return (
-    <Button type="button" variant="outline" onClick={() => { navegar("/", true); void sair() }}>
+    <Button type="button" variant="outline" onClick={() => void sair()}>
       <HugeiconsIcon icon={Logout01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
       Trocar de perfil
     </Button>

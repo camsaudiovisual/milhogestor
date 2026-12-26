@@ -72,7 +72,7 @@ Em 26/12/2026, passaram os 36 testes de cálculos e banco e os 63 cenários do C
 
 O ambiente local usa a migração SQL do projeto no PGlite e uma API de teste. O Chromium executa os fluxos com toque simulado, teclado, perda de sinal, falhas no envio de fotos, duas abas, dois aparelhos simulados e contas distintas. A verificação de instalação cobre o manifesto, o serviço offline e a resposta a um evento de instalação simulado. A instalação pelo sistema operacional ainda exige um telefone real.
 
-No [APK de teste](android.md), os cenários TST-E2E-90 e 91 verificam o isolamento dos perfis, a exclusão de um perfil, fotos e registros sem sincronização. No emulador Android 16, o APK assinado abriu a fazenda fictícia e guardou um lançamento com foto após fechar e reabrir sem rede. Também foram verificados o seletor de arquivos, o backup, o PDF e a abertura do compartilhamento do Android.
+No [APK de teste](android.md), os cenários TST-E2E-90 a 92 verificam o isolamento dos perfis, a exclusão de um perfil, a abertura com preferências corrompidas, fotos e registros sem sincronização. No emulador Android 16, o APK assinado abriu a fazenda fictícia e guardou um lançamento com foto após fechar e reabrir sem rede. Também foram verificados o seletor de arquivos, o backup, o PDF, a troca de perfis e a abertura do compartilhamento do Android.
 
 Na demonstração em execução no computador, uma nova sessão entrou na Fazenda Santa Rita, confirmou duas safras e três talhões, baixou o resumo da Safrinha 2025/2026 sem internet e reabriu o painel offline. No exemplo, R$ 439.680,00 em vendas menos R$ 187.800,00 de despesas resultaram em R$ 251.880,00. A reconexão terminou sem erros no navegador.
 

@@ -6,7 +6,14 @@ import { useDados } from "./armazem"
 type Escolha = { safraId?: string; fazendaId?: string }
 
 const CHAVE = "milhogestor-recorte"
-let escolha: Escolha = JSON.parse(localStorage.getItem(CHAVE) ?? "{}")
+let escolha: Escolha = {}
+try {
+  const salvo = JSON.parse(localStorage.getItem(CHAVE) ?? "{}")
+  if (typeof salvo?.safraId === "string") escolha.safraId = salvo.safraId
+  if (typeof salvo?.fazendaId === "string") escolha.fazendaId = salvo.fazendaId
+} catch {
+  localStorage.removeItem(CHAVE)
+}
 const ouvintes = new Set<() => void>()
 
 export function escolher(parcial: Escolha) {

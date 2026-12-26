@@ -27,6 +27,8 @@ final class Atualizacoes {
     private boolean consultando;
     private boolean solicitada;
     private long ultima;
+    private static final long SEIS_HORAS = 6 * 60 * 60 * 1000L;
+    private long intervalo = SEIS_HORAS;
     private AlertDialog aviso;
 
     Atualizacoes(Activity tela) {
@@ -42,7 +44,7 @@ final class Atualizacoes {
         if (aviso != null && aviso.isShowing()) return;
         solicitada |= manual;
         long agora = System.currentTimeMillis();
-        if (consultando || (!manual && agora - ultima < 6 * 60 * 60 * 1000L)) return;
+        if (consultando || (!manual && agora - ultima < intervalo)) return;
         consultando = true;
         ultima = agora;
         if (manual) mensagem("Consultando o GitHub…");
@@ -76,7 +78,7 @@ final class Atualizacoes {
             }
             JSONObject release = new JSONObject(dados.toString());
             String tag = release.getString("tag_name");
-            if (!tag.matches("v0\\.1\\.[0-9]{1,9}") || release.optBoolean("draft") || release.optBoolean("prerelease")) return null;
+            if (!tag.matches("v[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}") || release.optBoolean("draft") || release.optBoolean("prerelease")) return null;
             JSONArray arquivos = release.getJSONArray("assets");
             for (int i = 0; i < arquivos.length(); i++) {
                 JSONObject a = arquivos.getJSONObject(i);
@@ -89,14 +91,25 @@ final class Atualizacoes {
         }
     }
 
+    private boolean maisNova(String nova) {
+        if (versao == null || !versao.matches("[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}")) return false;
+        String[] candidata = nova.split("\\.");
+        String[] instalada = versao.split("\\.");
+        for (int i = 0; i < 3; i++) {
+            int ordem = Integer.compare(Integer.parseInt(candidata[i]), Integer.parseInt(instalada[i]));
+            if (ordem != 0) return ordem > 0;
+        }
+        return false;
+    }
+
     private void resultado(String nova) {
         boolean manual = solicitada;
         solicitada = consultando = false;
         if (tela.isFinishing() || tela.isDestroyed()) return;
+        intervalo = nova == null ? 15 * 60 * 1000L : SEIS_HORAS;
         if (nova == null) {
-            ultima = 0;
             if (manual) mensagem("Não foi possível consultar o GitHub. Confira a conexão e tente de novo.");
-        } else if (Integer.parseInt(nova.substring(4)) <= Integer.parseInt(versao.substring(4))) {
+        } else if (!maisNova(nova)) {
             if (manual) mensagem("Você já usa a versão mais recente.");
         } else {
             aviso = new AlertDialog.Builder(tela)

@@ -24,7 +24,7 @@ const tmp = mkdtempSync(join(destino, "montagem-"))
 try {
   for (const pasta of ["res/drawable-nodpi", "classes", "dex"]) mkdirSync(join(tmp, pasta), { recursive: true })
   copyFileSync("public/icones/icone-512.png", join(tmp, "res/drawable-nodpi/icone.png"))
-  cpSync("dist-android", join(tmp, "assets/web"), { recursive: true, filter: arquivo => !basename(arquivo).startsWith("_") })
+  cpSync("dist-android", join(tmp, "assets/web"), { recursive: true, filter: arquivo => !["_headers", "_redirects"].includes(basename(arquivo)) })
   const recursos = join(tmp, "recursos.zip")
   const base = join(tmp, "base.apk")
   const classes = join(tmp, "classes.jar")

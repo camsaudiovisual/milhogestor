@@ -84,5 +84,24 @@ def TST_E2E_91(p):
     ver(p, "Verificar atualização")
 
 
+def TST_E2E_92(p):
+    """Uma preferência corrompida não bloqueia a abertura nem apaga a lavoura."""
+    inicio(p, False)
+    ir(p, "/fazendas/nova")
+    salvar(p, nome="Fazenda dos Ipês", municipio="Ipu", uf="CE", area_total_ha=30)
+    p.evaluate("""() => {
+      localStorage.setItem("milhogestor-recorte", "{")
+      localStorage.setItem("milhogestor-usuario", "{")
+    }""")
+    p.reload()
+    tocar(p, "Meus registros")
+    ver(p, "Fazenda dos Ipês")
+    p.evaluate("""localStorage.setItem("milhogestor-usuario", '{"id":"inexistente"}')""")
+    p.reload()
+    ver(p, "Por onde quer começar?")
+    tocar(p, "Meus registros")
+    ver(p, "Fazenda dos Ipês")
+
+
 if __name__ == "__main__":
     executar(globals(), app=RAIZ / "dist-android")

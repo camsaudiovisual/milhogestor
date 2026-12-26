@@ -29,10 +29,19 @@ public final class MainActivity extends Activity {
     private Uri foto;
     private byte[] pendente;
 
+    private static boolean compativel(PackageInfo pacote) {
+        if (pacote == null || pacote.versionName == null) return false;
+        try {
+            return Integer.parseInt(pacote.versionName.split("\\.", 2)[0]) >= 111;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
     @Override protected void onCreate(Bundle estado) {
         super.onCreate(estado);
         PackageInfo pacote = WebView.getCurrentWebViewPackage();
-        if (pacote == null || Integer.parseInt(pacote.versionName.split("\\.")[0]) < 111) {
+        if (!compativel(pacote)) {
             new AlertDialog.Builder(this).setTitle("Atualize o Android System WebView")
                 .setMessage("O MilhoGestor precisa da versão 111 ou mais recente. Atualize o WebView e o Chrome na loja de aplicativos e abra o MilhoGestor de novo.")
                 .setPositiveButton("Fechar", (d, i) -> finish()).setOnCancelListener(d -> finish()).show();
@@ -139,6 +148,10 @@ public final class MainActivity extends Activity {
     private final class Ponte {
         @JavascriptInterface public String versao() { return atualizacoes.versao; }
         @JavascriptInterface public void verificar() { runOnUiThread(() -> atualizacoes.verificar(true)); }
+        @JavascriptInterface public void limparHistorico() {
+            runOnUiThread(() -> { if (web != null) web.clearHistory(); });
+            Arquivos.limpar(MainActivity.this);
+        }
         @JavascriptInterface public void salvar(String nome, String base64, boolean compartilhar) {
             try {
                 if (nome == null || base64 == null || base64.length() > 32000000 || !nome.matches("[^/\\\\\\p{Cntrl}]{1,180}\\.(pdf|json)"))
@@ -201,8 +214,10 @@ public final class MainActivity extends Activity {
             } else {
                 boolean imagens = String.join(",", pedido.getAcceptTypes()).contains("image/");
                 Intent abrir = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType(imagens ? "image/*" : "application/json")
+                    .setType(imagens ? "image/*" : "*/*")
                     .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, imagens && pedido.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
+                if (!imagens) abrir.putExtra(Intent.EXTRA_MIME_TYPES,
+                    new String[] { "application/json", "application/octet-stream", "text/plain" });
                 startActivityForResult(abrir, ABRIR);
             }
         } catch (RuntimeException e) {
@@ -215,8 +230,9 @@ public final class MainActivity extends Activity {
     }
 
     private boolean permitido(Uri uri) {
-        return uri != null && "content".equals(uri.getScheme()) && !Arquivos.AUTORIDADE.equals(uri.getAuthority())
-            && uri.getAuthority() != null && !uri.getAuthority().contains("@");
+        if (uri == null || !"content".equals(uri.getScheme()) || uri.getAuthority() == null) return false;
+        String destino = uri.getAuthority().replaceFirst("^[0-9]+@", "");
+        return !destino.isEmpty() && !destino.contains("@") && !Arquivos.AUTORIDADE.equals(destino);
     }
 
     @Override protected void onActivityResult(int pedido, int resultado, Intent dados) {

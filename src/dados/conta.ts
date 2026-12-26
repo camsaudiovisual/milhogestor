@@ -4,6 +4,7 @@ import { abrirArmazem, comTrava, fecharArmazem, lerEstado, sincronizar } from ".
 import { apagarBanco } from "./local"
 import { EXEMPLO, PESSOAL } from "./android"
 import { ANDROID } from "@/lib/android"
+import { navegar } from "@/lib/rotas"
 import { supabase } from "./supabase"
 
 /** Muda quando o texto da tela de privacidade mudar; fica gravada junto do aceite. */
@@ -48,13 +49,17 @@ function abrirConta(usuario: Usuario) {
  * O login é conferido depois, na sincronização, e nunca apaga o que está guardado.
  */
 export function iniciarConta() {
-  const salvo = localStorage.getItem(CHAVE)
-  if (ANDROID) {
-    if (salvo) abrirConta(JSON.parse(salvo) as Usuario)
-    else definir({ situacao: "fora" })
-    return
+  let salvo: Usuario | null = null
+  try {
+    const perfil = JSON.parse(localStorage.getItem(CHAVE) ?? "null")
+    if (ANDROID) salvo = [EXEMPLO, PESSOAL].find((p) => p.id === perfil?.id) ?? null
+    else if (typeof perfil?.id === "string" && typeof perfil?.email === "string") salvo = perfil
+  } catch {
+    // A preferência de entrada não contém os registros. É seguro escolher o perfil outra vez.
+    localStorage.removeItem(CHAVE)
   }
-  if (salvo) abrirConta(JSON.parse(salvo) as Usuario)
+  if (salvo) abrirConta(salvo)
+  if (ANDROID) return salvo ? undefined : definir({ situacao: "fora" })
 
   supabase.auth.onAuthStateChange((evento, sessao) => {
     if (evento === "PASSWORD_RECOVERY") definir({ trocandoSenha: true })
@@ -72,6 +77,7 @@ export function iniciarConta() {
 
 export function abrirPerfilLocal(exemplo: boolean) {
   if (!ANDROID || conta.situacao !== "fora") return
+  window.MilhoGestor?.limparHistorico()
   abrirConta(exemplo ? EXEMPLO : PESSOAL)
 }
 
@@ -152,6 +158,8 @@ export async function sair() {
   const { usuario } = conta
   localStorage.removeItem(CHAVE)
   if (ANDROID) {
+    navegar("/", true)
+    window.MilhoGestor?.limparHistorico()
     fecharArmazem()
     return definir({ situacao: "fora", usuario: null, trocandoSenha: false })
   }

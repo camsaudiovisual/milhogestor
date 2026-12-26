@@ -5,6 +5,7 @@ declare global {
     MilhoGestor?: {
       versao(): string
       verificar(): void
+      limparHistorico(): void
       salvar(nome: string, base64: string, compartilhar: boolean): void
     }
   }
