@@ -23,6 +23,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 public final class MainActivity extends Activity {
     private static final String ORIGEM = "https://appassets.androidplatform.net/";
+    /** Quadro público com o preço do milho. É o mesmo endereço do cotacao.ts. */
+    private static final String PRECO = "https://www.cepea.org.br/br/widgetproduto.js.php?id_indicador%5B%5D=77";
     private static final int ABRIR = 1, CAPTURAR = 2, SALVAR = 3;
     private final AtomicReference<String> retorno = new AtomicReference<>("");
     private String servidor = "";
@@ -84,7 +86,6 @@ public final class MainActivity extends Activity {
         config.setAllowContentAccess(false);
         config.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         servidor = lerServidor();
-        config.setBlockNetworkLoads(servidor.isEmpty());
         config.setSupportMultipleWindows(false);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest pedido) {
@@ -93,7 +94,7 @@ public final class MainActivity extends Activity {
 
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest pedido) {
                 Uri uri = pedido.getUrl();
-                if (!pedido.isForMainFrame() && doServidor(uri)) return null;
+                if (!pedido.isForMainFrame() && (doServidor(uri) || PRECO.equals(uri.toString()))) return null;
                 if (!uri.toString().startsWith(ORIGEM) || !"GET".equals(pedido.getMethod())) return negado();
                 String caminho = uri.getPath();
                 if (caminho == null || caminho.contains("..") || !caminho.matches("/[A-Za-z0-9_./-]*")) return negado();

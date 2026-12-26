@@ -1,6 +1,6 @@
 """Site de demonstração, sem conta, na subpasta do GitHub Pages. Rode npm run demonstracao antes de executar este arquivo."""
 from android import guardados, trocar
-from base import RAIZ, executar, expect, ir, salvar, tocar, ver
+from base import CEPEA, RAIZ, executar, expect, ir, salvar, tocar, ver
 
 
 def TST_E2E_96(p):
@@ -40,7 +40,7 @@ def TST_E2E_96(p):
     p.context.set_offline(False)
     p.goto("/milhogestor/privacidade")
     ver(p, "O GitHub hospeda este site.")
-    assert all(url.startswith((p.base + "/milhogestor/", "blob:")) for url in consultadas), consultadas
+    assert all(url.startswith((p.base + "/milhogestor/", "blob:", CEPEA.rstrip("*"))) for url in consultadas), consultadas
 
 
 def TST_E2E_97(p):

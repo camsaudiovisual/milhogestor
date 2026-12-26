@@ -3,9 +3,10 @@ import http.client
 import json
 import re
 import time
+from datetime import date
 from urllib.parse import urlparse
 
-from base import (cadastrar, campo, enviado, executar, expect, fazenda_pronta, gravar, ir, linhas, preencher, recusado, salvar,
+from base import (CEPEA, cadastrar, campo, enviado, executar, expect, fazenda_pronta, gravar, ir, linhas, preencher, recusado, salvar,
                   sessao, tocar, ver)
 
 # tabela, endereço, primeiro campo com erro se tudo for apagado, valores, campo corrigido depois, valor novo
@@ -246,6 +247,47 @@ def TST_E2E_36(p):
         rapido("salvar", lambda: (tocar(p, "Salvar"), p.get_by_text("Registro extra", exact=True).first.wait_for()))
     enviado(p)
     assert [len(linhas(p, f"{tabela}?offset={n}")) for tabela, n in [("diario", 3000), ("despesas", 1500)]] == [1, 1]
+
+
+def TST_E2E_56(p):
+    """O preço do CEPEA entra sozinho na safra nova, atualiza a antiga com um toque e continua valendo sem internet."""
+    dia = date.today()
+    quadro = f"""<td>{dia:%d/%m/%Y}</td> <td><span class="maior">Milho</span><br /> <span class="unidade">sc de 60kg</span></td> <td>R$ <span class="maior">65,92</span>"""
+    p.context.route(CEPEA, lambda r: r.fulfill(body=quadro, content_type="application/javascript", headers={"access-control-allow-origin": "*"}))
+    fazenda_pronta(p)
+    p.wait_for_function("() => localStorage['milhogestor-cotacao']")
+    p.context.set_offline(True)
+    preco = campo(p, "preco_saca_previsto")
+    usar = p.get_by_role("button", name="preço do CEPEA")
+    ir(p, "/safras/nova")
+    expect(preco).to_have_value("65,92")
+    expect(usar).to_have_count(0)
+    ver(p, f"em {dia:%d/%m/%Y}, em Campinas (SP)")
+    salvar(p, epoca="safrinha", ano_agricola="2025/2026", preco_saca_previsto=60)
+    p.context.set_offline(False)
+    enviado(p)
+    [s] = [x for x in linhas(p, "safras") if x["epoca"] == "safrinha"]
+    # O valor digitado só muda se a pessoa pedir.
+    ir(p, "/safras/" + s["id"])
+    expect(preco).to_have_value("60")
+    usar.click()
+    expect(preco).to_have_value("65,92")
+    expect(usar).to_have_count(0)
+    salvar(p)
+    enviado(p)
+    assert [x["preco_saca_previsto"] for x in linhas(p, "safras") if x["id"] == s["id"]] == [65.92]
+    # Saca de 50 kg no perfil: o preço acompanha o peso.
+    ir(p, "/perfil")
+    salvar(p, peso_saca_kg=50)
+    ir(p, "/safras/nova")
+    expect(preco).to_have_value("54,93")
+    # Um preço velho não entra.
+    p.evaluate("localStorage['milhogestor-cotacao'] = JSON.stringify({ data: '2026-01-05', valor: 65.92 })")
+    p.context.unroute(CEPEA)
+    p.context.route(CEPEA, lambda r: r.abort())
+    p.goto("/safras/nova")
+    expect(preco).to_have_value("")
+    expect(usar).to_have_count(0)
 
 
 if __name__ == "__main__":

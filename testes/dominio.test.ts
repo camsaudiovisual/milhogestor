@@ -12,6 +12,7 @@ import {
   resumo,
   sementesPorMetro,
 } from "../src/dominio/calculos.ts"
+import { cotacaoValida, lerQuadro } from "../src/dominio/cotacao.ts"
 import { anoAgricola, atraso, dataBR, diasEntre, dinheiro, epocaDoMes, hoje, lerNumero, paraCampo, quando, quantia, semanaDe, somarDias } from "../src/dominio/formato.ts"
 import { avisoDoCampo, lerCampos } from "../src/dominio/formulario.ts"
 import type { Campo } from "../src/dominio/formulario.ts"
@@ -332,4 +333,16 @@ test("TST-DOM-22 relatório longo quebra em várias páginas", () => {
   const r = relatorio("despesas", {}, muitas)
   assert.equal(tabela(r.blocos, "Despesas").total?.at(-1), "R$ 2.000,00")
   assert.ok(gerarPdf(r, { produtor: "João", emitidoEm: "26/12/2026" }).getNumberOfPages() > 3)
+})
+
+test("TST-DOM-23 lê o preço do quadro do CEPEA e recusa o que não for um preço recente do milho", () => {
+  const quadro = (data: string, produto: string, preco: string) =>
+    `document.write(\`<tbody>\n  <tr>\n    <td>${data}</td>\n    <td><span class="maior">${produto}</span><br /> <span class="unidade">sc de 60kg</span></td>\n    <td>R$ <span class="maior">${preco}</span></td>\n  </tr></tbody>\`)`
+  const lido = lerQuadro(quadro("23/12/2026", "Milho", "65,92"))
+  assert.deepEqual(lido, { data: "2026-12-23", valor: 65.92 })
+  for (const errado of ["", "<html>Bloqueado</html>", quadro("23/12/2026", "Soja", "140,00"), quadro("23/12/2026", "Milho", "-")]) assert.equal(lerQuadro(errado), null)
+  assert.ok(cotacaoValida(lido, "2026-12-23") && cotacaoValida(lido, "2027-01-02"))
+  assert.ok(!cotacaoValida(lido, "2027-01-03")) // preço velho
+  assert.ok(!cotacaoValida(lido, "2026-12-20")) // data no futuro
+  for (const errado of [null, {}, { data: "2026-13-45", valor: 60 }, { data: "2026-12-23", valor: 0 }, { data: "2026-12-23", valor: 900 }]) assert.ok(!cotacaoValida(errado, "2026-12-23"))
 })

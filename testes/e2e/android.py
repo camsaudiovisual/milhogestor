@@ -1,5 +1,5 @@
 """Testes do pacote web do APK. Rode npm run android:web antes de executar este arquivo."""
-from base import RAIZ, executar, expect, ir, salvar, tocar, ver
+from base import CEPEA, RAIZ, executar, expect, ir, salvar, tocar, ver
 from offline import escolher_foto
 
 
@@ -55,7 +55,7 @@ def TST_E2E_90(p):
     tocar(p, "Meus registros")
     ir(p, "/fazendas")
     ver(p, "Minha fazenda")
-    assert all(url.startswith(p.base + "/") and not any(t in url for t in ("/auth/", "/rest/", "/storage/", "/sw.js")) for url in consultadas), consultadas
+    assert all(url.startswith((p.base + "/", CEPEA.rstrip("*"))) and not any(t in url for t in ("/auth/", "/rest/", "/storage/", "/sw.js")) for url in consultadas), consultadas
     assert not p.context.service_workers
 
 
