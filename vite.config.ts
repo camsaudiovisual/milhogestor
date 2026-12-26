@@ -51,14 +51,14 @@ function semInternet(base: string): Plugin {
   }
 }
 
-/** Só o próprio app roda código, e ele só conversa com o Supabase do projeto e com o CEPEA, de onde lê o preço do milho. */
+/** Só o próprio app roda código, e ele só conversa com o Supabase do projeto e com os dois endereços de onde lê o preço do milho. */
 function politicaDeSeguranca(supabase = ""): Plugin {
   const politica = [
     "default-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self' data:",
-    `connect-src 'self' https://www.cepea.org.br ${supabase}`,
+    `connect-src 'self' https://www.cepea.org.br https://raw.githubusercontent.com/camsaudiovisual/milhogestor/precos/milho-por-estado.json ${supabase}`,
     "object-src 'none'",
     "base-uri 'none'",
   ].join("; ")

@@ -523,7 +523,7 @@ export function Privacidade() {
         <p>Em Meu perfil você pode salvar um backup sem fotos ou apagar o perfil. {ANDROID ? "Desinstalar o app" : "Limpar os dados do navegador"} apaga os dois perfis. Cópias exportadas ficam onde você as salvou.</p>
       </Topico>
       <Topico titulo={ANDROID ? "Atualizações e compartilhamento" : "Hospedagem e compartilhamento"}>
-        <p>{ANDROID ? "O app consulta o GitHub pela internet para buscar atualizações." : "O GitHub hospeda este site."} O app busca o preço do milho no site do CEPEA. Os dois recebem o endereço IP da conexão. Nenhum registro da lavoura é enviado a eles.</p>
+        <p>{ANDROID ? "O app consulta o GitHub pela internet para buscar atualizações e o preço do milho por estado." : "O GitHub hospeda este site."} O app também busca o preço do milho no site do CEPEA. Os dois recebem o endereço IP da conexão. Nenhum registro da lavoura é enviado a eles.</p>
         <p>Você escolhe os arquivos que importa e o destino de cada relatório compartilhado.</p>
       </Topico>
       <BotaoLink className="mt-6" para="/">Voltar ao início</BotaoLink>
@@ -552,7 +552,7 @@ export function Privacidade() {
       </Topico>
       <Topico titulo="Para que usamos">
         <p>Usamos esses dados para você entrar na conta, organizar a safra, acompanhar os custos e gerar relatórios.</p>
-        <p>O app busca o preço do milho no site do CEPEA, que recebe o endereço IP da conexão. Nenhum registro seu vai para lá.</p>
+        <p>O app busca o preço do milho no site do CEPEA e no GitHub, que recebem o endereço IP da conexão. Nenhum registro seu vai para lá.</p>
       </Topico>
       <Topico titulo="Quem pode ver">
         <p>Cada produtor vê os registros da própria conta. Quem administra o servidor pode ter acesso aos dados. Em aparelho compartilhado, confira se tudo foi enviado e saia da conta após o uso.</p>

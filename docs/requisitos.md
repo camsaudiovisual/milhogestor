@@ -28,7 +28,7 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | REQ-07 | Insumos com quantidade, unidade, preço, fornecedor e estoque disponível | `/insumos` | TST-DOM-06, 16, TST-E2E-02, 30, 72 |
 | REQ-08.1 | Despesas por fazenda, safra e talhão, em nove categorias | `/financeiro`, `/despesas/nova` | TST-DOM-04, 05, 12, TST-DB-12, TST-E2E-02, 71 |
 | REQ-08.2 | Custo total, por hectare, por talhão e por saca, vendas e lucro ou prejuízo | `/financeiro` | TST-DOM-01, 02, 04, 13, TST-E2E-02 a 04, 75 |
-| REQ-08.3 | Preço da saca preenchido com a cotação do dia. Pedido de quem testou, em 26/12/2026 | `/safras/nova` e `/safras/:id` leem o quadro público do CEPEA | TST-DOM-23, TST-E2E-56, 90, 96 |
+| REQ-08.3 | Preço da saca preenchido com o do estado da fazenda, pela Conab, e com o CEPEA do dia a um toque. Pedidos de 26/12/2026 | `/safras/nova` e `/safras/:id` | TST-DOM-23, 24, 25, TST-E2E-56, 57, 90, 96, 98 |
 | REQ-09 | Sete estágios da lavoura, com observações, fotos e ocorrências | `/lavoura` | TST-DOM-08, TST-E2E-30, 74 |
 | REQ-10.1 | Data, talhão, área colhida, sacas, quilos ou toneladas, peso da saca, sacas por hectare e preço de venda | `/colheitas` | TST-DOM-03, TST-DB-13, TST-E2E-03, 75 |
 | REQ-10.2 | Comparação entre talhões e entre safras | `/colheitas` | TST-E2E-03, 04 |
@@ -67,6 +67,7 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 - **Custo por talhão.** O app soma as despesas diretas e a parcela dos gastos comuns da fazenda, distribuída pela área plantada em cada safra. Sem plantio, mantém a parcela sem talhão. O rateio conserva o valor total.
 - **Custo por saca.** O total de despesas é dividido pela produção estimada. Esse custo só aparece quando há produção positiva e nenhuma área por colher está sem estimativa.
 - **Vendas e projeção.** A receita realizada usa o preço informado em cada colheita. A receita estimada inclui as vendas e aplica o preço previsto da safra ao que está no campo e à produção já colhida sem preço de venda.
+- **Preço por estado.** O arquivo `PrecosSemanalUF.txt`, da Conab, traz o preço recebido pelo produtor, por quilo e por semana. O fluxo `precos.yml` resume o arquivo todo dia no ramo `precos`, e o app lê esse resumo. O quilo vem com duas casas, então a saca de 60 kg pode variar R$ 0,30. O app ignora preço com mais de trinta dias. Sem preço do estado, vale o do CEPEA. Com fazendas em mais de um estado, a pessoa escolhe.
 - **Preço do CEPEA.** O Indicador do Milho ESALQ/BM&FBovespa vale para Campinas (SP), em saca de 60 kg, e sai nos dias úteis. O app converte para o peso da saca do perfil e ignora preço com mais de dez dias. Uma safra já salva só muda quando a pessoa toca no botão.
 - **Resultado estimado.** O app subtrai as despesas da receita projetada. Quando falta preço ou produtividade para concluir a projeção, indica o dado ausente. Perda total confirmada significa zero sacas e prejuízo igual aos gastos.
 - **Estoque.** Saldo inicial mais compras lançadas nas despesas, menos o consumo no diário. Atividades planejadas só descontam estoque depois de marcadas como feitas.
@@ -106,5 +107,4 @@ O WebKit no Windows passou por verificações parciais, incluindo anexos sem con
 | BKL-14 | Medir a sincronização inicial em aparelhos reais com milhares de registros | O app ainda baixa todas as páginas ao atualizar. Avaliar a carga do servidor e a gravação no navegador antes de ampliar o uso comercial |
 | BKL-15 | Ligar a entrada com o Google e testar com uma conta de verdade | Depende do projeto no Supabase e do cadastro do app no Google |
 | BKL-16 | Levar os registros de um perfil sem conta para a conta | Hoje os dois ficam separados |
-| BKL-17 | Preço da saca por estado | O CEPEA cobre só Campinas (SP). A Conab publica por estado, uma vez por semana, em arquivo aberto de 17 MB que precisa ser resumido antes de ir ao celular |
 | BKL-18 | Pedir autorização ao CEPEA antes de cobrar pelo app | Os dados têm licença CC BY-NC 4.0, sem uso comercial. A exceção do quadro para outros sites precisa ser confirmada com eles |

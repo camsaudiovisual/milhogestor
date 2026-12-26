@@ -23,6 +23,7 @@ DIST = Path(os.environ.get("DIST", RAIZ / "dist-local"))
 SENHA = "Milho-Teste-32"
 CELULAR = dict(viewport=dict(width=390, height=844), is_mobile=True, has_touch=True)
 CEPEA = "https://www.cepea.org.br/**"
+CONAB = "https://raw.githubusercontent.com/camsaudiovisual/milhogestor/precos/milho-por-estado.json"
 COMPUTADOR = dict(viewport=dict(width=1280, height=800))
 expect.set_options(timeout=6000)
 
@@ -55,8 +56,9 @@ def aparelho(p, **opcoes):
 def abrir(navegador, base, **opcoes):
     c = navegador.new_context(base_url=base, locale="pt-BR", timezone_id="America/Sao_Paulo", **(opcoes or CELULAR))
     c.set_default_timeout(6000)
-    # Os testes não consultam o CEPEA. Quem precisa do preço responde no lugar dele.
-    c.route(CEPEA, lambda r: r.abort())
+    # Os testes não consultam os preços de verdade. Quem precisa deles responde no lugar.
+    for preco in (CEPEA, CONAB):
+        c.route(preco, lambda r: r.abort())
     p = c.new_page()
     p.base = base
     p.falhas = []

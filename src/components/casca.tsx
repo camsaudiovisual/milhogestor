@@ -24,7 +24,7 @@ import { Marca } from "@/components/marca"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { BotaoLink } from "@/components/botao-link"
 import { useArmazem } from "@/dados/armazem"
-import { buscarCotacao } from "@/dados/cotacao"
+import { buscarCotacoes } from "@/dados/cotacao"
 import { Link, useEndereco } from "@/lib/rotas"
 
 export type ItemDeMenu = { rota: string; nome: string; icone: IconSvgElement }
@@ -146,7 +146,7 @@ function BarraInferior() {
 export function Casca({ semBarra, children }: { semBarra?: boolean; children: ReactNode }) {
   const { conexao, semArmazenamento, pendentes } = useArmazem()
   // Busca ao abrir o app, para o preço já estar no aparelho quando a pessoa criar a safra.
-  useEffect(() => void buscarCotacao(), [])
+  useEffect(buscarCotacoes, [])
   return (
     <div className="@5xl/app:pl-64">
       <MenuLateral />

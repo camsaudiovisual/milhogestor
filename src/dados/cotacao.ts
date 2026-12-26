@@ -1,52 +1,67 @@
 import { useEffect, useSyncExternalStore } from "react"
-import { cotacaoValida, lerQuadro } from "@/dominio/cotacao"
-import type { Cotacao } from "@/dominio/cotacao"
+import { cotacaoValida, lerQuadro, precoDoEstado } from "@/dominio/cotacao"
+import type { Cotacao, PrecosPorEstado } from "@/dominio/cotacao"
 import { hoje } from "@/dominio/formato"
 
-// Quadro que o CEPEA oferece para mostrar as cotações em outros sites. O 77 é o milho em Campinas (SP).
-// O MainActivity.java e o vite.config.ts liberam este endereço.
-const QUADRO = "https://www.cepea.org.br/br/widgetproduto.js.php?id_indicador%5B%5D=77"
-const CHAVE = "milhogestor-cotacao"
 const UMA_HORA = 3_600_000
 
-let cotacao: Cotacao | null = null
-try {
-  cotacao = JSON.parse(localStorage.getItem(CHAVE) ?? "null")
-} catch {
-  localStorage.removeItem(CHAVE)
-}
-let ultima = 0
-let buscando = false
-const ouvintes = new Set<() => void>()
-
-/** Busca o preço do dia. Sem internet, vale o último guardado no aparelho. */
-export async function buscarCotacao() {
-  if (buscando || !navigator.onLine || Date.now() - ultima < UMA_HORA) return
-  buscando = true
+/** Um preço público, com a última resposta guardada no aparelho para valer sem internet. */
+function fonte<T>(endereco: string, chave: string, ler: (texto: string) => T | null) {
+  let guardado: T | null = null
   try {
-    const resposta = await fetch(QUADRO, { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(15_000) })
-    const nova = resposta.ok ? lerQuadro(await resposta.text()) : null
-    if (!cotacaoValida(nova, hoje())) return
-    cotacao = nova
-    ultima = Date.now()
-    localStorage.setItem(CHAVE, JSON.stringify(nova))
-    ouvintes.forEach((f) => f())
-  } catch (erro) {
-    // O preço é uma ajuda. Sem ele, a pessoa digita.
-    console.warn("Preço do milho não encontrado.", erro)
-  } finally {
-    buscando = false
+    guardado = JSON.parse(localStorage.getItem(chave) ?? "null")
+  } catch {
+    localStorage.removeItem(chave)
   }
+  let ultima = 0
+  let buscando = false
+  const ouvintes = new Set<() => void>()
+  const assinar = (f: () => void) => {
+    ouvintes.add(f)
+    return () => void ouvintes.delete(f)
+  }
+  async function buscar() {
+    if (buscando || !navigator.onLine || Date.now() - ultima < UMA_HORA) return
+    buscando = true
+    try {
+      const resposta = await fetch(endereco, { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(15_000) })
+      const novo = resposta.ok ? ler(await resposta.text()) : null
+      if (!novo) return
+      guardado = novo
+      ultima = Date.now()
+      localStorage.setItem(chave, JSON.stringify(novo))
+      ouvintes.forEach((f) => f())
+    } catch (erro) {
+      // O preço é uma ajuda. Sem ele, a pessoa digita.
+      console.warn("Preço do milho não encontrado.", erro)
+    } finally {
+      buscando = false
+    }
+  }
+  return { buscar, useGuardado: () => useSyncExternalStore(assinar, () => guardado) }
 }
 
-const assinar = (f: () => void) => {
-  ouvintes.add(f)
-  return () => void ouvintes.delete(f)
+// O MainActivity.java e o vite.config.ts liberam estes dois endereços.
+// Quadro que o CEPEA oferece para mostrar as cotações em outros sites. O 77 é o milho em Campinas (SP).
+const cepea = fonte<Cotacao>("https://www.cepea.org.br/br/widgetproduto.js.php?id_indicador%5B%5D=77", "milhogestor-cotacao", (texto) => {
+  const nova = lerQuadro(texto)
+  return cotacaoValida(nova, hoje()) ? nova : null
+})
+// Resumo do arquivo da Conab, feito todo dia por .github/workflows/precos.yml.
+const conab = fonte<PrecosPorEstado>("https://raw.githubusercontent.com/camsaudiovisual/milhogestor/precos/milho-por-estado.json", "milhogestor-conab", JSON.parse)
+
+export function buscarCotacoes() {
+  void cepea.buscar()
+  void conab.buscar()
 }
 
-/** Último preço do milho no CEPEA, ou null se não houver um recente. */
-export function useCotacao() {
-  useEffect(() => void buscarCotacao(), [])
-  const atual = useSyncExternalStore(assinar, () => cotacao)
-  return cotacaoValida(atual, hoje()) ? atual : null
+/** Preços recentes do milho: o do CEPEA e, dos estados pedidos, os que a Conab publicou. */
+export function useCotacoes(estados: string[]) {
+  useEffect(buscarCotacoes, [])
+  const campinas = cepea.useGuardado()
+  const precos = conab.useGuardado()
+  return {
+    cepea: cotacaoValida(campinas, hoje()) ? campinas : null,
+    conab: estados.map((uf) => precoDoEstado(precos, uf, hoje())).filter((p) => p !== null),
+  }
 }

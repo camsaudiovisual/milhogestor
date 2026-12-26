@@ -14,7 +14,7 @@ const ferramentas = join(sdk, "build-tools", "36.0.0")
 const plataforma = join(sdk, "platforms", "android-36", "android.jar")
 const destino = resolve("android/build")
 const apk = join(destino, "MilhoGestor-sem-assinatura.apk")
-// Além do preço do milho no CEPEA, o único endereço da internet que a página do app pode acessar. Sem o login do Google, nenhum.
+// Além dos dois preços do milho, o único endereço da internet que a página do app pode acessar. Sem o login do Google, nenhum.
 const servidor = process.env.VITE_LOGIN_GOOGLE === "sim" ? new URL(process.env.VITE_SUPABASE_URL).origin : ""
 const executar = (programa, ...args) => execFileSync(programa + (process.platform === "win32" ? ".exe" : ""), args, { stdio: "inherit" })
 const java = (nome, ...args) => executar(join(jdk, "bin", nome), ...args)

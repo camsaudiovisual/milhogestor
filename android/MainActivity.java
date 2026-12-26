@@ -18,13 +18,16 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.io.*;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class MainActivity extends Activity {
     private static final String ORIGEM = "https://appassets.androidplatform.net/";
-    /** Quadro público com o preço do milho. É o mesmo endereço do cotacao.ts. */
-    private static final String PRECO = "https://www.cepea.org.br/br/widgetproduto.js.php?id_indicador%5B%5D=77";
+    /** Preço do milho no CEPEA e, por estado, na Conab. São os mesmos endereços do cotacao.ts. */
+    private static final List<String> PRECOS = Arrays.asList(
+        "https://www.cepea.org.br/br/widgetproduto.js.php?id_indicador%5B%5D=77",
+        "https://raw.githubusercontent.com/camsaudiovisual/milhogestor/precos/milho-por-estado.json");
     private static final int ABRIR = 1, CAPTURAR = 2, SALVAR = 3;
     private final AtomicReference<String> retorno = new AtomicReference<>("");
     private String servidor = "";
@@ -94,7 +97,7 @@ public final class MainActivity extends Activity {
 
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest pedido) {
                 Uri uri = pedido.getUrl();
-                if (!pedido.isForMainFrame() && (doServidor(uri) || PRECO.equals(uri.toString()))) return null;
+                if (!pedido.isForMainFrame() && (doServidor(uri) || PRECOS.contains(uri.toString()))) return null;
                 if (!uri.toString().startsWith(ORIGEM) || !"GET".equals(pedido.getMethod())) return negado();
                 String caminho = uri.getPath();
                 if (caminho == null || caminho.contains("..") || !caminho.matches("/[A-Za-z0-9_./-]*")) return negado();

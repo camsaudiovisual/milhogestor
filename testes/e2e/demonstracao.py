@@ -1,6 +1,8 @@
 """Site de demonstração, sem conta, na subpasta do GitHub Pages. Rode npm run demonstracao antes de executar este arquivo."""
+from datetime import date, timedelta
+
 from android import guardados, trocar
-from base import CEPEA, RAIZ, executar, expect, ir, salvar, tocar, ver
+from base import CEPEA, CONAB, RAIZ, campo, executar, expect, ir, salvar, tocar, ver
 
 
 def TST_E2E_96(p):
@@ -40,7 +42,7 @@ def TST_E2E_96(p):
     p.context.set_offline(False)
     p.goto("/milhogestor/privacidade")
     ver(p, "O GitHub hospeda este site.")
-    assert all(url.startswith((p.base + "/milhogestor/", "blob:", CEPEA.rstrip("*"))) for url in consultadas), consultadas
+    assert all(url.startswith((p.base + "/milhogestor/", "blob:", CEPEA.rstrip("*"), CONAB)) for url in consultadas), consultadas
 
 
 def TST_E2E_97(p):
@@ -57,6 +59,26 @@ def TST_E2E_97(p):
     tocar(p, "Apagar perfil")
     ver(p, "Explorar fazenda de exemplo")
     ver(outra, "Explorar fazenda de exemplo")
+
+
+def TST_E2E_98(p):
+    """Com fazendas em mais de um estado, o app oferece os preços recentes e a pessoa escolhe."""
+    dia = date.today() - timedelta(days=5)
+    semana = dict(de=str(dia - timedelta(days=4)), ate=str(dia))
+    precos = dict(CE=dict(semana, kg=1.17), MT=dict(semana, kg=0.72), PA=dict(de="2026-01-05", ate="2026-01-09", kg=2))
+    p.context.route(CONAB, lambda r: r.fulfill(json=precos, headers={"access-control-allow-origin": "*"}))
+    p.goto("/milhogestor/")
+    tocar(p, "Meus registros")
+    p.wait_for_function("() => localStorage['milhogestor-conab']")
+    for nome, uf in (("Do Ceará", "CE"), ("Do Mato Grosso", "MT"), ("Do Pará", "PA")):
+        ir(p, "/fazendas/nova")
+        salvar(p, nome=nome, municipio="Centro", uf=uf, area_total_ha=10)
+    ir(p, "/safras/nova")
+    usar = p.get_by_role("button", name="Usar ")
+    expect(campo(p, "preco_saca_previsto")).to_have_value("")
+    expect(usar).to_have_text(["Usar R$\xa070,20, Conab em CE", "Usar R$\xa043,20, Conab em MT"])
+    usar.last.click()
+    expect(campo(p, "preco_saca_previsto")).to_have_value("43,20")
 
 
 if __name__ == "__main__":

@@ -3,10 +3,10 @@ import http.client
 import json
 import re
 import time
-from datetime import date
+from datetime import date, timedelta
 from urllib.parse import urlparse
 
-from base import (CEPEA, cadastrar, campo, enviado, executar, expect, fazenda_pronta, gravar, ir, linhas, preencher, recusado, salvar,
+from base import (CEPEA, CONAB, cadastrar, campo, enviado, executar, expect, fazenda_pronta, gravar, ir, linhas, preencher, recusado, salvar,
                   sessao, tocar, ver)
 
 # tabela, endereço, primeiro campo com erro se tudo for apagado, valores, campo corrigido depois, valor novo
@@ -258,11 +258,11 @@ def TST_E2E_56(p):
     p.wait_for_function("() => localStorage['milhogestor-cotacao']")
     p.context.set_offline(True)
     preco = campo(p, "preco_saca_previsto")
-    usar = p.get_by_role("button", name="preço do CEPEA")
+    usar = p.get_by_role("button", name="CEPEA")
     ir(p, "/safras/nova")
     expect(preco).to_have_value("65,92")
     expect(usar).to_have_count(0)
-    ver(p, f"em {dia:%d/%m/%Y}, em Campinas (SP)")
+    ver(p, f"Em Campinas (SP), o CEPEA registrou R$\xa065,92 em {dia:%d/%m/%Y}. Na sua região o preço pode ser outro.")
     salvar(p, epoca="safrinha", ano_agricola="2025/2026", preco_saca_previsto=60)
     p.context.set_offline(False)
     enviado(p)
@@ -288,6 +288,28 @@ def TST_E2E_56(p):
     p.goto("/safras/nova")
     expect(preco).to_have_value("")
     expect(usar).to_have_count(0)
+
+
+def TST_E2E_57(p):
+    """O preço do estado da fazenda entra sozinho na safra nova, com o do CEPEA a um toque."""
+    dia = date.today() - timedelta(days=5)
+    semana = dict(de=str(dia - timedelta(days=4)), ate=str(dia))
+    precos = dict(CE=dict(semana, kg=1.17), MT=dict(semana, kg=0.72))
+    livre = {"access-control-allow-origin": "*"}
+    quadro = f"""<td>{dia:%d/%m/%Y}</td> <td><span class="maior">Milho</span><br /> <span class="unidade">sc de 60kg</span></td> <td>R$ <span class="maior">65,92</span>"""
+    p.context.route(CONAB, lambda r: r.fulfill(json=precos, headers=livre))
+    p.context.route(CEPEA, lambda r: r.fulfill(body=quadro, headers=livre))
+    fazenda_pronta(p)
+    p.wait_for_function("() => localStorage['milhogestor-cotacao'] && localStorage['milhogestor-conab']")
+    preco = campo(p, "preco_saca_previsto")
+    usar = p.get_by_role("button", name="Usar ")
+    ir(p, "/safras/nova")
+    expect(preco).to_have_value("70,20")
+    ver(p, f"Em CE, o produtor recebeu cerca de R$\xa070,20 por saca de 60 kg de {dia - timedelta(days=4):%d/%m/%Y} a {dia:%d/%m/%Y}, segundo a Conab.")
+    expect(usar).to_have_text(["Usar R$\xa065,92, CEPEA em Campinas"])
+    usar.click()
+    expect(preco).to_have_value("65,92")
+    expect(usar).to_have_text(["Usar R$\xa070,20, Conab em CE"])
 
 
 if __name__ == "__main__":

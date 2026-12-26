@@ -18,3 +18,18 @@ export function cotacaoValida(c: Partial<Cotacao> | null | undefined, hoje: stri
   const dias = diasEntre(c.data, hoje)
   return dias >= -1 && dias <= 10
 }
+
+/** Preço por quilo pago ao produtor em cada estado, na última semana publicada pela Conab. */
+export type PrecosPorEstado = Partial<Record<string, { de: string; ate: string; kg: number }>>
+
+/** Preço do estado, se for possível e recente. A Conab publica por semana, e trinta dias cobrem os atrasos. */
+export function precoDoEstado(precos: PrecosPorEstado | null, uf: string, hoje: string) {
+  const p = precos?.[uf]
+  if (typeof p?.kg !== "number" || !(p.kg * 60 >= 10 && p.kg * 60 <= 500)) return null
+  if ([p.de, p.ate].some((d) => typeof d !== "string" || Number.isNaN(Date.parse(d)))) return null
+  const dias = diasEntre(p.ate, hoje)
+  return dias >= -7 && dias <= 30 ? { uf, ...p } : null
+}
+
+/** Valor da saca no peso usado pela pessoa, a partir do preço do quilo. */
+export const precoDaSaca = (kg: number, peso: number) => Math.round(Number((kg * peso * 100).toFixed(6))) / 100

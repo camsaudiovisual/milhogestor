@@ -12,7 +12,7 @@ import {
   resumo,
   sementesPorMetro,
 } from "../src/dominio/calculos.ts"
-import { cotacaoValida, lerQuadro } from "../src/dominio/cotacao.ts"
+import { cotacaoValida, lerQuadro, precoDaSaca, precoDoEstado } from "../src/dominio/cotacao.ts"
 import { anoAgricola, atraso, dataBR, diasEntre, dinheiro, epocaDoMes, hoje, lerNumero, paraCampo, quando, quantia, semanaDe, somarDias } from "../src/dominio/formato.ts"
 import { avisoDoCampo, lerCampos } from "../src/dominio/formulario.ts"
 import type { Campo } from "../src/dominio/formulario.ts"
@@ -345,4 +345,18 @@ test("TST-DOM-23 lê o preço do quadro do CEPEA e recusa o que não for um pre�
   assert.ok(!cotacaoValida(lido, "2027-01-03")) // preço velho
   assert.ok(!cotacaoValida(lido, "2026-12-20")) // data no futuro
   for (const errado of [null, {}, { data: "2026-13-45", valor: 60 }, { data: "2026-12-23", valor: 0 }, { data: "2026-12-23", valor: 900 }]) assert.ok(!cotacaoValida(errado, "2026-12-23"))
+})
+
+test("TST-DOM-24 usa o preço do estado só se for possível e recente", () => {
+  const mt = { de: "2026-12-14", ate: "2026-12-18", kg: 0.72 }
+  assert.deepEqual(precoDoEstado({ MT: mt }, "MT", "2026-12-26"), { uf: "MT", ...mt })
+  assert.ok(precoDoEstado({ MT: mt }, "MT", "2027-01-17"))
+  assert.equal(precoDoEstado({ MT: mt }, "MT", "2027-01-18"), null) // preço velho
+  assert.equal(precoDoEstado({ MT: mt }, "PB", "2026-12-26"), null)
+  assert.equal(precoDoEstado(null, "MT", "2026-12-26"), null)
+  assert.equal(precoDoEstado({ MT: { ...mt, kg: 43.2 } }, "MT", "2026-12-26"), null)
+  assert.equal(precoDoEstado({ MT: { ...mt, ate: "sem data" } }, "MT", "2026-12-26"), null)
+  assert.equal(precoDaSaca(0.72, 60), 43.2)
+  assert.equal(precoDaSaca(65.92 / 60, 60), 65.92)
+  assert.equal(precoDaSaca(65.92 / 60, 50), 54.93)
 })

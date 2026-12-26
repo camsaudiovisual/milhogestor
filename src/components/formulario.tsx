@@ -165,11 +165,11 @@ export function CampoDoFormulario({
         {!c.obrigatorio && <span className="font-normal text-muted-foreground">(opcional)</span>}
       </FieldLabel>
       {controle}
-      {c.pronto && c.pronto.valor !== valor && (
-        <Button type="button" variant="secondary" className="w-full" onClick={() => aoMudar(c.pronto!.valor)}>
-          {c.pronto.rotulo}
+      {c.prontos?.filter((o) => o.valor !== valor).map((o) => (
+        <Button key={o.rotulo} type="button" variant="secondary" className="h-auto min-h-11 w-full whitespace-normal" onClick={() => aoMudar(o.valor)}>
+          {o.rotulo}
         </Button>
-      )}
+      ))}
       {erro && <FieldError id={`${id}-erro`}>{erro}</FieldError>}
       {aviso && (
         <p id={`${id}-aviso`} role="status" className="rounded-lg bg-milho-claro px-3 py-2 leading-snug font-medium">

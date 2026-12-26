@@ -18,8 +18,8 @@ export type Campo = {
   /** Faixa em que o número costuma ficar. Fora dela, só avisa. */
   comum?: [minimo: number, maximo: number]
   ajuda?: string
-  /** Botão abaixo do campo que o preenche com um valor já conhecido. */
-  pronto?: { rotulo: string; valor: string }
+  /** Botões abaixo do campo que o preenchem com um valor já conhecido. */
+  prontos?: { rotulo: string; valor: string }[]
   /** Fora da tela, e gravado em branco. */
   oculto?: boolean
   /** O número precisa ser maior que zero. */

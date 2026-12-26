@@ -1,0 +1,36 @@
+name: Atualizar preço do milho por estado
+
+on:
+  schedule:
+    # A Conab publica uma vez por semana, sem dia certo. Horário em UTC.
+    - cron: "37 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: precos
+
+jobs:
+  precos:
+    if: github.repository == 'camsaudiovisual/milhogestor'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node scripts/precos-conab.mjs novo.json
+      - name: Guardar no ramo precos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          arquivo="repos/$GITHUB_REPOSITORY/contents/milho-por-estado.json"
+          gh api "$arquivo?ref=precos" > atual.json
+          jq -r .content atual.json | base64 -d > antes.json
+          if cmp -s antes.json novo.json; then echo "Sem preço novo."; exit 0; fi
+          gh api -X PUT "$arquivo" -f branch=precos -f message="Preços de $(jq -r '[.[].ate] | max' novo.json)" \
+            -f sha="$(jq -r .sha atual.json)" -f content="$(base64 -w0 novo.json)" --silent
