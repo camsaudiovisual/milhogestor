@@ -17,6 +17,13 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.repository == 'camsaudiovisual/milhogestor'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      # Valores públicos, que vão dentro do APK e do site. Sem eles, o app sai só com os perfis locais.
+      VITE_LOGIN_GOOGLE: ${{ vars.VITE_LOGIN_GOOGLE }}
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_RESPONSAVEL: ${{ vars.VITE_RESPONSAVEL }}
+      VITE_CONTATO_PRIVACIDADE: ${{ vars.VITE_CONTATO_PRIVACIDADE }}
     outputs:
       numero: ${{ steps.versao.outputs.numero }}
     steps:
@@ -44,12 +51,6 @@ jobs:
       - name: Gerar APK universal
         env:
           NUMERO: ${{ steps.versao.outputs.numero }}
-          # Valores públicos, que vão dentro do APK. Sem eles, o app sai só com os perfis locais.
-          VITE_LOGIN_GOOGLE: ${{ vars.VITE_LOGIN_GOOGLE }}
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-          VITE_RESPONSAVEL: ${{ vars.VITE_RESPONSAVEL }}
-          VITE_CONTATO_PRIVACIDADE: ${{ vars.VITE_CONTATO_PRIVACIDADE }}
         run: |
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
           test -x "$ANDROID_HOME/build-tools/36.0.0/aapt2"

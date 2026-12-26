@@ -91,7 +91,7 @@ O botão **Continuar com o Google** só aparece depois destes passos. No APK e n
 3. Em **Audience**, toque em **Publish app** para qualquer pessoa com conta Google poder entrar.
 4. Cole o **Client ID** e o **Client Secret** na tela do Google no Supabase e ative. O segredo fica só ali. Não o coloque no app nem no GitHub.
 5. Em **Authentication > URL Configuration > Redirect URLs**, inclua `br.com.camsaudiovisual.milhogestor://entrar` para o APK, `https://camsaudiovisual.github.io/milhogestor/` para o site de demonstração e a origem do app com `/` no fim, se você publicar a versão completa.
-6. No GitHub, em **Settings > Secrets and variables > Actions > Variables**, crie `VITE_LOGIN_GOOGLE` com o valor `sim`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_RESPONSAVEL` e `VITE_CONTATO_PRIVACIDADE`. Execute de novo a publicação. Para a versão completa, use os mesmos valores no `.env.local`.
+6. No GitHub, em **Settings > Secrets and variables > Actions > Variables**, crie `VITE_LOGIN_GOOGLE` com o valor `sim`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_RESPONSAVEL` e `VITE_CONTATO_PRIVACIDADE`. Envie um novo commit para `main`, mesmo vazio, porque repetir a publicação do mesmo commit não gera outro APK. Para a versão completa, use os mesmos valores no `.env.local`.
 7. Entre com uma conta Google no navegador e no APK. Confira o aceite da política, um registro nos dois lugares, a saída e a exclusão da conta.
 
 ### 4. Antes de abrir para clientes
