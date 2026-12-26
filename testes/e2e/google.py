@@ -75,5 +75,21 @@ def TST_E2E_39(p):
     assert [f["nome"] for f in linhas(p, "fazendas")] == ["Guardada"]
 
 
+def TST_E2E_49(p):
+    """O acesso venceu antes da primeira busca: o app pede para entrar de novo e não pula o aceite."""
+    email = novo_email()
+    p.goto("/entrar")
+    p.route("**/rest/v1/**", lambda r: r.fulfill(status=500, json={"message": "fora do ar"}))
+    pelo_google(p, email)
+    ver(p, "Não deu para buscar seus dados")
+    p.unroute("**/rest/v1/**")
+    p.evaluate("Object.keys(localStorage).filter(k => /^sb-/.test(k)).forEach(k => localStorage.removeItem(k))")
+    p.goto("/fazendas/nova")
+    ver(p, "Seu acesso venceu antes da primeira busca neste aparelho.")
+    tocar(p, "Entrar")
+    pelo_google(p, email)
+    ver(p, "Falta só o seu aceite")
+
+
 if __name__ == "__main__":
     executar(globals())

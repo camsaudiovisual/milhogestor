@@ -28,6 +28,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { lerEstado } from "@/dados/armazem"
 import { useConta } from "@/dados/conta"
 import { ConflitoDeRegistro } from "@/dados/local"
 import { lerNumero, paraCampo } from "@/dominio/formato"
@@ -261,7 +262,7 @@ export function Formulario(p: PropsDoFormulario) {
         id: AVISO,
         type: "success",
         title: p.avisoDeSalvo,
-        description: import.meta.env.MODE === "android" || navigator.onLine ? undefined : "Ficou guardado no aparelho e vai ser enviado quando a internet voltar.",
+        description: lerEstado().local || navigator.onLine ? undefined : "Ficou guardado no aparelho e vai ser enviado quando a internet voltar.",
       })
       voltar(p.voltarPara)
     } catch (erro) {

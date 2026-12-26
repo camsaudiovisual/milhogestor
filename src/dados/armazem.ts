@@ -486,13 +486,13 @@ async function baixar(a: Aberto) {
 }
 
 let rodada: Promise<void> | null = null
-let pedidaDeNovo: { baixar: boolean } | null = null
+let pedidaDeNovo: { baixar: boolean; entrou: boolean } | null = null
 
 /** Envia a fila e, se pedido, atualiza os dados do servidor. Uma por vez, também entre abas. */
-export function sincronizar({ baixar: comDados = false } = {}): Promise<void> {
+export function sincronizar({ baixar: comDados = false, entrou = false } = {}): Promise<void> {
   if (perfilLocal(atual?.userId)) return Promise.resolve()
   if (rodada) {
-    pedidaDeNovo = { baixar: comDados || Boolean(pedidaDeNovo?.baixar) }
+    pedidaDeNovo = { baixar: comDados || Boolean(pedidaDeNovo?.baixar), entrou: entrou || Boolean(pedidaDeNovo?.entrou) }
     return rodada
   }
   const a = atual
@@ -537,7 +537,8 @@ export function sincronizar({ baixar: comDados = false } = {}): Promise<void> {
       const proxima = pedidaDeNovo
       pedidaDeNovo = null
       if (atual !== a) return atual ? sincronizar({ baixar: true }) : undefined // trocou de conta no meio
-      if (proxima && conexao !== "entrar" && navigator.onLine) return sincronizar(proxima)
+      // A rodada que acabou pode ter usado o acesso vencido de antes do login.
+      if (proxima && (conexao !== "entrar" || proxima.entrou) && navigator.onLine) return sincronizar(proxima)
       definir({ conexao, sincronizando: false })
       const falta = estado.pendentes.length + estado.fotosPendentes > 0 || a.faltaBaixar || proxima?.baixar
       if (falta && (conexao === "sem_conexao" || conexao === "falha"))

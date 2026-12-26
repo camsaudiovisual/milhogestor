@@ -32,3 +32,18 @@ begin
   new.criado_em := old.criado_em;
   return new;
 end $$;
+
+-- Conta do Google já nasce com acesso. Até o aceite, ela não grava registros nem fotos, mesmo fora do app.
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['fazendas', 'talhoes', 'safras', 'plantios', 'insumos', 'diario', 'despesas', 'acompanhamentos', 'colheitas'] loop
+    execute format('alter policy dono on public.%I with check (user_id = (select auth.uid())
+      and exists (select 1 from public.perfis where id = (select auth.uid()) and termos_aceitos_em is not null))', t);
+  end loop;
+end $$;
+
+alter policy fotos_do_dono on storage.objects
+  with check (bucket_id = 'fotos' and name ~ ('^' || (select auth.uid())::text || '/[0-9a-f-]{36}\.jpg$')
+    and exists (select 1 from public.perfis where id = (select auth.uid()) and termos_aceitos_em is not null));

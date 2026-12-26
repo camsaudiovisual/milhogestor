@@ -43,5 +43,21 @@ def TST_E2E_96(p):
     assert all(url.startswith((p.base + "/milhogestor/", "blob:")) for url in consultadas), consultadas
 
 
+def TST_E2E_97(p):
+    """Apagar o perfil em uma aba fecha o mesmo perfil na outra."""
+    p.goto("/milhogestor/")
+    tocar(p, "Meus registros")
+    ver(p, "Cadastre a fazenda")
+    outra = p.context.new_page()
+    outra.goto(p.base + "/milhogestor/")
+    ver(outra, "Cadastre a fazenda")
+    ir(p, "/perfil")
+    tocar(p, "Apagar este perfil")
+    p.locator("#confirmar-exclusao").fill("EXCLUIR")
+    tocar(p, "Apagar perfil")
+    ver(p, "Explorar fazenda de exemplo")
+    ver(outra, "Explorar fazenda de exemplo")
+
+
 if __name__ == "__main__":
     executar(globals(), app=RAIZ / "dist-demonstracao")

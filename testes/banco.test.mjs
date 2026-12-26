@@ -201,6 +201,17 @@ test("TST-DB-15 conta do Google traz o nome e grava o aceite uma única vez, com
   assert.deepEqual(await ler(), aceito)
 })
 
+test("TST-DB-16 sem o aceite dos termos, a conta não grava registros nem fotos", async () => {
+  const ivo = await criarUsuario("ivo@exemplo.com", { full_name: "Ivo" })
+  await assert.rejects(comoUsuario(db, ivo, (tx) => inserir(tx, "fazendas", fazenda())), /row-level security/)
+  await assert.rejects(comoUsuario(db, ivo, (tx) => guardarFoto(tx, `${ivo}/${randomUUID()}.jpg`)), /row-level security/)
+  await comoUsuario(db, ivo, (tx) => tx.query("update perfis set termos_versao = 'v1'"))
+  await preencher(ivo)
+  // Conferido por tabela: preencher para na primeira recusa.
+  const { rows } = await db.query("select tablename from pg_policies where policyname in ('dono', 'fotos_do_dono') and with_check like '%termos_aceitos_em%'")
+  assert.deepEqual(rows.map((r) => r.tablename).sort(), [...DO_PRODUTOR, "objects"].sort())
+})
+
 test("TST-DB-12 a despesa de um talhão é sempre da fazenda dele", async () => {
   const eva = await criarUsuario("eva@exemplo.com")
   await db.query("update assinaturas set plano_id = 'produtor' where id = $1", [eva])

@@ -66,6 +66,10 @@ export function iniciarConta() {
   }
   if (salvo) abrirConta(salvo)
   if (SEM_CONTA && !salvo) definir({ situacao: "fora" })
+  // Saiu ou trocou de conta em outra aba.
+  window.addEventListener("storage", (e) => {
+    if (e.key === CHAVE && conta.usuario) location.reload()
+  })
   if (!supabase) return
 
   supabase.auth.onAuthStateChange((evento, sessao) => {
@@ -87,11 +91,6 @@ export function iniciarConta() {
     definir({ falha: falhaNaVolta(volta) })
     history.replaceState(history.state, "", location.pathname)
   }
-
-  // Saiu ou trocou de conta em outra aba.
-  window.addEventListener("storage", (e) => {
-    if (e.key === CHAVE && conta.usuario) location.reload()
-  })
 }
 
 export function abrirPerfilLocal(exemplo: boolean) {
@@ -127,7 +126,7 @@ export async function entrar(email: string, senha: string) {
   const { error } = await supabase.auth.signInWithPassword({ email, password: senha })
   conferir(error)
   // Se a conta já estava aberta com o acesso vencido, envia agora o que ficou parado.
-  void sincronizar({ baixar: true })
+  void sincronizar({ baixar: true, entrou: true })
 }
 
 const RETORNO_ANDROID = "br.com.camsaudiovisual.milhogestor://entrar"
@@ -162,7 +161,7 @@ async function receberRetorno() {
     conferir(error)
     navegar("/", true)
     // Se a conta já estava aberta com o acesso vencido, envia agora o que ficou parado.
-    void sincronizar({ baixar: true })
+    void sincronizar({ baixar: true, entrou: true })
   } catch (erro) {
     definir({ falha: (erro as Error).message })
   }

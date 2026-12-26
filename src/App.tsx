@@ -82,17 +82,21 @@ function Carregando() {
 }
 
 /** Primeiro acesso neste aparelho e a busca dos dados falhou: nunca mostrar como se a conta estivesse vazia. */
-function PrimeiraBuscaFalhou() {
+function PrimeiraBuscaFalhou({ venceu }: { venceu: boolean }) {
   return (
     <Empty className="min-h-svh">
       <Espiga className="size-16" />
       <EmptyHeader>
         <EmptyTitle>Não deu para buscar seus dados</EmptyTitle>
-        <EmptyDescription>É o primeiro acesso neste aparelho e ele precisa de internet. Depois disso, o app abre até sem sinal.</EmptyDescription>
+        <EmptyDescription>
+          {venceu
+            ? "Seu acesso venceu antes da primeira busca neste aparelho. Entre de novo para continuar."
+            : "É o primeiro acesso neste aparelho e ele precisa de internet. Depois disso, o app abre até sem sinal."}
+        </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <Button size="lg" onClick={() => void sincronizar({ baixar: true })}>
-          Tentar de novo
+        <Button size="lg" onClick={() => (venceu ? navegar("/entrar") : void sincronizar({ baixar: true }))}>
+          {venceu ? "Entrar" : "Tentar de novo"}
         </Button>
       </EmptyContent>
     </Empty>
@@ -147,7 +151,7 @@ export default function App() {
   }
 
   if (!armazem.aberto || (!armazem.atualizadoEm && armazem.sincronizando)) return <Carregando />
-  if (!armazem.atualizadoEm && !armazem.semArmazenamento && armazem.conexao !== "entrar") return <PrimeiraBuscaFalhou />
+  if (!armazem.atualizadoEm && !armazem.semArmazenamento) return <PrimeiraBuscaFalhou venceu={armazem.conexao === "entrar"} />
 
   // Conta criada pelo Google: o cadastro não passou pelo aceite.
   const [perfil] = armazem.dados.perfis
