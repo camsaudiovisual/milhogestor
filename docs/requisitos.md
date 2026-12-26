@@ -1,0 +1,98 @@
+# Requisitos, contas e pendências
+
+Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos testes que o conferem.
+
+- **REQ** identifica a seção correspondente do documento.
+- **TST** identifica os testes. `TST-DOM` está em `testes/dominio.test.ts`, `TST-DB` em `testes/banco.test.mjs` e `TST-E2E` em `testes/e2e`.
+- **BKL** identifica as pendências no fim desta página.
+
+## Pedidos
+
+| REQ | Pedido | Onde está | Testes |
+| --- | --- | --- | --- |
+| REQ-01.1 | Nome, lema e as cinco cores da marca | Entrada, menu, ícone e PDF | TST-E2E-45, 70 |
+| REQ-01.2 | Logotipo de espiga com folhas verdes | Entrada, menu, ícone e PDF | TST-E2E-45, 70. Provisório, veja BKL-01 |
+| REQ-01.3 | Ícones e fotos do campo, botões arredondados, menu simples, sem excesso | Todas as telas | TST-E2E-40 a 43, 47, 48, 70 |
+| REQ-02.1 | Cadastro, login e recuperação de senha | `/cadastro`, `/entrar`, `/recuperar-senha`, `/nova-senha` | TST-DB-02, TST-E2E-20, 21 |
+| REQ-02.2 | Perfil do produtor | `/perfil` | TST-E2E-30 |
+| REQ-02.3 | Uma ou mais propriedades | `/fazendas` | TST-DOM-05, TST-E2E-24, 71 |
+| REQ-02.4 | Cada produtor vê somente os próprios dados | Regras do banco | TST-DB-01, 03, 04, 07, 08, 10, 14, TST-E2E-22, 28, 84, 86 |
+| REQ-03.1 | Área total e plantada, talhões, gastos, produção estimada, produtividade | `/` | TST-DOM-01 a 03, TST-E2E-01 a 04, 70, 71, 75 |
+| REQ-03.2 | Próximas atividades, alertas e notificações | `/`, `/alertas` | TST-DOM-07, 16, TST-E2E-72, 76 |
+| REQ-03.3 | Estágio por talhão, gráficos da safra e do financeiro | `/`, `/financeiro`, `/colheitas` | TST-DOM-05, TST-E2E-03, 04, 74 |
+| REQ-04 | Fazenda com município, estado e área; talhões com área, solo, histórico e observações | `/fazendas`, `/talhoes/...` | TST-E2E-01, 30, 32, 35, 70, 71 |
+| REQ-05 | Safra, ano agrícola, fazenda, talhão, data, cultivar ou híbrido, sementes/ha, espaçamento, população desejada, adubação, quantidade de fertilizante e previsão de colheita. Consulta e edição | `/safras`, `/plantios` | TST-DOM-11, 15, TST-E2E-01, 30, 32, 70 |
+| REQ-06.1 | Diário com dez tipos de operação, data, talhão, descrição, quantidade e observações | `/registrar`, `/diario` | TST-E2E-02, 10, 30, 72, 73 |
+| REQ-06.2 | Até seis fotos por registro no diário | `/diario/novo` | TST-DB-08, TST-E2E-10, 18, 19, 60 a 65, 80 a 83, 88 |
+| REQ-07 | Insumos com quantidade, unidade, preço, fornecedor e estoque disponível | `/insumos` | TST-DOM-06, 16, TST-E2E-02, 30, 72 |
+| REQ-08.1 | Despesas por fazenda, safra e talhão, em nove categorias | `/financeiro`, `/despesas/nova` | TST-DOM-04, 05, 12, TST-DB-12, TST-E2E-02, 71 |
+| REQ-08.2 | Custo total, por hectare, por talhão e por saca, vendas e lucro ou prejuízo | `/financeiro` | TST-DOM-01, 02, 04, 13, TST-E2E-02 a 04, 75 |
+| REQ-09 | Sete estágios da lavoura, com observações, fotos e ocorrências | `/lavoura` | TST-DOM-08, TST-E2E-30, 74 |
+| REQ-10.1 | Data, talhão, área colhida, sacas, quilos ou toneladas, peso da saca, sacas por hectare e preço de venda | `/colheitas` | TST-DOM-03, TST-DB-13, TST-E2E-03, 75 |
+| REQ-10.2 | Comparação entre talhões e entre safras | `/colheitas` | TST-E2E-03, 04 |
+| REQ-11.1 | Sete relatórios em PDF | `/relatorios` | TST-DOM-17, 20 a 22, TST-E2E-50, 52, 53 |
+| REQ-11.2 | Filtro por período, fazenda, safra e talhão | `/relatorios` | TST-DOM-18, 19, TST-E2E-51, 71 |
+| REQ-12.1 | Celular, tablet e computador | Todas as telas | TST-E2E-40 a 48 |
+| REQ-12.2 | Login, permissões por produtor e fotos privadas | `supabase/migrations`, `src/dados` | TST-DB-01 a 14, TST-E2E-13, 21, 84, 86 |
+| REQ-12.3 | Backup e restauração com confirmação | `/perfil` exporta os registros em JSON. Banco e fotos precisam de cópias próprias no servidor | TST-E2E-25, 64 |
+| REQ-12.4 | Instalação no aparelho | Botão "Instalar no aparelho" em Mais e Meu perfil, se disponível | TST-E2E-45, 46, 77 |
+| REQ-12.5 | Uso sem internet, com envio depois | Todas as telas, `/envio` | TST-E2E-10 a 19, 23, 28, 60 a 65, 80 a 88 |
+| REQ-12.6 | Preparado para crescer | Busca em partes, índices, listas aos poucos | TST-E2E-36, 53 |
+| REQ-12.7 | Privacidade, aceite, acesso, cópia e exclusão dos dados. Revisão legal pendente | `/cadastro`, `/privacidade`, `/perfil` | TST-DB-10, 11, TST-E2E-20, 25, 26, 84 |
+| REQ-13 | Básico, Produtor e Profissional, limites, vencimento e pagamentos, sem cobrança real | `/plano`, tabelas `planos`, `assinaturas` e `pagamentos` | TST-DB-05, 06, TST-DOM-07, TST-E2E-24, 27, 76 |
+| REQ-14.1 | Tudo ligado ao banco, com contas automáticas, conferência dos campos e confirmação | Todas as telas | TST-DOM-09, 10, 14, TST-DB-09, TST-E2E-01 a 05, 25, 30 a 35, 65 |
+| REQ-14.2 | Simples para o produtor usar sozinho | Primeiros passos no início e botão Registrar | TST-E2E-01, 41, 44, 47, 48, 70, 73 |
+
+## O que o produtor pode registrar
+
+| Módulo | Opções |
+| --- | --- |
+| Diário de campo | Preparo do solo, plantio, adubação, aplicação de defensivos, pragas e doenças, irrigação, chuva, tratos culturais, mão de obra, máquinas e equipamentos |
+| Insumos | Sementes, fertilizantes, defensivos, tratamento de sementes, combustíveis e outros materiais |
+| Despesas | Sementes, adubação, defensivos, combustíveis, máquinas, mão de obra, serviços terceirizados, fretes e outras despesas |
+| Estágios | Emergência, desenvolvimento vegetativo, florescimento, formação de espigas, enchimento de grãos, maturação e colheita |
+| Relatórios em PDF | Resumo da safra, despesas e receitas, consumo de insumos, operações realizadas, produtividade por talhão, custo por hectare e resultado financeiro |
+
+## Como o app calcula
+
+- **Sacas.** O app converte toneladas em quilos e divide os quilos pelo peso de cada saca. O perfil começa em 60 kg. Mudar o padrão não altera as colheitas anteriores.
+- **Produtividade.** Antes da primeira colheita, a média das produtividades esperadas é ponderada pela área plantada. Depois, o app divide as sacas colhidas pela área efetivamente colhida.
+- **Produção estimada.** À produção colhida, o app soma a área restante de cada talhão multiplicada pela produtividade esperada daquela safra. Marcar "Terminei a colheita deste talhão" zera a área restante, mesmo se houve perda. Uma área sem meta não entra na projeção. A estimativa fica incompleta até informar a produtividade ou concluir a colheita.
+- **Custo por hectare.** O total de despesas é dividido pela área plantada.
+- **Custo por talhão.** O app soma as despesas diretas e a parcela dos gastos comuns da fazenda, distribuída pela área plantada em cada safra. Sem plantio, mantém a parcela sem talhão. O rateio conserva o valor total.
+- **Custo por saca.** O total de despesas é dividido pela produção estimada. Esse custo só aparece quando há produção positiva e nenhuma área por colher está sem estimativa.
+- **Vendas e projeção.** A receita realizada usa o preço informado em cada colheita. A receita estimada inclui as vendas e aplica o preço previsto da safra ao que está no campo e à produção já colhida sem preço de venda.
+- **Resultado estimado.** O app subtrai as despesas da receita projetada. Quando falta preço ou produtividade para concluir a projeção, indica o dado ausente. Perda total confirmada significa zero sacas e prejuízo igual aos gastos.
+- **Estoque.** Saldo inicial mais compras lançadas nas despesas, menos o consumo no diário. Atividades planejadas só descontam estoque depois de marcadas como feitas.
+- **Relatórios por período.** As datas inicial e final entram no filtro. O financeiro mostra as operações realizadas no intervalo. O custo por hectare usa a área plantada da safra, mesmo que o plantio seja anterior ao período.
+
+## O que foi verificado
+
+Em 26/12/2026, passaram os 36 testes de cálculos e banco e os 63 cenários do Chromium. Também passaram a checagem de tipos, o lint e a geração dos pacotes local e de produção. O pacote de produção ainda precisa das quatro configurações indicadas no [guia](../README.md#publicar).
+
+O ambiente local usa a migração SQL do projeto no PGlite e uma API de teste. O Chromium executa os fluxos com toque simulado, teclado, perda de sinal, falhas no envio de fotos, duas abas, dois aparelhos simulados e contas distintas. A verificação de instalação cobre o manifesto, o serviço offline e a resposta a um evento de instalação simulado. A instalação pelo sistema operacional ainda exige um telefone real.
+
+No [APK de teste](android.md), os cenários TST-E2E-90 e 91 verificam o isolamento dos perfis, a exclusão de um perfil, fotos e registros sem sincronização. No emulador Android 16, o APK assinado abriu a fazenda fictícia e guardou um lançamento com foto após fechar e reabrir sem rede. Também foram verificados o seletor de arquivos, o backup, o PDF e a abertura do compartilhamento do Android.
+
+Na demonstração em execução no computador, uma nova sessão entrou na Fazenda Santa Rita, confirmou duas safras e três talhões, baixou o resumo da Safrinha 2025/2026 sem internet e reabriu o painel offline. No exemplo, R$ 439.680,00 em vendas menos R$ 187.800,00 de despesas resultaram em R$ 251.880,00. A reconexão terminou sem erros no navegador.
+
+O WebKit no Windows passou por verificações parciais, incluindo anexos sem conexão, restauração, geração de PDFs e texto ampliado. Na primeira sincronização de 4.500 registros, uma execução de diagnóstico levou cerca de 69 segundos, acima do limite de 40 segundos do teste. Alguns cenários que simulam falhas de rede não interceptaram requisições no WebKit com o serviço offline ativo. Os testes no iPhone continuam pendentes.
+
+## O que ficou para depois
+
+| BKL | Pendência | Por quê |
+| --- | --- | --- |
+| BKL-01 | Trocar o logotipo provisório pelo da proposta | O documento cita a proposta, mas o arquivo não veio junto |
+| BKL-02 | Criar o projeto no Supabase, com e-mail e endereço próprios | O servidor local usa PGlite. Faltam testes de autenticação, envio de e-mail, isolamento entre contas e fotos no serviço real |
+| BKL-03 | Revisar a política de privacidade e informar o responsável | O texto é um rascunho |
+| BKL-04 | Definir preços e escolher o provedor de pagamento | O documento pede para não cobrar antes disso |
+| BKL-05 | Testar em aparelhos Android de verdade e, depois, no iPhone | As verificações usam emulador Android 16 e navegadores com toque e tamanhos de tela simulados |
+| BKL-06 | Vender uma colheita em partes, com datas e preços diferentes | Hoje cada colheita tem um preço |
+| BKL-07 | Umidade e descontos na entrega | Hoje entra o peso já descontado |
+| BKL-08 | Mais de uma ocorrência no mesmo registro da lavoura | Hoje é uma por registro |
+| BKL-09 | Siglas dos estágios (V4, VT, R1) | O app usa os nomes do documento |
+| BKL-10 | Avisos com o app fechado | Hoje os avisos aparecem dentro do app |
+| BKL-11 | Fotos dentro do arquivo de backup | O arquivo contém referências às fotos. Uma foto apagada no servidor não é recuperada pelo JSON |
+| BKL-12 | Link de e-mail à prova de antivírus que abre links sozinho | Alguns serviços de e-mail gastam o link antes da pessoa |
+| BKL-13 | Pedir novo aceite quando a política mudar | A versão aceita já fica gravada |
+| BKL-14 | Medir a sincronização inicial em aparelhos reais com milhares de registros | O app ainda baixa todas as páginas ao atualizar. Avaliar a carga do servidor e a gravação no navegador antes de ampliar o uso comercial |

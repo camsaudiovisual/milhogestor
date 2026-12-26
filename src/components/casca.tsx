@@ -1,0 +1,175 @@
+import type { ReactNode } from "react"
+import { HugeiconsIcon } from "@hugeicons/react"
+import type { IconSvgElement } from "@hugeicons/react"
+import {
+  Add01Icon,
+  BarnsIcon,
+  Calendar03Icon,
+  ChartHistogramIcon,
+  Coins01Icon,
+  CrownIcon,
+  Home01Icon,
+  Menu01Icon,
+  NotebookTextIcon,
+  Plant03Icon,
+  SmartPhone01Icon,
+  UserCircleIcon,
+} from "@hugeicons/core-free-icons"
+import { cn } from "cn"
+import { IconeDoEnvio, situacaoDoEnvio } from "@/components/envio"
+import { ANDROID } from "@/lib/android"
+import { EspigaIcon, SacoDeAduboIcon, SementesIcon } from "@/components/icones"
+import { Marca } from "@/components/marca"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { BotaoLink } from "@/components/botao-link"
+import { useArmazem } from "@/dados/armazem"
+import { Link, useEndereco } from "@/lib/rotas"
+
+export type ItemDeMenu = { rota: string; nome: string; icone: IconSvgElement }
+
+export const LAVOURA: ItemDeMenu[] = [
+  { rota: "/fazendas", nome: "Fazendas e talhões", icone: BarnsIcon },
+  { rota: "/safras", nome: "Safras", icone: Calendar03Icon },
+  { rota: "/plantios", nome: "Plantios", icone: SementesIcon },
+  { rota: "/diario", nome: "Diário de campo", icone: NotebookTextIcon },
+  { rota: "/lavoura", nome: "Estágio da lavoura", icone: Plant03Icon },
+  { rota: "/colheitas", nome: "Colheitas", icone: EspigaIcon },
+]
+export const GESTAO: ItemDeMenu[] = [
+  { rota: "/financeiro", nome: "Financeiro", icone: Coins01Icon },
+  { rota: "/insumos", nome: "Insumos", icone: SacoDeAduboIcon },
+  { rota: "/relatorios", nome: "Relatórios", icone: ChartHistogramIcon },
+]
+export const CONTA: ItemDeMenu[] = [
+  { rota: "/perfil", nome: "Meu perfil", icone: UserCircleIcon },
+  ANDROID ? { rota: "/envio", nome: "Dados e atualizações", icone: SmartPhone01Icon } : { rota: "/plano", nome: "Meu plano", icone: CrownIcon },
+]
+
+const BARRA: ItemDeMenu[] = [
+  { rota: "/", nome: "Início", icone: Home01Icon },
+  { rota: "/diario", nome: "Diário", icone: NotebookTextIcon },
+  { rota: "/registrar", nome: "Registrar", icone: Add01Icon },
+  { rota: "/financeiro", nome: "Financeiro", icone: Coins01Icon },
+  { rota: "/mais", nome: "Mais", icone: Menu01Icon },
+]
+
+function useRotaAtiva() {
+  const caminho = useEndereco().split("?")[0]
+  return (rota: string) => (rota === "/" ? caminho === "/" : caminho.startsWith(rota))
+}
+
+function MenuLateral() {
+  const ativa = useRotaAtiva()
+  const armazem = useArmazem()
+  const item = ({ rota, nome, icone }: ItemDeMenu) => (
+    <li key={rota}>
+      <Link
+        para={rota}
+        aria-current={ativa(rota) ? "page" : undefined}
+        className={cn(
+          "item-lateral flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 leading-tight focus-visible:outline-milho",
+          ativa(rota) ? "bg-white/13 font-bold text-white [&_svg]:text-milho" : "font-medium text-lateral-texto hover:bg-white/8 hover:text-white"
+        )}
+      >
+        <HugeiconsIcon icon={icone} strokeWidth={2} className="size-5 shrink-0" aria-hidden="true" />
+        {nome}
+      </Link>
+    </li>
+  )
+  return (
+    <nav aria-label="Menu principal" className="menu-lateral fixed inset-y-0 left-0 z-30 hidden w-64 flex-col gap-3 overflow-y-auto bg-lateral p-4 @5xl/app:flex">
+      <Link para="/" className="rounded-lg px-2 pt-2 focus-visible:outline-milho">
+        <Marca fundo="escuro" />
+      </Link>
+      <BotaoLink para="/registrar" aria-current={ativa("/registrar") ? "page" : undefined} className="my-1 bg-milho text-foreground hover:bg-[#ffda62] focus-visible:outline-white aria-[current=page]:bg-milho-claro aria-[current=page]:text-mata aria-[current=page]:ring-2 aria-[current=page]:ring-milho aria-[current=page]:ring-offset-2 aria-[current=page]:ring-offset-lateral">
+        <HugeiconsIcon icon={Add01Icon} strokeWidth={2.5} data-icon="inline-start" aria-hidden="true" />
+        Registrar
+      </BotaoLink>
+      <ul className="flex flex-col gap-1">{item({ rota: "/", nome: "Início", icone: Home01Icon })}</ul>
+      {[LAVOURA, GESTAO, CONTA].map((grupo, i) => (
+        <ul key={i} className="flex flex-col gap-0.5 border-t border-white/15 pt-3">
+          {grupo.map(item)}
+        </ul>
+      ))}
+      <Link para="/envio" aria-current={ativa("/envio") ? "page" : undefined} className="mt-auto flex min-h-11 items-center gap-3 rounded-xl bg-black/10 px-3 py-2.5 text-sm font-medium text-lateral-texto hover:bg-white/10 focus-visible:outline-milho aria-[current=page]:bg-white/15 [&_svg]:size-5 [&_svg]:shrink-0">
+        <IconeDoEnvio />
+        {situacaoDoEnvio(armazem).texto}
+      </Link>
+    </nav>
+  )
+}
+
+function BarraInferior() {
+  const ativa = useRotaAtiva()
+  const indice = BARRA.findIndex(({ rota }) => ativa(rota))
+  return (
+    <nav aria-label="Menu principal" className="barra fixed inset-x-0 bottom-0 z-30 @5xl/app:hidden">
+      <div className="relative isolate mx-auto max-w-lg rounded-[32px] bg-card">
+        <div aria-hidden="true" className="selecao-abas pointer-events-none absolute top-[7px] left-0 -z-10 flex h-[min(2.25rem,44px)] w-1/5 justify-center"
+          style={{ transform: `translateX(${Math.max(0, indice) * 100}%)`, opacity: indice < 0 || ativa("/registrar") ? 0 : 1 }}>
+          <span className="w-[calc(100%-10px)] max-w-16 rounded-full bg-secondary" />
+        </div>
+        <ul className="grid grid-cols-5">
+          {BARRA.map(({ rota, nome, icone }) => (
+            <li key={rota}>
+              <Link
+                para={rota}
+                aria-current={ativa(rota) ? "page" : undefined}
+                className={cn(
+                  "aba flex min-h-[min(4.375rem,94px)] flex-col items-center justify-center gap-[4px] rounded-3xl text-[clamp(12px,3.4vw,0.8125rem)] leading-tight tracking-tight focus-visible:-outline-offset-4",
+                  ativa(rota) ? "font-bold text-primary" : "font-semibold text-muted-foreground"
+                )}
+              >
+                <span
+                  className={cn(
+                    "grid h-[min(2rem,36px)] w-[min(3.25rem,15vw)] place-items-center",
+                    rota === "/registrar" && "-mt-[6px] h-[min(2.375rem,42px)] rounded-[16px] bg-milho text-foreground shadow-[inset_0_-2px_0_#0000001a,0_2px_6px_#00000014]",
+                    rota === "/registrar" && ativa(rota) && "bg-primary text-white"
+                  )}
+                >
+                  <HugeiconsIcon icon={icone} strokeWidth={rota === "/registrar" ? 2.5 : 2} className="size-[min(1.5rem,29px)]" aria-hidden="true" />
+                </span>
+                {nome}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </nav>
+  )
+}
+
+/** Moldura das telas de quem entrou: menu, avisos de conexão e o conteúdo. */
+export function Casca({ semBarra, children }: { semBarra?: boolean; children: ReactNode }) {
+  const { conexao, semArmazenamento, pendentes } = useArmazem()
+  return (
+    <div className="@5xl/app:pl-64">
+      <MenuLateral />
+      <main className={cn("@container/tela min-h-svh", !semBarra && "pb-[calc(5.5rem+env(safe-area-inset-bottom))] @5xl/app:pb-0")}>
+        {children}
+        {conexao === "entrar" && (
+          <div className="sticky bottom-20 mx-auto max-w-2xl px-4 @5xl/app:bottom-6">
+            <Alert variant="warning" className="shadow-lg">
+              <AlertTitle>Entre de novo para enviar seus registros</AlertTitle>
+              <AlertDescription className="flex flex-col items-start gap-3">
+                {pendentes.length ? "Eles continuam guardados neste aparelho." : "Seu acesso venceu."}
+                <BotaoLink size="sm" para="/entrar">
+                  Entrar
+                </BotaoLink>
+              </AlertDescription>
+            </Alert>
+          </div>
+        )}
+        {semArmazenamento && (
+          <div className="mx-auto max-w-2xl px-4 pb-6">
+            <Alert variant="destructive">
+              <AlertTitle>Este navegador não deixa guardar dados</AlertTitle>
+              <AlertDescription>Saia da janela anônima ou libere espaço no aparelho e abra o MilhoGestor de novo.</AlertDescription>
+            </Alert>
+          </div>
+        )}
+      </main>
+      {!semBarra && <BarraInferior />}
+    </div>
+  )
+}

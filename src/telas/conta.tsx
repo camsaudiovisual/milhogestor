@@ -1,0 +1,564 @@
+import { useRef, useState } from "react"
+import type { ReactNode } from "react"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ArrowRight01Icon, CheckmarkCircle02Icon, Download01Icon, InformationCircleIcon, Logout01Icon, Refresh01Icon, SmartPhone01Icon, Upload01Icon } from "@hugeicons/core-free-icons"
+import { CONTA, GESTAO, LAVOURA } from "@/components/casca"
+import type { ItemDeMenu } from "@/components/casca"
+import { Detalhes } from "@/components/detalhes"
+import { IconeDoEnvio, situacaoDoEnvio } from "@/components/envio"
+import { Formulario } from "@/components/formulario"
+import { Vazio } from "@/components/lista"
+import { Marca } from "@/components/marca"
+import { Pagina } from "@/components/pagina"
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { BotaoLink } from "@/components/botao-link"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Field, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
+import { toast } from "@/components/ui/toast"
+import { descartar, salvar, sincronizar, useArmazem, useDados } from "@/dados/armazem"
+import { criarBackup, prepararRestauracao } from "@/dados/backup"
+import { excluirConta, sair, useConta, VERSAO_DOS_TERMOS } from "@/dados/conta"
+import type { Gravavel } from "@/dados/local"
+import { alertas, planoAtual } from "@/dominio/calculos"
+import { dataBR, dinheiro, hoje, paraCampo, plural } from "@/dominio/formato"
+import { baixarArquivo } from "@/lib/arquivos"
+import { useInstalacao } from "@/lib/instalar"
+import { Link, navegar } from "@/lib/rotas"
+import { ANDROID } from "@/lib/android"
+import { ListaDeAlertas } from "./painel"
+
+// Menu "Mais" (celular) ------------------------------------------------------------
+
+function Grupo({ titulo, itens }: { titulo: string; itens: ItemDeMenu[] }) {
+  return (
+    <section className="menu-grupo">
+      <h2 className="mb-2 px-1 text-lg font-bold">{titulo}</h2>
+      <Card className="gap-0 py-0">
+        <ul className="divide-y">
+          {itens.map(({ rota, nome, icone }) => (
+            <li key={rota}>
+              <Link para={rota} className="flex min-h-14 items-center gap-4 px-4 font-semibold hover:bg-secondary/60 focus-visible:-outline-offset-3 active:bg-secondary">
+                <HugeiconsIcon icon={icone} strokeWidth={2} className="size-6 shrink-0 text-folha" aria-hidden="true" />
+                <span className="flex-1">{nome}</span>
+                <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </section>
+  )
+}
+
+export function BotaoDeInstalar() {
+  const instalar = useInstalacao()
+  if (ANDROID || !instalar) return null
+  return (
+    <Button variant="outline" onClick={() => void instalar()}>
+      <HugeiconsIcon icon={SmartPhone01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
+      Instalar no aparelho
+    </Button>
+  )
+}
+
+export function Mais() {
+  const { usuario } = useConta()
+  return (
+    <Pagina titulo="Mais">
+      <div className="flex flex-col gap-5">
+        <Grupo titulo="Lavoura" itens={LAVOURA} />
+        <Grupo titulo="Gestão" itens={GESTAO} />
+        <Grupo titulo={ANDROID ? usuario?.email ?? "Perfil" : "Conta"} itens={CONTA} />
+        <BotaoDeInstalar />
+        <BotaoDeSair />
+      </div>
+    </Pagina>
+  )
+}
+
+export function Alertas() {
+  const itens = alertas(useDados())
+  return (
+    <Pagina titulo="Alertas" voltarPara="/" estreita>
+      {itens.length ? (
+        <Card className="py-0">
+          <CardContent>
+            <ListaDeAlertas itens={itens} />
+          </CardContent>
+        </Card>
+      ) : (
+        <Vazio icone={CheckmarkCircle02Icon} titulo="Nenhum alerta" texto="Atrasos, estoque baixo e colheitas próximas aparecem aqui." />
+      )}
+    </Pagina>
+  )
+}
+
+// Envio ------------------------------------------------------------------------------
+
+const NOMES: Record<Gravavel, [nome: string, rota: string | null]> = {
+  perfis: ["Meu perfil", "/perfil"],
+  fazendas: ["Fazenda", "/fazendas"],
+  safras: ["Safra", "/safras"],
+  insumos: ["Insumo", "/insumos"],
+  talhoes: ["Talhão", "/talhoes"],
+  plantios: ["Plantio", "/plantios"],
+  diario: ["Diário de campo", "/diario"],
+  despesas: ["Despesa", "/despesas"],
+  acompanhamentos: ["Estágio da lavoura", "/lavoura"],
+  colheitas: ["Colheita", "/colheitas"],
+}
+
+export function Envio() {
+  const armazem = useArmazem()
+  if (ANDROID) return (
+    <Pagina titulo="Dados e atualizações" voltarPara="/mais" estreita>
+      <div className="flex flex-col gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>MilhoGestor {window.MilhoGestor?.versao()}</CardTitle>
+            <CardDescription>O app procura novas versões no GitHub quando abre com internet. Você escolhe quando baixar.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button variant="outline" onClick={() => window.MilhoGestor?.verificar()}>
+              <HugeiconsIcon icon={Refresh01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
+              Verificar atualização
+            </Button>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Armazenamento local</CardTitle>
+            <CardDescription>Desinstalar o app apaga os registros e as fotos. Instale a atualização por cima da versão atual.</CardDescription>
+          </CardHeader>
+          <CardContent><BotaoLink variant="outline" para="/perfil">Abrir perfil e backup</BotaoLink></CardContent>
+        </Card>
+      </div>
+    </Pagina>
+  )
+  const envio = situacaoDoEnvio(armazem)
+  const nome = (tabela: Gravavel, id: string) => {
+    const linha = (armazem.dados[tabela] as { id: string; nome?: string; descricao?: string }[]).find((l) => l.id === id)
+    return [NOMES[tabela][0], linha?.nome ?? linha?.descricao].filter(Boolean).join(": ")
+  }
+  return (
+    <Pagina titulo="Envio" voltarPara="/" estreita>
+      <Card>
+        <CardContent className="flex flex-col gap-4">
+          <p className="flex items-center gap-3 text-lg font-semibold [&_svg]:size-7 [&_svg]:shrink-0 [&_svg]:text-folha" role="status">
+            <IconeDoEnvio />
+            {envio.texto}
+          </p>
+          <p className="text-muted-foreground">
+            Tudo o que você registra fica guardado no aparelho e é enviado sozinho quando há internet.
+            {armazem.atualizadoEm && ` Última atualização: ${new Date(armazem.atualizadoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}.`}
+          </p>
+          <Button variant="outline" disabled={armazem.sincronizando} onClick={() => void sincronizar({ baixar: true })}>
+            {armazem.sincronizando ? <Spinner data-icon="inline-start" /> : <HugeiconsIcon icon={Refresh01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />}
+            Enviar e atualizar agora
+          </Button>
+        </CardContent>
+      </Card>
+      {(armazem.pendentes.length > 0 || armazem.fotosPendentes > 0) && (
+        <Card className="mt-4 gap-0 py-0">
+          <ul className="divide-y">
+            {armazem.pendentes.map((p) => (
+              <li key={p.chave} className="flex flex-col gap-2 px-4 py-3 leading-snug">
+                <p className="font-semibold break-words">
+                  {nome(p.tabela, p.id)}
+                  {p.acao === "apagar" && " (apagado)"}
+                </p>
+                {p.desfazer ? (
+                  <p className="text-muted-foreground">Vai ser desfeito quando houver internet</p>
+                ) : p.erro ? (
+                  <>
+                    <p className="text-destructive">{p.erro}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {p.acao === "salvar" && (
+                        <BotaoLink size="sm" variant="outline" para={p.tabela === "perfis" ? "/perfil" : `${NOMES[p.tabela][1]}/${p.id}`}>
+                          Abrir registro
+                        </BotaoLink>
+                      )}
+                      <Button size="sm" variant="destructive" onClick={() => void descartar(p)}>
+                        Descartar mudança
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-muted-foreground">Esperando envio</p>
+                )}
+              </li>
+            ))}
+            {armazem.fotosPendentes > 0 && <li className="px-4 py-3 font-semibold">{plural(armazem.fotosPendentes, "foto esperando envio", "fotos esperando envio")}</li>}
+          </ul>
+        </Card>
+      )}
+    </Pagina>
+  )
+}
+
+// Perfil -------------------------------------------------------------------------------
+
+function BotaoDeSair() {
+  const { fila } = situacaoDoEnvio(useArmazem())
+  const [aberto, setAberto] = useState(false)
+  const [saindo, setSaindo] = useState(false)
+  if (ANDROID) return (
+    <Button type="button" variant="outline" onClick={() => { navegar("/", true); void sair() }}>
+      <HugeiconsIcon icon={Logout01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
+      Trocar de perfil
+    </Button>
+  )
+
+  async function pedir() {
+    if (!fila) return sair()
+    setSaindo(true)
+    await sincronizar()
+    setSaindo(false)
+    setAberto(true)
+  }
+  return (
+    <>
+      <Button variant="outline" disabled={saindo} onClick={() => void pedir()}>
+        {saindo ? <Spinner data-icon="inline-start" /> : <HugeiconsIcon icon={Logout01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />}
+        Sair da conta
+      </Button>
+      <AlertDialog open={aberto} onOpenChange={setAberto}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{fila ? "Sair sem enviar?" : "Sair da conta?"}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {fila
+                ? `${plural(fila, "registro ainda não foi enviado", "registros ainda não foram enviados")}. Se você sair agora, isso se perde.`
+                : "Tudo já foi enviado. Os dados saem deste aparelho e voltam quando você entrar de novo."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Continuar no app</AlertDialogCancel>
+            <AlertDialogAction variant={fila ? "destructive" : "default"} onClick={() => void sair()}>
+              {fila ? "Sair e perder" : "Sair"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  )
+}
+
+function ExcluirConta({ id, email }: { id: string; email: string }) {
+  const [aberto, definirAberto] = useState(false)
+  const [texto, setTexto] = useState("")
+  const [excluindo, setExcluindo] = useState(false)
+  function setAberto(abrir: boolean) {
+    if (excluindo) return
+    setTexto("")
+    definirAberto(abrir)
+  }
+  async function confirmar() {
+    setExcluindo(true)
+    try {
+      await excluirConta(id)
+      toast.add({ type: "success", title: ANDROID ? "Dados do perfil apagados" : "Conta excluída" })
+    } catch (e) {
+      toast.add({ type: "error", title: "A conta não foi excluída", description: (e as Error).message })
+    }
+    setExcluindo(false)
+  }
+  return (
+    <>
+      <Button variant="destructive" onClick={() => setAberto(true)}>
+        {ANDROID ? "Apagar este perfil" : "Excluir minha conta"}
+      </Button>
+      <AlertDialog open={aberto} onOpenChange={setAberto}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{ANDROID ? "Apagar este perfil?" : "Excluir sua conta?"}</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              {ANDROID ? "Você vai apagar o perfil" : "Você vai apagar a conta de"} {email}, as fazendas, os registros e as fotos. Não dá para desfazer. O backup dos registros não inclui as fotos.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Field>
+            <FieldLabel htmlFor="confirmar-exclusao">Digite EXCLUIR para confirmar</FieldLabel>
+            <Input id="confirmar-exclusao" value={texto} disabled={excluindo} autoComplete="off" autoCapitalize="characters" onChange={(e) => setTexto(e.target.value)} />
+          </Field>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={excluindo}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" disabled={texto.trim().toUpperCase() !== "EXCLUIR" || excluindo} onClick={() => void confirmar()}>
+              {excluindo && <Spinner data-icon="inline-start" />}
+              {ANDROID ? "Apagar perfil" : "Excluir conta"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  )
+}
+
+function Backup({ id }: { id: string }) {
+  const dados = useDados()
+  const entrada = useRef<HTMLInputElement>(null)
+  const [copia, setCopia] = useState<ReturnType<typeof prepararRestauracao> | null>(null)
+  const [restaurando, setRestaurando] = useState(false)
+  async function baixar() {
+    try {
+      await baixarArquivo(criarBackup(dados, id), `milhogestor-backup-${hoje()}.json`)
+      toast.add({ type: "success", title: "Backup baixado", description: ANDROID ? "Salvo na pasta escolhida." : "Está nos downloads do aparelho." })
+    } catch (erro) {
+      if ((erro as Error).name !== "AbortError") toast.add({ type: "error", title: "Não foi possível salvar o backup" })
+    }
+  }
+  async function restaurar(arquivo: File | undefined) {
+    if (!arquivo) return
+    try {
+      setCopia(prepararRestauracao(await arquivo.text(), id))
+    } catch (e) {
+      toast.add({ type: "error", title: "Backup não restaurado", description: (e as Error).message })
+    }
+  }
+  async function confirmar() {
+    if (!copia || restaurando) return
+    setRestaurando(true)
+    try {
+      await copia.aplicar()
+      toast.add({ type: "success", title: "Backup restaurado", description: plural(copia.total, "registro recuperado", "registros recuperados") })
+    } catch (e) {
+      toast.add({ type: "error", title: "Backup não restaurado", description: (e as Error).message })
+    } finally {
+      setCopia(null)
+      setRestaurando(false)
+    }
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Seus dados</CardTitle>
+        <CardDescription>Baixe uma cópia do perfil e dos registros da lavoura. As fotos não entram no arquivo.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={baixar}>
+          <HugeiconsIcon icon={Download01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
+          Baixar backup
+        </Button>
+        <Button variant="outline" onClick={() => entrada.current?.click()}>
+          <HugeiconsIcon icon={Upload01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
+          Restaurar backup
+        </Button>
+        <input ref={entrada} type="file" accept=".json,application/json" className="hidden" aria-label="Arquivo de backup" onChange={(e) => { void restaurar(e.target.files?.[0]); e.target.value = "" }} />
+        <AlertDialog open={!!copia} onOpenChange={(aberto) => { if (!aberto && !restaurando) setCopia(null) }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Restaurar os registros?</AlertDialogTitle>
+              <AlertDialogDescription>
+                O backup tem {plural(copia?.total ?? 0, "registro", "registros")}. Onde houver duas versões, a do arquivo vai substituir a atual. Os demais registros ficam como estão.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={restaurando}>Cancelar</AlertDialogCancel>
+              <AlertDialogAction disabled={restaurando} onClick={() => void confirmar()}>
+                {restaurando && <Spinner data-icon="inline-start" />}
+                Restaurar registros
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </CardContent>
+    </Card>
+  )
+}
+
+export function Perfil() {
+  const { usuario } = useConta()
+  const perfil = useDados().perfis[0]
+  if (!perfil) return <Pagina titulo="Meu perfil" voltarPara="/mais" estreita>{null}</Pagina>
+  return (
+    <Formulario
+      titulo="Meu perfil"
+      voltarPara="/mais"
+      inicial={{ nome: perfil.nome, telefone: perfil.telefone ?? "", peso_saca_kg: paraCampo(perfil.peso_saca_kg) }}
+      campos={() => [
+        { nome: "nome", rotulo: "Nome", tipo: "texto", obrigatorio: true },
+        { nome: "telefone", rotulo: "Celular", tipo: "texto" },
+        { nome: "peso_saca_kg", rotulo: "Peso da saca", tipo: "numero", obrigatorio: true, positivo: true, maximo: 1000, comum: [40, 70], unidade: "kg", ajuda: "Vale para as próximas colheitas. As já lançadas não mudam." },
+      ]}
+      gravar={(lido) => salvar("perfis", { ...perfil, ...(lido as Pick<typeof perfil, "nome" | "telefone" | "peso_saca_kg">) })}
+      avisoDeSalvo="Perfil salvo"
+    >
+      <div className="mt-4 flex flex-col gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Acesso</CardTitle>
+            <CardDescription className="break-words">{usuario?.email}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            <BotaoDeInstalar />
+            <BotaoDeSair />
+          </CardContent>
+        </Card>
+        {usuario && <Backup key={usuario.id} id={usuario.id} />}
+        <Card>
+          <CardHeader>
+            <CardTitle>Privacidade</CardTitle>
+            {perfil.termos_aceitos_em && <CardDescription>Você aceitou a política em {dataBR(perfil.termos_aceitos_em)}.</CardDescription>}
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            <BotaoLink variant="outline" para="/privacidade">
+              Ler a política de privacidade
+            </BotaoLink>
+            {usuario && <ExcluirConta key={usuario.id} id={usuario.id} email={usuario.email} />}
+          </CardContent>
+        </Card>
+      </div>
+    </Formulario>
+  )
+}
+
+// Plano ------------------------------------------------------------------------------------
+
+const limite = (n: number | null, um: string, varios: string) => (n == null ? `${varios[0].toUpperCase()}${varios.slice(1)} sem limite` : `Até ${plural(n, um, varios)}`)
+const SITUACAO = { teste: "Em teste", ativa: "Ativo", atrasada: "Pagamento atrasado", cancelada: "Cancelado" }
+
+export function Plano() {
+  const d = useDados()
+  const assinatura = d.assinaturas[0]
+  const plano = planoAtual(d)
+  const contratado = d.planos.find((p) => p.id === assinatura?.plano_id) ?? plano
+  const vencido = Boolean(assinatura?.vence_em && assinatura.vence_em < hoje())
+  const uso = (n: number, max: number | null | undefined) => (max == null ? `${n}, sem limite` : `${n} de ${max}`)
+  return (
+    <Pagina titulo="Meu plano" voltarPara="/mais">
+      <div className="flex flex-col gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-xl">Plano {contratado?.nome}</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {contratado !== plano && (
+              <Alert>
+                <HugeiconsIcon icon={InformationCircleIcon} strokeWidth={2} aria-hidden="true" />
+                <AlertTitle>Agora valem os limites do plano {plano?.nome}</AlertTitle>
+                <AlertDescription>O que você já cadastrou continua aqui.</AlertDescription>
+              </Alert>
+            )}
+            <Detalhes
+              itens={[
+                ["Situação", !assinatura ? "Ativo" : vencido && assinatura.situacao !== "cancelada" ? "Vencido" : SITUACAO[assinatura.situacao]],
+                ["Vencimento", assinatura?.vence_em ? dataBR(assinatura.vence_em) : "Não vence"],
+                ["Fazendas", uso(d.fazendas.length, plano?.max_fazendas)],
+                ["Talhões", uso(d.talhoes.length, plano?.max_talhoes)],
+              ]}
+            />
+          </CardContent>
+        </Card>
+        <h2 className="mt-2 text-lg font-semibold">Planos</h2>
+        <div className="grid gap-4 @3xl/app:grid-cols-3">
+          {[...d.planos].sort((a, b) => a.ordem - b.ordem).map((p) => (
+            <Card key={p.id} size="sm" className={p === contratado ? "ring-2 ring-primary" : undefined}>
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between gap-2">
+                  {p.nome}
+                  {p === contratado && <Badge>Seu plano</Badge>}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-1">
+                <p>{limite(p.max_fazendas, "fazenda", "fazendas")}</p>
+                <p>{limite(p.max_talhoes, "talhão", "talhões")}</p>
+                <p className="mt-2 font-semibold">{p.preco_mensal == null ? "Preço a definir" : `${dinheiro(p.preco_mensal)} por mês`}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        <p className="text-muted-foreground">O pagamento pelo app ainda não está disponível. Nada é cobrado.</p>
+        {d.pagamentos.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Pagamentos</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Detalhes itens={d.pagamentos.map((p) => [`${dataBR(p.vencimento)}, ${{ pendente: "em aberto", pago: "pago", cancelado: "cancelado" }[p.situacao]}`, dinheiro(p.valor)])} />
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </Pagina>
+  )
+}
+
+// Privacidade ----------------------------------------------------------------------------------
+
+const Topico = ({ titulo, children }: { titulo: string; children: ReactNode }) => (
+  <section className="mt-6">
+    <h2 className="text-lg font-semibold">{titulo}</h2>
+    <div className="mt-1.5 flex flex-col gap-2">{children}</div>
+  </section>
+)
+
+const RESPONSAVEL: string | undefined = import.meta.env.VITE_RESPONSAVEL
+const CONTATO: string | undefined = import.meta.env.VITE_CONTATO_PRIVACIDADE
+
+export function Privacidade() {
+  const local = import.meta.env.MODE === "teste"
+  if (ANDROID) return (
+    <main className="mx-auto max-w-2xl px-5 py-8 leading-relaxed">
+      <Marca className="text-2xl" />
+      <h1 className="mt-6 text-2xl font-bold">Política de privacidade</h1>
+      <Topico titulo="Dados no aparelho">
+        <p>Esta versão de teste salva perfil, registros e fotos no celular, sem sincronização na nuvem. Quem tiver acesso ao app pode abrir os dois perfis. Use dados fictícios.</p>
+        <p>Em Meu perfil você pode salvar um backup sem fotos ou apagar o perfil. Desinstalar o app apaga os dois perfis. Cópias exportadas ficam onde você as salvou.</p>
+      </Topico>
+      <Topico titulo="Atualizações e compartilhamento">
+        <p>O app consulta o GitHub pela internet para buscar atualizações. O GitHub recebe o endereço IP da conexão. Nenhum registro da lavoura é enviado nessa consulta.</p>
+        <p>Você escolhe os arquivos que importa e o destino de cada relatório compartilhado.</p>
+      </Topico>
+      <BotaoLink className="mt-6" para="/">Voltar ao início</BotaoLink>
+    </main>
+  )
+  return (
+    <main className="mx-auto max-w-2xl px-[min(1.25rem,20px)] py-8 leading-relaxed wrap-anywhere">
+      <Link para="/" className="inline-block">
+        <Marca className="text-[min(1.5rem,10vw)]" />
+      </Link>
+      <h1 className="mt-6 text-[min(1.875rem,13vw)] leading-tight font-bold">Política de privacidade</h1>
+      <p className="mt-2 text-muted-foreground">Versão {VERSAO_DOS_TERMOS}{local && ". Esta é uma demonstração local. Use dados fictícios."}</p>
+      <Topico titulo="Quem responde pelos seus dados">
+        {RESPONSAVEL && CONTATO ? (
+          <p className="break-words">
+            {RESPONSAVEL}. Para falar sobre privacidade, escreva para {CONTATO}.
+          </p>
+        ) : (
+          <p>O responsável e o contato ainda não foram informados.</p>
+        )}
+      </Topico>
+      <Topico titulo="Quais dados guardamos">
+        <p>Guardamos seu nome, e-mail, celular opcional e a data de aceite desta política. Também guardamos as fazendas, os talhões, os plantios, o diário, as fotos, os insumos, as despesas e as colheitas que você registra.</p>
+        <p>As fotos são reduzidas no aparelho antes do envio, e a localização gravada pela câmera é removida.</p>
+      </Topico>
+      <Topico titulo="Para que usamos">
+        <p>Usamos esses dados para você entrar na conta, organizar a safra, acompanhar os custos e gerar relatórios.</p>
+      </Topico>
+      <Topico titulo="Quem pode ver">
+        <p>Cada produtor vê os registros da própria conta. Quem administra o servidor pode ter acesso aos dados. Em aparelho compartilhado, confira se tudo foi enviado e saia da conta após o uso.</p>
+      </Topico>
+      <Topico titulo="Onde ficam">
+        <p>O navegador guarda uma cópia no aparelho para você trabalhar sem internet. {local
+          ? "Nesta demonstração, os registros e as fotos vão para o computador que está rodando o MilhoGestor."
+          : "O Supabase hospeda o banco de dados e as fotos. Parte do tratamento pode ocorrer fora do Brasil."}</p>
+      </Topico>
+      <Topico titulo="Por quanto tempo">
+        <p>Os registros ficam no servidor enquanto a conta existir. A exclusão remove a conta, os registros e as fotos. Cópias de segurança, arquivos baixados e outros aparelhos podem conservar dados após a exclusão.</p>
+      </Topico>
+      <Topico titulo="Seus direitos">
+        <p>Em "Meu perfil" você corrige seus dados, baixa o perfil e os registros sem as fotos ou exclui a conta. A exclusão não pode ser desfeita.</p>
+        <p>Você também pode perguntar quais dados temos e com quem são compartilhados, e reclamar na Autoridade Nacional de Proteção de Dados (ANPD).</p>
+      </Topico>
+      <BotaoLink variant="outline" className="mt-8" para="/">
+        Voltar para o app
+      </BotaoLink>
+    </main>
+  )
+}

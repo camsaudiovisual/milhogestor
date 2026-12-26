@@ -1,0 +1,91 @@
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ArrowRight01Icon, BarnsIcon } from "@hugeicons/core-free-icons"
+import { Espiga } from "@/components/marca"
+import { ICONES_DIARIO } from "@/components/icones-diario"
+import { Vazio } from "@/components/lista"
+import { Pagina } from "@/components/pagina"
+import { BotaoLink } from "@/components/botao-link"
+import { useDados } from "@/dados/armazem"
+import { TIPOS_DIARIO } from "@/dominio/listas"
+import type { TipoDiario } from "@/dominio/tipos"
+import { Link } from "@/lib/rotas"
+
+const destaques = [
+  {
+    rota: "/despesas/nova",
+    nome: "Despesa",
+    arte: (
+      <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <g transform="rotate(-10 30 32)">
+          <path fill="#e3eee6" stroke="#075b25" strokeWidth="2.4" strokeLinejoin="round" d="M12 54V8l6 4 6-4 6 4 6-4 6 4v42l-6-4-6 4-6-4-6 4z" />
+          <path stroke="#075b25" strokeWidth="3" strokeLinecap="round" d="M20 22h14M20 30h11m-11 8h5" />
+        </g>
+        <circle cx="43" cy="41" r="16" fill="#ffc928" stroke="#fff" strokeWidth="2" />
+        <path stroke="#71410b" strokeWidth="2.5" strokeLinecap="round" d="M47 35h-6a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6h-6m4-15v3m0 12v3" />
+      </svg>
+    ),
+  },
+  { rota: "/colheitas/nova", nome: "Colheita", arte: <Espiga className="rotate-[18deg]" /> },
+  {
+    rota: "/lavoura/novo",
+    nome: "Estágio da lavoura",
+    arte: (
+      <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <circle cx="19" cy="17" r="10" fill="#ffc928" />
+        <path fill="#159447" d="M31 35C30 17 40 9 57 9 57 24 49 35 31 35Z" />
+        <path fill="#075b25" d="M31 44Q7 44 6 24q22-1 25 20Z" />
+        <path d="M31 52V36q0-6 15-17" stroke="#075b25" strokeWidth="3.5" strokeLinecap="round" />
+        <path d="m17 32 10 8" stroke="#71c47d" strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M7 56q25-19 50 0Z" fill="#905324" />
+      </svg>
+    ),
+  },
+]
+
+function Atividade({ tipo }: { tipo: TipoDiario }) {
+  return (
+    <Link
+      para={`/diario/novo?tipo=${tipo}`}
+      className="acao-campo flex min-h-16 items-center gap-2 bg-card px-3 py-3 text-[0.9375rem] leading-tight font-semibold wrap-anywhere hover:bg-[#eef5ef] focus-visible:-outline-offset-3 active:bg-secondary @min-[40rem]/app:gap-4 @min-[40rem]/app:px-5 @min-[40rem]/app:text-base @5xl/app:min-h-[4.5rem]"
+    >
+      <HugeiconsIcon icon={ICONES_DIARIO[tipo]} strokeWidth={1.8} className="size-6 shrink-0 text-primary @min-[40rem]/app:size-7" aria-hidden="true" />
+      {TIPOS_DIARIO[tipo]}
+      <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} className="ml-auto hidden size-5 shrink-0 text-muted-foreground @min-[40rem]/app:block" aria-hidden="true" />
+    </Link>
+  )
+}
+
+export function Registrar() {
+  const { talhoes } = useDados()
+  if (!talhoes.length)
+    return (
+      <Pagina titulo="Registrar">
+        <Vazio icone={BarnsIcon} titulo="Primeiro, cadastre um talhão" texto="Todo registro do campo fica ligado a um talhão da fazenda.">
+          <BotaoLink para="/fazendas">Ir para fazendas e talhões</BotaoLink>
+        </Vazio>
+      </Pagina>
+    )
+  return (
+    <Pagina titulo="O que você fez hoje?">
+      <h2 className="mb-3 text-lg font-bold @5xl/app:text-xl">Lavoura e dinheiro</h2>
+      <div className="destaques grid grid-cols-3 gap-2 @min-[40rem]/app:gap-4">
+        {destaques.map(({ rota, nome, arte }) => (
+          <Link
+            key={rota}
+            para={rota}
+            className="flex flex-col items-center gap-2 rounded-2xl bg-card px-1 py-3 text-center text-[0.9375rem] leading-tight font-bold wrap-anywhere shadow-papel hover:bg-milho-claro active:bg-milho-claro @min-[40rem]/app:flex-row @min-[40rem]/app:gap-3 @min-[40rem]/app:px-4 @min-[40rem]/app:py-6 @min-[40rem]/app:text-left @min-[40rem]/app:text-lg"
+          >
+            <span className="block size-12 shrink-0 @min-[40rem]/app:size-14 [&_svg]:size-full">{arte}</span>
+            {nome}
+          </Link>
+        ))}
+      </div>
+      <h2 className="mt-6 mb-3 text-lg font-bold @5xl/app:text-xl">No campo</h2>
+      <div className="acoes-campo grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-border shadow-papel">
+        {(Object.keys(ICONES_DIARIO) as TipoDiario[]).map((t) => (
+          <Atividade key={t} tipo={t} />
+        ))}
+      </div>
+    </Pagina>
+  )
+}

@@ -1,0 +1,144 @@
+# MilhoGestor
+
+O MilhoGestor é um caderno de campo para quem planta milho. Registre plantios, chuva, tarefas, gastos e colheitas por talhão. Acompanhe o estoque, os custos e a estimativa de lucro de cada safra.
+
+## Testar no Android
+
+**[Baixar MilhoGestor.apk](https://github.com/camsaudiovisual/milhogestor/releases/latest/download/MilhoGestor.apk)** · [Histórico de versões](https://github.com/camsaudiovisual/milhogestor/releases)
+
+1. No celular com Android 8 ou superior e Android System WebView atualizado, baixe e abra o APK. Se necessário, permita que o navegador instale esse arquivo. Você pode revogar essa permissão depois.
+2. Toque em **Explorar fazenda de exemplo** para conhecer a Fazenda Santa Rita. Para começar com uma lavoura vazia, use **Meus registros**. Alterne em **Mais > Trocar de perfil**.
+3. O APK funciona sem computador, login ou internet. Os dois perfis ficam somente no celular e qualquer pessoa com acesso ao app pode abri-los. Use dados fictícios. Em **Meu perfil**, salve o backup em um local seguro. Ele contém os registros, sem fotos, e pode ser restaurado no mesmo tipo de perfil em outro Android.
+4. Ao abrir com internet, o app procura atualizações no GitHub. Confira também em **Mais > Dados e atualizações > Verificar atualização**. Toque em **Baixar**, abra o arquivo e confirme **Atualizar**. **Não desinstale a versão anterior**. Desinstalar ou limpar os dados do app apaga os perfis e as fotos.
+
+Cada envio para a branch `main` inicia os [testes e a publicação do APK](https://github.com/camsaudiovisual/milhogestor/actions/workflows/android.yml). O link de download acima sempre aponta para a última versão publicada. Consulte o [guia de compilação e assinatura](docs/android.md).
+
+## Versão para navegadores
+
+No celular, no tablet e no computador, a versão web usa contas e um banco separado. Depois do primeiro acesso online, você pode lançar atividades mesmo sem sinal. Com o app aberto, ele envia os registros assim que a conexão volta. O APK de teste não sincroniza com a versão web.
+
+Veja os [requisitos do PDF, cálculos, testes e pendências](docs/requisitos.md). Esta versão é um MVP para avaliação. Ainda faltam a configuração do serviço de produção e os testes em aparelhos físicos.
+
+## Ver no computador
+
+Use o [Node.js](https://nodejs.org) 24 ou 26. Abra um terminal na pasta do projeto. Na primeira vez, execute os dois comandos. Depois, basta `npm run local`.
+
+```
+npm install
+npm run local
+```
+
+Abra [o app local](http://localhost:4173) e crie uma conta de teste. O servidor usa PGlite na pasta `.dados-locais` e o navegador guarda uma cópia por conta. Use dados fictícios e uma senha exclusiva para o teste. O link de "Esqueci a senha" aparece no terminal do servidor local. Esse modo não envia e-mail.
+
+Se a demonstração já estiver rodando em segundo plano, abra o endereço diretamente. Nessa execução, a saída do terminal fica em `milhogestor-local.log` na pasta do projeto. Mantenha o arquivo privado porque um pedido de recuperação gera um link de acesso. Depois de reiniciar o computador, use `npm run local` para reabrir os dados salvos.
+
+Se a demonstração já estiver pronta, entre com `produtor@exemplo.com` e a senha `milho2026`. A Fazenda Santa Rita e seus lançamentos são fictícios. Para criar essa conta em um banco local novo, instale o [Playwright](#conferir-depois-de-mudar) e execute uma vez em outro terminal, com o servidor ligado.
+
+```
+python -X utf8 testes/e2e/amostra.py http://localhost:4173
+```
+
+### Primeiro uso
+
+1. Na conta nova, siga "Comece por aqui". Cadastre a fazenda, divida a área em talhões, crie a safra e informe o plantio.
+2. Em **Registrar**, escolha uma operação. Dá para planejar atividades, anexar até seis fotos por registro do diário ou estágio e marcar tarefas como feitas.
+3. Confira o envio pelo ícone de nuvem. Aguarde "Tudo enviado" antes de sair da conta ou limpar os dados do navegador.
+4. Em **Mais**, consulte os custos, a colheita e os relatórios. No computador, use o menu lateral. Os sete PDFs respeitam os filtros escolhidos.
+5. Em **Meu perfil**, baixe o backup JSON. Ao restaurar na mesma conta, confirme a substituição dos registros presentes no arquivo. Os demais permanecem. O arquivo não contém as fotos nem as credenciais de acesso.
+
+### No Android, pelo mesmo Wi-Fi
+
+Use uma rede privada de confiança e dados fictícios. Mantenha uma única instância do servidor por banco. Se você iniciou o app pelo terminal, encerre a execução anterior com Ctrl+C e rode o comando abaixo.
+
+```
+npm run local -- --rede
+```
+
+No Chrome do celular, abra o endereço da sua rede que aparecer no terminal. A opção `--rede` habilita endereços IPv4 privados do computador. Quem estiver na mesma rede poderá alcançar o servidor de teste via HTTP.
+
+Para testar a instalação e o uso offline no Android, use a versão publicada em HTTPS. Abra o app online, entre na conta e espere a sincronização. Se o navegador permitir, toque em **Mais** e **Instalar no aparelho**, ou use o menu do navegador. Abra de novo, desligue a rede, salve uma atividade com foto e reconecte. Confira o registro em outro navegador depois de "Tudo enviado". O compartilhamento de PDF depende do navegador. O download fica disponível no próprio relatório.
+
+## Publicar
+
+### 1. Banco e login, no Supabase
+
+1. Crie um projeto vazio no [Supabase](https://supabase.com). Para o teste no Brasil, prefira a região de São Paulo, se disponível.
+2. No SQL Editor, execute uma vez a [migração inicial](supabase/migrations/0001_inicial.sql). Ela cria as tabelas, as regras de acesso e o armazenamento privado das fotos.
+3. Em **Connect** ou [Integrations > Data API](https://supabase.com/docs/guides/api/creating-routes), copie a URL do projeto. Mantenha a API ativa para o esquema `public` e o [limite de linhas por resposta](https://supabase.com/docs/reference/python/select) em pelo menos 1.000 para a paginação do app.
+4. Copie a [chave publicável](https://supabase.com/docs/guides/getting-started/api-keys) em **Project Settings > API Keys**. Somente a chave `sb_publishable_...` deve ir para o aplicativo.
+5. Configure [SMTP próprio](https://supabase.com/docs/guides/auth/auth-smtp) para entregar mensagens a produtores fora da equipe. Depois, traduza os [modelos de confirmação e recuperação de senha](https://supabase.com/docs/guides/auth/auth-email-templates).
+
+### 2. App
+
+1. Com o Node.js instalado, rode `npm install` na pasta do projeto. Copie [`.env.example`](.env.example) para `.env.local`. Preencha os quatro valores com a URL, a chave publicável, o nome do responsável e o contato de privacidade. Os valores `VITE_...` ficam públicos no navegador.
+2. Rode `npm run build`. Se aparecer o aviso de configuração incompleta, preencha os valores e gere a pasta novamente antes de publicar.
+3. Envie **somente a pasta `dist`**. Em [Netlify Drop](https://app.netlify.com/drop), [arraste a pasta](https://docs.netlify.com/start/quickstarts/netlify-drop-quickstart/) para a área de envio. No [Cloudflare Pages](https://developers.cloudflare.com/pages/get-started/direct-upload/), use **Workers & Pages > Create application** e o envio por arrastar arquivos. Guarde a URL HTTPS final.
+4. Volte ao Supabase em [Authentication > URL Configuration](https://supabase.com/docs/guides/auth/redirect-urls). Em **Site URL**, informe a origem do app. Em **Redirect URLs**, inclua a origem e a rota `/nova-senha`, por exemplo `https://app.exemplo.com` e `https://app.exemplo.com/nova-senha`.
+5. Abra `/cadastro` e recarregue a página. Confira a confirmação por e-mail, a recuperação de senha, duas contas distintas, o envio de uma foto, a restauração do backup e a instalação no Chrome para Android.
+
+O pacote inclui `_headers` e a regra de navegação do Netlify em `_redirects`. O [Cloudflare Pages já atende rotas do app](https://developers.cloudflare.com/pages/configuration/serving-pages/) quando não há `404.html` na raiz. Se o aviso apontar somente para a regra `/* /index.html 200`, confira se `/cadastro` e `/nova-senha` abrem diretamente. Em outra hospedagem, configure HTTPS, rotas do aplicativo para `index.html` e revalidação de `sw.js`.
+
+### 3. Antes de abrir para clientes
+
+- **Backup do servidor.** Programe e teste a recuperação do banco e das fotos separadamente. Os [backups do banco](https://supabase.com/docs/guides/platform/backups) não incluem os arquivos do Storage. No [plano gratuito](https://supabase.com/kb/faqs/platform/free-plan-backups), mantenha cópias externas próprias.
+- **Privacidade.** A política é um rascunho. Revise com um profissional a base legal, o atendimento ao titular, o acesso administrativo, a retenção e o [contrato de tratamento de dados](https://supabase.com/legal/customer-resources/data-processing-addendum). Consulte [Organization Settings > Legal Documents](https://supabase.com/docs/guides/security/soc-2-compliance). A cada mudança no texto, atualize `VERSAO_DOS_TERMOS` em `src/dados/conta.ts`.
+- **Planos.** Os limites provisórios são uma fazenda e cinco talhões no Básico, três fazendas e 30 talhões no Produtor e uso sem esses limites no Profissional. Os preços ainda serão definidos. Não há cobrança real nem integração com meios de pagamento.
+
+Planos e preços mudam no SQL Editor. O produtor não consegue mudar o próprio plano.
+
+```sql
+-- Preço e limites de um plano
+update planos set preco_mensal = 49.90, max_fazendas = 3, max_talhoes = 30 where id = 'produtor';
+
+-- Plano de um produtor. Planos: basico, produtor, profissional. Situações: teste, ativa, atrasada, cancelada.
+update assinaturas set plano_id = 'produtor', situacao = 'ativa', vence_em = '2027-12-31'
+where id = (select id from auth.users where email = 'produtor@exemplo.com');
+```
+
+Vencido ou cancelado, o plano volta aos limites do Básico. Nada do que já foi cadastrado some.
+
+## Conferir depois de mudar
+
+Instale o Python e prepare o navegador de teste uma vez.
+
+```
+python -X utf8 -m pip install playwright pypdf
+python -X utf8 -m playwright install chromium
+```
+
+Na pasta do projeto, execute as verificações.
+
+```
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npx --no-install vite build --mode teste --outDir dist-local
+python -X utf8 testes/e2e/rodar.py
+```
+
+`npm test` confere os cálculos e as regras do banco. A suíte de navegador usa bases temporárias em memória, independentes da demonstração. Ela exercita o Chromium com toque, vários tamanhos de tela, letra ampliada e cenários com e sem internet.
+
+## Onde fica cada coisa
+
+| Pasta | O que tem |
+| --- | --- |
+| `src/dominio` | Contas, regras dos campos e relatórios, sem nada de tela |
+| `src/dados` | O que fica guardado no aparelho, a fila de envio, a conta e o backup |
+| `src/telas` | As telas |
+| `src/components` | Peças usadas em várias telas |
+| `supabase/migrations` | Tabelas, permissões e limites dos planos |
+| `scripts` | Servidor que imita o Supabase no computador. Não serve para atender produtores |
+| `testes` | Contas, banco e telas |
+
+### Como funciona sem internet
+
+Todo registro é gravado primeiro no aparelho e entra em uma fila de envio. Com sinal, a fila segue para o servidor, e o topo da tela mostra se falta enviar algo. Cada envio leva só os campos que mudaram. Se dois aparelhos mudarem campos diferentes do mesmo registro, as mudanças se juntam. Se mudarem o mesmo campo, vale a última que chegar.
+
+## Fotos
+
+As três fotografias são do Departamento de Agricultura dos Estados Unidos (USDA), em domínio público, via Wikimedia Commons.
+
+- "Feed Corn Harvest at John N Mills & Sons (20130920-OC-LSC-0584)" aparece na entrada e na recuperação de senha.
+- "Century Farmstead in Dane County, Wisconsin (NRCSWI00118)", de Bob Nichols, USDA NRCS, aparece no cadastro.
+- "Planting in Indiana (20230504-NRCS-JT-0003)" aparece nos primeiros passos e no topo do Início no celular.

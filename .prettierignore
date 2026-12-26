@@ -1,0 +1,9 @@
+node_modules/
+dist-android/
+android/build/
+coverage/
+.pnpm-store/
+pnpm-lock.yaml
+package-lock.json
+pnpm-lock.yaml
+yarn.lock

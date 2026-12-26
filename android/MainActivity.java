@@ -1,0 +1,258 @@
+package br.com.camsaudiovisual.milhogestor;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.graphics.Insets;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.view.View;
+import android.view.WindowInsets;
+import android.webkit.*;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+import java.io.*;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class MainActivity extends Activity {
+    private static final String ORIGEM = "https://appassets.androidplatform.net/";
+    private static final int ABRIR = 1, CAPTURAR = 2, SALVAR = 3;
+    private WebView web;
+    private Atualizacoes atualizacoes;
+    private ValueCallback<Uri[]> selecao;
+    private Uri foto;
+    private byte[] pendente;
+
+    @Override protected void onCreate(Bundle estado) {
+        super.onCreate(estado);
+        PackageInfo pacote = WebView.getCurrentWebViewPackage();
+        if (pacote == null || Integer.parseInt(pacote.versionName.split("\\.")[0]) < 111) {
+            new AlertDialog.Builder(this).setTitle("Atualize o Android System WebView")
+                .setMessage("O MilhoGestor precisa da versão 111 ou mais recente. Atualize o WebView e o Chrome na loja de aplicativos e abra o MilhoGestor de novo.")
+                .setPositiveButton("Fechar", (d, i) -> finish()).setOnCancelListener(d -> finish()).show();
+            return;
+        }
+
+        Arquivos.limpar(this);
+        atualizacoes = new Atualizacoes(this);
+        FrameLayout raiz = new FrameLayout(this);
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            raiz.setOnApplyWindowInsetsListener((v, janela) -> {
+                Insets bordas = janela.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(bordas.left, bordas.top, bordas.right, bordas.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }
+        getWindow().setStatusBarColor(0xffffffff);
+        getWindow().setNavigationBarColor(0xffffffff);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+
+        web = new WebView(this);
+        raiz.addView(web);
+        setContentView(raiz);
+        WebSettings config = web.getSettings();
+        config.setJavaScriptEnabled(true);
+        config.setDomStorageEnabled(true);
+        config.setAllowFileAccess(false);
+        config.setAllowContentAccess(false);
+        config.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        config.setBlockNetworkLoads(true);
+        config.setSupportMultipleWindows(false);
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest pedido) {
+                return !pedido.isForMainFrame() || !pedido.getUrl().toString().startsWith(ORIGEM);
+            }
+
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest pedido) {
+                Uri uri = pedido.getUrl();
+                if (!uri.toString().startsWith(ORIGEM) || !"GET".equals(pedido.getMethod())) return negado();
+                String caminho = uri.getPath();
+                if (caminho == null || caminho.contains("..") || !caminho.matches("/[A-Za-z0-9_./-]*")) return negado();
+                if (pedido.isForMainFrame()) caminho = "/index.html";
+                else if (!caminho.matches("/(assets|icones|fotos)/[^/]+|/manifest\\.webmanifest")) return negado();
+                try {
+                    return new WebResourceResponse(tipo(caminho), null, getAssets().open("web" + caminho));
+                } catch (IOException e) {
+                    return negado();
+                }
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> retorno, FileChooserParams pedido) {
+                return escolher(retorno, pedido);
+            }
+        });
+        web.addJavascriptInterface(new Ponte(), "MilhoGestor");
+        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::voltar);
+        web.loadUrl(ORIGEM);
+    }
+
+    private static String tipo(String caminho) {
+        String extensao = caminho.substring(caminho.lastIndexOf('.') + 1);
+        switch (extensao) {
+            case "js": return "text/javascript";
+            case "css": return "text/css";
+            case "html": return "text/html";
+            case "svg": return "image/svg+xml";
+            case "woff2": return "font/woff2";
+            case "webmanifest": return "application/manifest+json";
+            case "webp": return "image/webp";
+            case "png": return "image/png";
+            default: return "application/octet-stream";
+        }
+    }
+
+    private static WebResourceResponse negado() {
+        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
+    }
+
+    private void voltar() {
+        if (web != null && web.canGoBack()) web.goBack();
+        else finish();
+    }
+
+    @Override public void onBackPressed() { voltar(); }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (atualizacoes != null) atualizacoes.verificar(false);
+    }
+
+    @Override protected void onDestroy() {
+        if (selecao != null) selecao.onReceiveValue(null);
+        if (web != null) {
+            web.removeJavascriptInterface("MilhoGestor");
+            web.destroy();
+            web = null;
+        }
+        super.onDestroy();
+    }
+
+    /** A página empacotada não fornece endereços de rede, caminhos ou destinos de escrita. */
+    private final class Ponte {
+        @JavascriptInterface public String versao() { return atualizacoes.versao; }
+        @JavascriptInterface public void verificar() { runOnUiThread(() -> atualizacoes.verificar(true)); }
+        @JavascriptInterface public void salvar(String nome, String base64, boolean compartilhar) {
+            try {
+                if (nome == null || base64 == null || base64.length() > 32000000 || !nome.matches("[^/\\\\\\p{Cntrl}]{1,180}\\.(pdf|json)"))
+                    throw new IllegalArgumentException();
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                if (compartilhar) {
+                    if (!nome.endsWith(".pdf")) throw new IllegalArgumentException();
+                    Uri uri = Arquivos.temporario(".pdf");
+                    try (OutputStream out = new FileOutputStream(Arquivos.arquivo(MainActivity.this, uri))) {
+                        out.write(bytes);
+                    }
+                    runOnUiThread(() -> compartilharPdf(uri));
+                } else {
+                    runOnUiThread(() -> salvarComo(nome, bytes));
+                }
+            } catch (Exception e) {
+                runOnUiThread(() -> concluir("erro"));
+            }
+        }
+    }
+
+    private void concluir(String resultado) {
+        if (web != null) web.evaluateJavascript("window.dispatchEvent(new CustomEvent('milho-arquivo',{detail:'" + resultado + "'}))", null);
+    }
+
+    private void compartilharPdf(Uri uri) {
+        Intent enviar = new Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        enviar.setClipData(ClipData.newRawUri("MilhoGestor", uri));
+        try {
+            startActivity(Intent.createChooser(enviar, "Compartilhar PDF"));
+            concluir("ok");
+        } catch (RuntimeException e) {
+            concluir("erro");
+        }
+    }
+
+    private void salvarComo(String nome, byte[] bytes) {
+        pendente = bytes;
+        Intent criar = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(nome.endsWith(".pdf") ? "application/pdf" : "application/json").putExtra(Intent.EXTRA_TITLE, nome);
+        try {
+            startActivityForResult(criar, SALVAR);
+        } catch (RuntimeException e) {
+            pendente = null;
+            concluir("erro");
+        }
+    }
+
+    private boolean escolher(ValueCallback<Uri[]> retorno, WebChromeClient.FileChooserParams pedido) {
+        if (selecao != null) selecao.onReceiveValue(null);
+        selecao = retorno;
+        try {
+            if (pedido.isCaptureEnabled()) {
+                foto = Arquivos.temporario(".jpg");
+                Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, foto)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                camera.setClipData(ClipData.newRawUri("Foto", foto));
+                startActivityForResult(camera, CAPTURAR);
+            } else {
+                boolean imagens = String.join(",", pedido.getAcceptTypes()).contains("image/");
+                Intent abrir = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(imagens ? "image/*" : "application/json")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, imagens && pedido.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
+                startActivityForResult(abrir, ABRIR);
+            }
+        } catch (RuntimeException e) {
+            foto = null;
+            selecao = null;
+            retorno.onReceiveValue(null);
+            Toast.makeText(this, "Não foi possível abrir a câmera ou o seletor de arquivos.", Toast.LENGTH_LONG).show();
+        }
+        return true;
+    }
+
+    private boolean permitido(Uri uri) {
+        return uri != null && "content".equals(uri.getScheme()) && !Arquivos.AUTORIDADE.equals(uri.getAuthority())
+            && uri.getAuthority() != null && !uri.getAuthority().contains("@");
+    }
+
+    @Override protected void onActivityResult(int pedido, int resultado, Intent dados) {
+        super.onActivityResult(pedido, resultado, dados);
+        Uri uri = dados == null ? null : dados.getData();
+        if (pedido == SALVAR && pendente != null) {
+            byte[] bytes = pendente;
+            pendente = null;
+            if (resultado != RESULT_OK) concluir("cancelado");
+            else if (!permitido(uri)) concluir("erro");
+            else new Thread(() -> {
+                try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                    if (out == null) throw new IOException();
+                    out.write(bytes);
+                } catch (Exception e) {
+                    runOnUiThread(() -> concluir("erro"));
+                    return;
+                }
+                runOnUiThread(() -> concluir("ok"));
+            }, "exportar").start();
+        } else if (selecao != null && (pedido == CAPTURAR || pedido == ABRIR)) {
+            List<Uri> arquivos = new ArrayList<>();
+            if (pedido == CAPTURAR && foto != null) {
+                revokeUriPermission(foto, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                if (resultado == RESULT_OK && Arquivos.arquivo(this, foto).length() > 0) arquivos.add(foto);
+                foto = null;
+            } else if (resultado == RESULT_OK && dados != null) {
+                ClipData clip = dados.getClipData();
+                if (clip == null && permitido(uri)) arquivos.add(uri);
+                if (clip != null) for (int i = 0; i < clip.getItemCount() && i < 6; i++) {
+                    Uri item = clip.getItemAt(i).getUri();
+                    if (permitido(item)) arquivos.add(item);
+                }
+            }
+            selecao.onReceiveValue(arquivos.isEmpty() ? null : arquivos.toArray(new Uri[0]));
+            selecao = null;
+        }
+    }
+}

@@ -1,0 +1,156 @@
+/* Mesma resposta curta de pressão e retorno do Estica. O toque não espera a transição. */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --mola: cubic-bezier(0.3, 1.35, 0.5, 1);
+    --entrada: cubic-bezier(0.22, 0.82, 0.22, 1);
+  }
+
+  .botao,
+  .destaques a,
+  .atalho > span,
+  .aba > span,
+  [data-slot="toggle-group-item"] {
+    transition:
+      transform 180ms var(--mola),
+      background-color 130ms,
+      color 130ms;
+  }
+
+  .botao:active:not(:disabled),
+  .destaques a:active,
+  [data-slot="toggle-group-item"]:active {
+    transition-duration: 70ms;
+    transform: scale(0.965);
+  }
+
+  .atalho:active > span,
+  .aba:active > span {
+    transform: scale(0.9);
+    transition-duration: 70ms;
+  }
+
+  .selecao-abas {
+    transition:
+      transform 240ms var(--entrada),
+      opacity 120ms;
+  }
+
+  .aba[aria-current] svg {
+    animation: marcar-aba 240ms var(--entrada);
+  }
+
+  .item-lateral,
+  .menu-grupo a,
+  .acao-campo {
+    transition:
+      color 130ms,
+      background-color 150ms;
+  }
+
+  .item-lateral svg,
+  .acao-campo svg,
+  .menu-grupo svg:last-child {
+    transition: transform 180ms var(--mola);
+  }
+
+  .item-lateral[aria-current] svg {
+    transform: scale(1.1);
+  }
+
+  .acao-campo:active svg:first-child {
+    transform: scale(0.86);
+  }
+
+  @media (hover: hover) {
+    .item-lateral:not([aria-current]):hover svg,
+    .acao-campo:hover svg:last-child,
+    .menu-grupo a:hover svg:last-child {
+      transform: translateX(3px);
+    }
+
+    .atalho:hover > span {
+      background: var(--secondary);
+    }
+  }
+
+  /* Mudar a página não move a barra fixa, o cabeçalho nem o botão de salvar. */
+  .conteudo:not(:has(form)),
+  .acesso > :last-child {
+    animation: abrir-pagina 180ms var(--entrada);
+  }
+  .conteudo form > [data-slot="card"]:first-child {
+    animation: abrir-pagina 200ms var(--entrada);
+  }
+
+  .valor-safra {
+    animation: abrir-pagina 200ms var(--entrada);
+  }
+
+  .milharal circle {
+    animation: nascer 240ms var(--entrada);
+  }
+
+  .destaques a > span {
+    animation: confirmar 185ms var(--mola) backwards;
+  }
+  .destaques a:nth-child(2) > span {
+    animation-delay: 30ms;
+  }
+  .destaques a:nth-child(3) > span {
+    animation-delay: 60ms;
+  }
+
+  .confirmacao,
+  [data-slot="checkbox-indicator"],
+  [data-slot="toggle-group-item"][aria-pressed="true"] svg {
+    animation: confirmar 220ms var(--mola);
+  }
+
+  .trilha[data-em-tela] [aria-current="step"] svg {
+    transform-origin: bottom;
+    animation: brotar 240ms var(--mola);
+  }
+
+  [data-em-tela] .barra-dados {
+    animation: preencher-barra 245ms var(--entrada);
+  }
+}
+
+@keyframes abrir-pagina {
+  from {
+    opacity: 0.7;
+    transform: translateY(7px);
+  }
+}
+
+@keyframes nascer {
+  from {
+    transform: translateY(24px);
+    opacity: 0.35;
+  }
+}
+
+@keyframes marcar-aba {
+  40% {
+    transform: translateY(-3px) scale(1.08);
+  }
+}
+
+@keyframes confirmar {
+  from {
+    opacity: 0.5;
+    transform: scale(0.7);
+  }
+}
+
+@keyframes brotar {
+  from {
+    transform: scale(0.82, 0.6);
+  }
+}
+
+@keyframes preencher-barra {
+  from {
+    transform: scaleX(0);
+  }
+}

@@ -1,0 +1,89 @@
+import { createHash } from "node:crypto"
+import { readdirSync, readFileSync } from "node:fs"
+import { resolve } from "node:path"
+import tailwindcss from "@tailwindcss/vite"
+import react from "@vitejs/plugin-react"
+import { defineConfig, loadEnv } from "vite"
+import type { Plugin } from "vite"
+
+const raiz = import.meta.dirname
+
+/** Para o build se a chave secreta for parar no app, que qualquer pessoa consegue ler. */
+function conferirChave(chave = "") {
+  // A chave antiga é um token com o papel escrito dentro.
+  const conteudo = Buffer.from(chave.split(".")[1] ?? "", "base64url").toString()
+  if (chave.startsWith("sb_secret_") || /"role"\s*:\s*"service_role"/.test(conteudo))
+    throw new Error("VITE_SUPABASE_PUBLISHABLE_KEY está com a chave secreta, que dá acesso aos dados de todos. Use a chave publicável (sb_publishable_...).")
+}
+
+/** Origem do Supabase para a política de segurança. Com o endereço errado, o app abriria sem falar com o banco. */
+function origemDoSupabase(endereco = "") {
+  if (!endereco) return ""
+  const url = URL.canParse(endereco) ? new URL(endereco) : null
+  if (url?.protocol === "https:" || url?.hostname === "localhost") return url.origin
+  throw new Error("VITE_SUPABASE_URL precisa ser o endereço completo do projeto, como https://seu-projeto.supabase.co.")
+}
+
+/** Gera o sw.js com a lista de arquivos do app, para ele abrir sem internet. */
+function semInternet(): Plugin {
+  return {
+    name: "milhogestor-sem-internet",
+    apply: "build",
+    generateBundle: {
+      order: "post",
+      handler(_, pacote) {
+        const publicos = readdirSync(resolve(raiz, "public"), { recursive: true, withFileTypes: true })
+          // _headers e _redirects são instruções para a hospedagem, não arquivos do app.
+          .filter((f) => f.isFile() && !f.name.startsWith("_"))
+          .map((f) => resolve(f.parentPath, f.name))
+        const caminho = (arquivo: string) => arquivo.slice(resolve(raiz, "public").length).replaceAll("\\", "/")
+        const gerados = Object.keys(pacote).filter((nome) => nome !== "index.html")
+        const pagina = pacote["index.html"]
+        if (pagina?.type !== "asset") this.error("index.html não encontrado no pacote")
+        const versao = createHash("sha256").update(pagina.source).update(gerados.join())
+        for (const arquivo of publicos) versao.update(readFileSync(arquivo))
+        const codigo = readFileSync(resolve(raiz, "src/sw.js"), "utf8")
+          .replace("__VERSAO__", versao.digest("hex").slice(0, 12))
+          .replace("__ARQUIVOS__", JSON.stringify(["/", ...publicos.map(caminho), ...gerados.map((nome) => `/${nome}`)]))
+        this.emitFile({ type: "asset", fileName: "sw.js", source: codigo })
+      },
+    },
+  }
+}
+
+/** Só o próprio app roda código, e ele só conversa com o Supabase do projeto. */
+function politicaDeSeguranca(supabase = ""): Plugin {
+  const politica = [
+    "default-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' blob: data:",
+    "font-src 'self' data:",
+    `connect-src 'self' ${supabase}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+  ].join("; ")
+  return {
+    name: "milhogestor-politica-de-seguranca",
+    apply: "build",
+    transformIndexHtml: () => [{ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: politica }, injectTo: "head-prepend" }],
+  }
+}
+
+// https://vite.dev/config/
+export default defineConfig(({ command, mode }) => {
+  const android = mode === "android"
+  const env = android ? {} : loadEnv(mode, raiz)
+  conferirChave(env.VITE_SUPABASE_PUBLISHABLE_KEY)
+  const faltando = ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY", "VITE_RESPONSAVEL", "VITE_CONTATO_PRIVACIDADE"].filter((v) => !env[v])
+  if (command === "build" && mode === "production" && faltando.length) console.warn(`Falta preencher no .env.local antes de publicar: ${faltando.join(", ")}`)
+  return {
+    envDir: android ? false : raiz,
+    plugins: [react(), tailwindcss(), !android && semInternet(), politicaDeSeguranca(origemDoSupabase(env.VITE_SUPABASE_URL))],
+    resolve: { alias: { "@": resolve(raiz, "./src") } },
+    build: {
+      chunkSizeWarningLimit: 900,
+      // O jsPDF só usa estes três para desenhar HTML e SVG, o que o app não faz. Sem isto, 390 kB iriam para o aparelho à toa.
+      rolldownOptions: { external: ["canvg", "html2canvas", "dompurify"] },
+    },
+  }
+})

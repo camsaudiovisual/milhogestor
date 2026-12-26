@@ -1,0 +1,376 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/figtree";
+@import "./movimento.css";
+
+/* O app só tem tema claro, melhor para ler no sol. A variante fica porque os componentes do shadcn a usam. */
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-lateral: var(--lateral);
+  --color-lateral-realce: var(--lateral-realce);
+  --color-lateral-texto: var(--lateral-texto);
+  --color-folha: var(--folha);
+  --color-milho: var(--milho);
+  --color-milho-claro: var(--milho-claro);
+  --color-terra: var(--terra);
+  --color-mata: var(--mata);
+  --shadow-papel: 0 1px 3px #0b36200a, 0 5px 16px -6px #0b362010, 0 0 0 1px #0b36200b;
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  color-scheme: only light;
+
+  /* Marca */
+  --verde-escuro: #075b25;
+  --mata: #073e29;
+  --folha: #159447; /* 3,9:1 no branco: só ícones, gráficos e texto grande */
+  --milho: #ffc928; /* sempre com texto escuro por cima */
+  --milho-claro: #fff6d9;
+  --terra: #8a4b14; /* gastos nos gráficos */
+
+  --background: #f3f5f3;
+  --foreground: #112c20;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: #ffffff;
+  --popover-foreground: var(--foreground);
+  --primary: var(--verde-escuro);
+  --primary-hover: #0a7230;
+  --primary-foreground: #ffffff;
+  --secondary: #e3eee6;
+  --secondary-foreground: var(--verde-escuro);
+  --muted: #e9edea;
+  --muted-foreground: #4c5f53;
+  --accent: var(--secondary);
+  --accent-foreground: var(--verde-escuro);
+  --destructive: #b42318;
+  --border: #dfe7e1;
+  --input: #809287;
+  --ring: #11753b;
+  --lateral: var(--mata);
+  --lateral-realce: var(--verde-escuro);
+  --lateral-texto: #e1f0e6;
+  --radius: 0.6875rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+    accent-color: var(--primary);
+    scroll-padding-block: calc(8rem + env(safe-area-inset-top)) calc(6rem + env(safe-area-inset-bottom));
+    @media (min-width: 64rem) {
+      scroll-padding-block: 1rem;
+    }
+  }
+  body {
+    @apply bg-background text-base text-foreground antialiased;
+    /* As consultas de contêiner em rem acompanham a letra escolhida no aparelho. */
+    container: app / inline-size;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    letter-spacing: -0.025em;
+    overflow-wrap: anywhere;
+  }
+  a,
+  button {
+    @apply focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring;
+    touch-action: manipulation;
+  }
+  button:enabled, select:enabled, summary {
+    cursor: pointer;
+  }
+  input, textarea {
+    caret-color: var(--primary);
+  }
+  ::selection {
+    color: var(--mata);
+    background: var(--milho);
+  }
+}
+
+.menu-lateral {
+  background-image: linear-gradient(165deg, var(--verde-escuro), transparent 36%);
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff40 transparent;
+}
+
+.passos li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset: 50% auto -50% calc(1rem - 1px);
+  width: 2px;
+  background: var(--border);
+}
+
+@container tela (width < 22rem) {
+  .acoes-campo {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container tela (width >= 58rem) {
+  .acoes-campo {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .acao-campo {
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1.5rem 0.75rem;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .acao-campo svg:last-child {
+    display: none;
+  }
+}
+
+.resumo-safra {
+  container-type: inline-size;
+}
+
+.milharal {
+  z-index: -1;
+  width: min(57%, 17rem);
+  height: 100%;
+  mask-image: linear-gradient(to right, transparent, black 54%);
+}
+
+.saldo {
+  background-image: linear-gradient(115deg, transparent 40%, #0a6336);
+}
+
+.valor-safra {
+  font-size: clamp(1.5rem, 8.5cqi, 2.25rem);
+  overflow-wrap: anywhere;
+  max-width: 70%;
+}
+
+.valor-safra > span {
+  color: white;
+}
+
+.valor-safra > span > span {
+  display: block;
+  font-size: 1rem;
+  letter-spacing: 0;
+  color: #c8f3c4;
+}
+
+.valor-safra > .text-destructive > span {
+  color: #ffc9b9;
+}
+
+@container (min-width: 31rem) {
+  .indicadores {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 1.25rem;
+  }
+}
+
+@container (max-width: 18rem) {
+  .milharal {
+    width: 43%;
+  }
+  .valor-safra {
+    font-size: 1.375rem;
+  }
+  .indicadores dt {
+    overflow-wrap: anywhere;
+  }
+}
+
+@container tela (width < 23rem) {
+  .atalho {
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+  .passos li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    min-height: 3.5rem;
+    align-items: start;
+    gap: 0.375rem 0.5rem;
+    overflow-wrap: anywhere;
+  }
+  .passos li:not(:last-child)::before {
+    top: 1.5rem;
+    bottom: -1.5rem;
+  }
+  .passos .botao {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* Com letra ampliada, as margens e os ícones não devem disputar espaço com os dados. */
+.acesso {
+  --spacing: min(0.25rem, 4px);
+}
+
+.acesso input {
+  min-height: 1.875em;
+}
+
+@container tela (width < 20rem) {
+  .cabecalho, .conteudo {
+    --spacing: 4px;
+    --radius: 12px;
+    overflow-wrap: anywhere;
+  }
+  .cabecalho {
+    position: relative;
+  }
+  .conteudo :is(input, select), .filtros select {
+    min-height: 1.875em;
+  }
+  [data-slot="card-header"]:has([data-slot="card-action"]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-slot="card-action"] {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+  }
+  [data-slot="toggle-group"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-slot="toggle-group-item"] {
+    flex-basis: 100%;
+  }
+  .atalhos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 0.75rem;
+  }
+  .destaques, .indicadores {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .destaques a {
+    flex-direction: row;
+    text-align: left;
+  }
+  .destaques a > span {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+  .valor-safra {
+    max-width: 100%;
+    font-size: 1.125rem;
+  }
+  .milharal {
+    display: none;
+  }
+  .filtros {
+    flex-direction: column;
+  }
+  .filtros select {
+    padding-inline: 14px 40px;
+  }
+  .filtros > div > svg {
+    display: none;
+  }
+}
+
+@container tela (width < 15rem) {
+  .avisos-painel a {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.5rem;
+  }
+  .avisos-painel a > span:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .avisos-painel a > svg {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.barra {
+  background: linear-gradient(transparent 0%, var(--background) 98%);
+  padding-inline: max(clamp(3px, 10vw - 29px, 8px), env(safe-area-inset-left), env(safe-area-inset-right));
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+/* A área protegida se estende pelo rodapé quando o teclado fecha. */
+@container app (width < 64rem) {
+  .conteudo form > .sticky {
+    box-shadow: 0 -6px 16px #112c2008;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="alert-dialog-overlay"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="skeleton"],
+  [data-slot="spinner"],
+  [data-slot="toast-icon"] svg {
+    animation: none;
+  }
+}
+
+.barra > div {
+  pointer-events: auto;
+  box-shadow: 0 3px 20px #0a321b1f, 0 0 0 1px #0a321b0e;
+}
+
+/* Com duas escolhas, reservar espaço para o nome da safra no celular. */
+@media (width < 30rem) {
+  .filtros:has(> :nth-child(2)) > div > svg {
+    display: none;
+  }
+  .filtros:has(> :nth-child(2)) select {
+    padding-inline: 0.75rem 1.875rem;
+    font-size: 0.9375rem;
+  }
+  .filtros:has(> :nth-child(2)) [data-slot="native-select-icon"] {
+    right: 0.5rem;
+  }
+}
+
+@media (max-height: 32rem), (max-width: 22rem) and (max-height: 44rem) {
+  .cabecalho {
+    position: relative;
+  }
+  html {
+    scroll-padding-block-start: 1rem;
+  }
+}

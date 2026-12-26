@@ -1,0 +1,36 @@
+# Distribuição do MilhoGestor no Android
+
+O [APK de teste](https://github.com/camsaudiovisual/milhogestor/releases/latest/download/MilhoGestor.apk) contém o aplicativo web e os dados fictícios da Fazenda Santa Rita. O banco e as fotos ficam no IndexedDB do WebView de cada instalação, em dois perfis separados. Os identificadores locais permitem restaurar o JSON no perfil correspondente de outro aparelho. O arquivo não inclui as imagens. Qualquer pessoa que receba o backup consegue ler os registros. Guarde-o em lugar seguro.
+
+O pacote usa o [SDK mínimo](https://developer.android.com/guide/topics/manifest/uses-sdk-element) 26, Android 8.0, e o SDK de destino 36. Não inclui bibliotecas específicas de processador. A interface requer Android System WebView ou Chrome na versão 111 ou mais recente. A instalação de APKs de fora da loja pode ser limitada pelas políticas do aparelho. A validação em emulador não cobre todas as combinações de fabricante, WebView e sistema.
+
+## Publicar ajustes
+
+1. Confira os testes e envie o commit para `main`. Acompanhe a [execução do GitHub Actions](https://github.com/camsaudiovisual/milhogestor/actions/workflows/android.yml). A publicação depende da checagem de tipos, lint, testes, compilação, assinatura e conferência do certificado.
+2. O fluxo usa a contagem de commits no primeiro caminho de pais de `main` como N. A versão é `0.1.N`, com código Android `1000 + N`. Preserve o histórico dessa branch, o identificador do pacote, o domínio local do WebView e o certificado. Mudanças no formato dos dados precisam de migração compatível.
+3. O GitHub publica uma versão estável com `MilhoGestor.apk` e a soma de verificação SHA-256. Se o envio for ultrapassado por outro mais recente antes da publicação, prevalece o mais novo. Um fluxo com erro mantém a última versão disponível. Reexecute a tarefa que falhou ou corrija o erro em novo commit.
+4. Distribua o [link permanente da versão mais recente](https://github.com/camsaudiovisual/milhogestor/releases/latest/download/MilhoGestor.apk). O app consulta a API pública do GitHub ao abrir e ao retornar ao primeiro plano após seis horas. A checagem manual fica em **Mais > Dados e atualizações**. Sem rede, o uso da lavoura continua disponível. Com uma versão nova, a pessoa escolhe baixar no navegador e confirma a atualização no Android.
+
+A consulta envia uma requisição HTTPS ao GitHub sem credenciais, fotos ou registros. O aplicativo aceita apenas versões estáveis no formato descrito e oferece o APK do próprio repositório. Não instala código em segundo plano.
+
+## Gerar e verificar localmente
+
+Use Node.js 26, JDK 21 e SDK Android com `platforms;android-36` e `build-tools;36.0.0`. Configure `JAVA_HOME` e `ANDROID_HOME`. O comando a seguir usa N igual a zero para um teste anterior à primeira versão pública.
+
+```sh
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm run android -- 0
+```
+
+O arquivo `android/build/MilhoGestor-sem-assinatura.apk` ainda requer [assinatura com apksigner](https://developer.android.com/tools/apksigner). Para validar as telas do pacote com o Playwright instalado e Chromium disponível, rode `python -X utf8 testes/e2e/android.py`. Esses testes também funcionam depois de `npm run android:web`, sem SDK.
+
+## Chave de distribuição
+
+A [assinatura de aplicativos Android](https://developer.android.com/studio/publish/app-signing) permite instalar uma nova versão sobre a anterior. O certificado público de distribuição tem impressão SHA-256 `6fe03bf0a2695e7f1f2e0173b6d7de2729eb3c64c48725cab05d4f6d2f42e9ea`.
+
+O fluxo de publicação usa os [segredos do GitHub Actions](https://docs.github.com/en/actions/concepts/security/secrets) `MILHOGESTOR_CHAVE_BASE64` (PKCS#12, alias `milhogestor`) e `MILHOGESTOR_SENHA`. Somente a etapa de assinatura recebe os dois, em uma máquina separada da compilação. Não envie esses valores, credenciais, bancos ou arquivos de teste pessoais ao repositório. Restrinja escrita em `main` e revise qualquer alteração do fluxo antes de integrá-la. Mantenha uma cópia protegida da chave e da senha fora do repositório.
+
+Antes de distribuir, instale uma versão anterior em celular ou emulador de teste, salve um registro com foto e feche o app. Reabra com internet e teste o aviso. Instale o APK novo por cima da instalação existente e confira a versão, o registro, a foto, o backup e um relatório.

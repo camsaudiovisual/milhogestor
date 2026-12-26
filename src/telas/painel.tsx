@@ -1,0 +1,306 @@
+import type { ReactNode } from "react"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Alert02Icon, ArrowRight01Icon, CheckmarkCircle02Icon, Coins01Icon, InformationCircleIcon } from "@hugeicons/core-free-icons"
+import { cn } from "cn"
+import { Barras, GraficoAcumulado } from "@/components/graficos"
+import { ICONES_DIARIO } from "@/components/icones-diario"
+import { Milharal } from "@/components/milharal"
+import { Pagina } from "@/components/pagina"
+import { TrilhaDaLavoura } from "@/components/planta"
+import { Button } from "@/components/ui/button"
+import { BotaoLink } from "@/components/botao-link"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useDados } from "@/dados/armazem"
+import { useRecorte } from "@/dados/recorte"
+import { alertas, estagioAtual, evolucao, filtrar, gastosPorCategoria, proximasAtividades, resumo } from "@/dominio/calculos"
+import type { Alerta } from "@/dominio/calculos"
+import { atraso, diaMes, dinheiro, numero, plural, porcento, quando } from "@/dominio/formato"
+import { CATEGORIAS_DESPESA, ESTAGIOS } from "@/dominio/listas"
+import type { TipoDiario } from "@/dominio/tipos"
+import { useTelaLarga } from "@/lib/hooks"
+import { Link } from "@/lib/rotas"
+import { marcarComoFeita } from "./diario"
+import { FaltaParaEstimar, Resultado } from "./financeiro"
+
+function Secao({ titulo, rota, verTudo, className, children }: { titulo: string; rota?: string; verTudo?: string; className?: string; children: ReactNode }) {
+  return (
+    <Card className={cn("gap-3", className)}>
+      <CardHeader>
+        <CardTitle>{titulo}</CardTitle>
+        {rota && (
+          <CardAction>
+            <Link para={rota} className="-my-2.5 flex min-h-11 items-center gap-1 text-sm font-bold text-primary underline-offset-4 hover:underline">
+              {verTudo}
+              <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} className="size-5" aria-hidden="true" />
+            </Link>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
+  )
+}
+
+const ALERTA = {
+  grave: { icone: Alert02Icon, cor: "bg-destructive text-white" },
+  atencao: { icone: Alert02Icon, cor: "bg-milho-claro text-foreground" },
+  lembrete: { icone: InformationCircleIcon, cor: "bg-secondary text-primary" },
+}
+
+export function ListaDeAlertas({ itens }: { itens: Alerta[] }) {
+  return (
+    <ul className="avisos-painel -mx-(--card-spacing) divide-y">
+      {itens.map((a) => (
+        <li key={a.id}>
+          <Link para={a.rota} className="flex min-h-14 items-center gap-3 px-(--card-spacing) py-2.5 leading-snug active:bg-secondary @5xl/app:hover:bg-secondary/60">
+            <span className={cn("grid size-9 shrink-0 place-items-center rounded-full", ALERTA[a.nivel].cor)}>
+              <HugeiconsIcon icon={ALERTA[a.nivel].icone} strokeWidth={2} className="size-5" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold break-words">{a.titulo}</span>
+              <span className="text-muted-foreground">{a.texto}</span>
+            </span>
+            <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Guia de quem está começando. Some quando os quatro passos estão feitos. */
+function PrimeirosPassos() {
+  const d = useDados()
+  const passos = [
+    { feito: d.fazendas.length > 0, titulo: "Cadastre a fazenda", texto: "Nome, município e área", rota: "/fazendas/nova", lista: "/fazendas" },
+    { feito: d.talhoes.length > 0, titulo: "Divida em talhões", texto: "Cada pedaço da área, com o tamanho", rota: "/talhoes/novo", lista: "/fazendas" },
+    { feito: d.safras.length > 0, titulo: "Crie a safra", texto: "Verão, safrinha ou inverno", rota: "/safras/nova", lista: "/safras" },
+    { feito: d.plantios.length > 0, titulo: "Lance o primeiro plantio", texto: "Talhão, data e cultivar", rota: "/plantios/novo", lista: "/plantios" },
+  ]
+  const atual = passos.findIndex((p) => !p.feito)
+  return (
+    <Card className="overflow-hidden pt-0 @5xl/app:grid @5xl/app:grid-cols-2 @5xl/app:gap-0 @5xl/app:py-0">
+      <img src="/fotos/plantio.webp" alt="" width={900} height={428} className="h-[clamp(6rem,38vw,14rem)] @max-[23rem]/tela:h-[29vw] w-full object-cover @5xl/app:h-full" />
+      <CardContent className="@5xl/app:py-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-xl">Comece por aqui</CardTitle>
+          <span className="text-sm font-semibold text-primary">{passos.filter((p) => p.feito).length} de {passos.length} concluídos</span>
+        </div>
+        <ol className="passos mt-3">
+          {passos.map((p, i) => (
+            <li key={p.rota} aria-current={i === atual ? "step" : undefined} className="relative flex min-h-16 items-center gap-3 py-2 leading-snug">
+              <span className={cn("relative grid size-8 shrink-0 place-items-center rounded-full font-bold ring-4 ring-card", p.feito ? "bg-secondary text-primary" : i === atual ? "bg-milho" : "bg-muted text-muted-foreground")}>
+                {p.feito ? <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={2} className="size-5" aria-label="Feito" /> : i + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                {p.feito ? (
+                  <Link para={p.lista} className="flex min-h-11 items-center font-semibold text-muted-foreground underline underline-offset-4">
+                    {p.titulo}
+                  </Link>
+                ) : (
+                  <>
+                    <span className="block font-bold">{p.titulo}</span>
+                    <span className="text-[0.9375rem] text-muted-foreground">{p.texto}</span>
+                  </>
+                )}
+              </span>
+              {i === atual && (
+                <BotaoLink para={p.rota} aria-label={p.titulo} className="px-3.5">
+                  Começar
+                </BotaoLink>
+              )}
+            </li>
+          ))}
+        </ol>
+      </CardContent>
+    </Card>
+  )
+}
+
+const ATALHOS: { tipo: TipoDiario; nome: string }[] = [
+  { tipo: "chuva", nome: "Chuva" },
+  { tipo: "defensivo", nome: "Defensivo" },
+  { tipo: "adubacao", nome: "Adubação" },
+]
+
+/** Um número do resumo da safra, com o nome em cima. */
+function Indicador({ nome, valor, complemento }: { nome: string; valor: string; complemento?: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[0.9375rem] leading-tight text-muted-foreground">{nome}</dt>
+      <dd className="mt-1 text-lg leading-tight font-bold tracking-tight break-words tabular-nums @5xl/app:text-xl">
+        {valor}
+        {complemento && <span className="block text-sm font-normal text-muted-foreground">{complemento}</span>}
+      </dd>
+    </div>
+  )
+}
+
+export function Painel() {
+  const d = useDados()
+  const larga = useTelaLarga()
+  const { safra, fazenda, recorte } = useRecorte()
+  const r = resumo(d, recorte)
+  const { plantios } = filtrar(d, recorte)
+  const avisos = alertas(d)
+  const atividades = proximasAtividades(d, recorte)
+  const pontos = evolucao(d, recorte)
+  const talhao = (id: string) => d.talhoes.find((t) => t.id === id)?.nome ?? "Talhão apagado"
+  const comecando = !d.plantios.length
+
+  const atalhos = d.talhoes.length > 0 && (
+    <nav aria-label="Registrar" className="atalhos grid grid-cols-4 gap-1 @5xl/app:hidden">
+      {ATALHOS.map((a) => (
+        <Atalho key={a.tipo} rota={`/diario/novo?tipo=${a.tipo}`} nome={a.nome} icone={ICONES_DIARIO[a.tipo]} />
+      ))}
+      <Atalho rota="/despesas/nova" nome="Despesa" icone={Coins01Icon} />
+    </nav>
+  )
+
+  const resultado = safra && (
+    <Card className="resumo-safra gap-0 pt-0">
+      <CardContent className="saldo relative isolate overflow-hidden bg-mata py-4 text-white @5xl/app:py-5">
+        <Milharal />
+        <h2 className="text-[0.9375rem] leading-snug font-medium tracking-normal text-[#e1f0e6]">{r.resultadoEstimado != null ? "Resultado estimado da safra" : "Gastos acumulados na safra"}</h2>
+        <p key={`${safra.id}-${fazenda?.id}`} className="valor-safra mt-1 leading-tight font-bold tracking-[-0.04em]">
+          {r.resultadoEstimado != null ? <Resultado valor={r.resultadoEstimado} /> : <span className="tabular-nums">{dinheiro(r.gastos)}</span>}
+        </p>
+      </CardContent>
+      <CardContent className="pt-(--card-spacing)">
+        <FaltaParaEstimar r={r} safraId={safra.id} />
+        <dl className="indicadores grid grid-cols-2 gap-x-3 gap-y-3.5 not-first:mt-4">
+          <Indicador nome="Área total" valor={`${numero(r.areaTotal)} ha`} />
+          <Indicador nome="Área plantada" valor={`${numero(r.areaPlantada)} ha`} />
+          <Indicador nome="Talhões" valor={String(r.talhoes)} complemento={r.talhoesPlantados < r.talhoes ? plural(r.talhoesPlantados, "plantado", "plantados") : undefined} />
+          <Indicador nome="Gastos acumulados" valor={dinheiro(r.gastos)} />
+          <Indicador nome="Produção estimada" valor={r.producaoEstimada || r.areaColhida ? `${numero(r.producaoEstimada, 0)} sacas` : "Sem estimativa"} complemento={r.producaoEstimada && r.semEstimativa ? "parcial" : undefined} />
+          <Indicador nome={r.produtividadeReal ? "Produtividade colhida" : "Produtividade esperada"} valor={r.produtividade == null ? "Sem estimativa" : `${numero(r.produtividade, 1)} sc/ha`} />
+        </dl>
+      </CardContent>
+    </Card>
+  )
+
+  const cartaoDeAlertas = avisos.length > 0 && (
+    <Secao titulo="Alertas" rota={avisos.length > 3 ? "/alertas" : undefined} verTudo={`Ver os ${avisos.length}`}>
+      <ListaDeAlertas itens={avisos.slice(0, 3)} />
+    </Secao>
+  )
+
+  const proximas = !comecando && (
+    <Secao titulo="Próximas atividades" rota="/diario" verTudo="Diário">
+      {!atividades.length && <p className="text-muted-foreground">Nada planejado. No diário, marque "Ainda vou fazer" para ver a atividade aqui.</p>}
+      <ul className="divide-y">
+        {atividades.slice(0, 4).map((a) => (
+          <li key={a.id} className="flex flex-wrap items-center gap-2.5 py-3 leading-snug first:pt-0 last:pb-0">
+            <span className={cn("w-12 shrink-0 rounded-xl py-1.5 text-center text-sm leading-none font-bold [&>:first-child]:text-xl [&>:first-child]:leading-tight", a.atrasada ? "bg-destructive/10 text-destructive" : "bg-secondary text-primary")}>
+              {diaMes(a.data)
+                .split(" ")
+                .map((x) => (
+                  <span key={x} className="block">
+                    {x}
+                  </span>
+                ))}
+            </span>
+            <Link para={a.tipo === "diario" ? `/diario/${a.id}` : `/plantios/${a.id}`} className="min-w-[min(100%,6rem)] flex-1 text-[0.9375rem] wrap-anywhere">
+              <span className="block text-base font-semibold">{a.titulo}</span>
+              <span className="text-muted-foreground">{talhao(a.talhaoId)}, </span>
+              <span className={a.atrasada ? "font-medium text-destructive" : "text-muted-foreground"}>{a.atrasada ? atraso(a.data) : quando(a.data)}</span>
+            </Link>
+            {a.tipo === "diario" ? (
+              <Button size="sm" variant="secondary" aria-label={`Marcar feita: ${a.titulo}`} onClick={() => void marcarComoFeita(d.diario.find((x) => x.id === a.id)!)}>
+                <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={2} data-icon="inline-start" className="hidden sm:block" aria-hidden="true" />
+                Marcar feita
+              </Button>
+            ) : (
+              <BotaoLink size="sm" variant="secondary" para={`/colheitas/nova?talhao=${a.talhaoId}`} aria-label={`Lançar colheita: ${talhao(a.talhaoId)}`}>
+                Colher
+              </BotaoLink>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Secao>
+  )
+
+  const estagios = plantios.length > 0 && (
+    <Secao titulo="Estágio da lavoura" rota="/lavoura" verTudo="Ver tudo">
+      <ul className="flex flex-col gap-5">
+        {plantios.slice(0, 4).map((p) => {
+          const estagio = estagioAtual(d, p.id)
+          return (
+            <li key={p.id}>
+              <p className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
+                <span className="font-semibold">{talhao(p.talhao_id)}</span>
+                <span className="ml-auto text-right text-muted-foreground">{estagio ? ESTAGIOS[estagio] : "Sem registro"}</span>
+              </p>
+              <TrilhaDaLavoura atual={estagio} />
+            </li>
+          )
+        })}
+      </ul>
+    </Secao>
+  )
+
+  const grafico = pontos.length > 0 && (
+    <Secao titulo={pontos[pontos.length - 1].vendas > 0 ? "Gastos e vendas na safra" : "Gastos na safra"}>
+      <GraficoAcumulado pontos={pontos} />
+    </Secao>
+  )
+
+  const gastos = r.gastos > 0 && (
+    <Secao titulo="Para onde foi o dinheiro" rota="/financeiro" verTudo="Financeiro">
+      <Barras
+        cor="bg-terra"
+        itens={gastosPorCategoria(d, recorte)
+          .slice(0, 5)
+          .map((g) => ({ chave: g.categoria, rotulo: CATEGORIAS_DESPESA[g.categoria], valor: g.valor, texto: dinheiro(g.valor), detalhe: porcento(g.parte) }))}
+      />
+    </Secao>
+  )
+
+  const urgente = avisos[0]?.nivel === "grave"
+  const coluna = "flex min-w-0 flex-col gap-4"
+  return (
+    <Pagina titulo={fazenda?.nome ?? "Início"} comRecorte foto={comecando ? undefined : "/fotos/plantio.webp"}>
+      <div className={coluna}>
+        {comecando && <PrimeirosPassos />}
+        {larga ? (
+          <div className="grid items-start gap-4 @5xl/app:grid-cols-2">
+            <div className={coluna}>
+              {resultado}
+              {estagios}
+              {gastos}
+            </div>
+            <div className={coluna}>
+              {cartaoDeAlertas}
+              {proximas}
+              {grafico}
+            </div>
+          </div>
+        ) : (
+          <>
+            {urgente && cartaoDeAlertas}
+            {atalhos}
+            {resultado}
+            {proximas}
+            {!urgente && cartaoDeAlertas}
+            {estagios}
+            {grafico}
+            {gastos}
+          </>
+        )}
+      </div>
+    </Pagina>
+  )
+}
+
+function Atalho({ rota, nome, icone }: { rota: string; nome: string; icone: typeof Coins01Icon }) {
+  return (
+    <Link para={rota} className="atalho flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 text-sm font-semibold active:text-primary">
+      <span className="grid size-12 place-items-center rounded-full bg-card text-primary shadow-papel">
+        <HugeiconsIcon icon={icone} strokeWidth={1.8} className="size-6" aria-hidden="true" />
+      </span>
+      {nome}
+    </Link>
+  )
+}

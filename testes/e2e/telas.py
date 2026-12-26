@@ -1,0 +1,295 @@
+"""Celular de verdade: telas estreitas, letra grande, teclado aberto, toque, leitor de tela, cores e instalação."""
+import json
+import re
+import shutil
+import tempfile
+from pathlib import Path
+
+import amostra
+from base import COMPUTADOR, DIST, abrir, aparelho, cadastrar, enviado, executar, expect, gravar, ir, salvar, servidor, tocar, ver
+
+PUBLICAS = ["/entrar", "/cadastro", "/recuperar-senha", "/nova-senha", "/privacidade"]
+PRINCIPAIS = "/ /registrar /diario /financeiro /mais /fazendas /safras /plantios /lavoura /colheitas /insumos /relatorios /alertas /envio /plano".split()
+
+MEDIR = """(alvo) => {
+  const nome = (e) => (e.getAttribute('aria-label') || e.innerText || e.id || e.tagName).trim().replace(/\\s+/g, ' ').slice(0, 40)
+  const visiveis = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.offsetWidth > 1)
+  const problemas = []
+  const largura = document.documentElement.scrollWidth
+  if (largura > innerWidth) problemas.push(`sobra ${largura - innerWidth} px de lado`)
+  for (const e of visiveis('body *')) {
+    if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || e.closest('svg, option')) continue
+    const estilo = getComputedStyle(e)
+    if (parseFloat(estilo.fontSize) < 12) problemas.push(`letra de ${estilo.fontSize}: ${nome(e)}`)
+    if (estilo.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1 && !e.matches('input, textarea, select')) problemas.push(`texto cortado: ${nome(e)}`)
+    const textos = [...e.childNodes].filter((n) => n.nodeType === 3)
+    const linhas = new Set(textos.flatMap((n) => { const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()].map((c) => Math.round(c.top)) })).size
+    if (linhas >= 4 && textos.map((n) => n.textContent.trim()).join('').length / linhas < 5) problemas.push(`texto espremido em ${linhas} linhas: ${nome(e)}`)
+  }
+  for (const e of visiveis('p, span, label, dt, dd, h1, h2, h3, a, button, input, select, textarea, img')) {
+    if (e.closest('svg')) continue
+    const { right } = e.getBoundingClientRect()
+    let caixa = e.parentElement
+    while (caixa && getComputedStyle(caixa).overflowX === 'visible') caixa = caixa.parentElement
+    // Caixa que rola de lado mostra o resto; a que só esconde corta.
+    if (caixa && caixa !== document.body && !/auto|scroll/.test(getComputedStyle(caixa).overflowX) && right > caixa.getBoundingClientRect().right + 1) problemas.push(`cortado na borda: ${nome(e)}`)
+  }
+  for (const e of visiveis('input, textarea, select, [role=checkbox]'))
+    if (!e.getAttribute('aria-label') && !e.getAttribute('aria-labelledby') && !e.labels?.length) problemas.push(`campo sem nome: ${nome(e)}`)
+  if (alvo) {
+    const tocaveis = 'a, button, select, textarea, input, [role=checkbox], summary'
+    for (const e of visiveis(tocaveis)) {
+      e.scrollIntoView({ block: 'center', behavior: 'instant' })
+      const r = e.getBoundingClientRect()
+      const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]
+      const acerta = (dx, dy) => { const t = document.elementFromPoint(x + dx, y + dy)?.closest(tocaveis + ', label'); return t === e || t?.contains(e) || t?.control === e }
+      // Link no meio de um texto corrido é a exceção da norma: basta caber na linha.
+      const folga = getComputedStyle(e).display === 'inline' ? 9 : alvo / 2 - 1
+      const falhas = [[0, 0], [0, -folga], [0, folga], [-folga, 0], [folga, 0]].filter(([dx, dy]) => !acerta(dx, dy))
+      if (falhas.length) problemas.push(`difícil de tocar (${Math.round(r.width)} x ${Math.round(r.height)}): ${nome(e)}`)
+    }
+  }
+  return problemas
+}"""
+
+CONTRASTE = """() => {
+  const tela = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
+  const pintar = (cor) => { tela.fillStyle = cor; tela.fillRect(0, 0, 1, 1) }
+  const luz = () => [...tela.getImageData(0, 0, 1, 1).data].slice(0, 3)
+    .map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0)
+  const ruins = []
+  for (const e of document.querySelectorAll('body *')) {
+    if (!e.checkVisibility({ visibilityProperty: true }) || e.offsetWidth < 2 || e.closest('option, [disabled]')) continue
+    if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue
+    const pais = []
+    for (let p = e; p; p = p.parentElement) pais.unshift(getComputedStyle(p))
+    if (pais.some((s) => s.backgroundImage !== 'none') || e.closest('header')?.querySelector('img')) continue // sobre foto: conferido no olho
+    pintar('#fff')
+    pais.forEach((s) => pintar(s.backgroundColor))
+    const fundo = luz()
+    const estilo = pais.at(-1)
+    pintar(estilo.color)
+    const letra = luz()
+    const razao = (Math.max(fundo, letra) + 0.05) / (Math.min(fundo, letra) + 0.05)
+    const grande = parseFloat(estilo.fontSize) >= (Number(estilo.fontWeight) >= 700 ? 18.66 : 24)
+    if (razao < (grande ? 3 : 4.5)) ruins.push(`${razao.toFixed(2)}: ${e.innerText.trim().slice(0, 40)}`)
+  }
+  return ruins
+}"""
+
+
+def formularios(ids):
+    novos = "/perfil /fazendas/nova /talhoes/novo /safras/nova /plantios/novo /diario/novo /lavoura/novo /colheitas/nova /insumos/novo /despesas/nova".split()
+    abertos = [f"/{rota}/{ids[tabela]}" for rota, tabela in [
+        ("fazendas", "fazendas"), ("safras", "safras"), ("plantios", "plantios"), ("diario", "diario"), ("lavoura", "acompanhamentos"),
+        ("colheitas", "colheitas"), ("insumos", "insumos"), ("despesas", "despesas")]]
+    return [*novos, *abertos, f"/talhoes/{ids['talhoes']}/editar", f"/talhoes/{ids['talhoes']}"]
+
+
+def fazenda_de_exemplo(p):
+    cadastrar(p)
+    return amostra.criar(p)
+
+
+def percorrer(p, rotas, conferir):
+    """Junta os problemas de todas as telas antes de falhar, para ver tudo de uma vez."""
+    achados = {}
+    for rota in rotas:
+        # O WebKit recusa mais de 100 alterações do histórico em 10 segundos na mesma página.
+        if p.context.browser.browser_type.name == "webkit":
+            p.wait_for_timeout(110)
+        ir(p, rota)
+        p.locator("h1").first.wait_for()
+        if rota == "/relatorios":
+            p.get_by_role("button", name="Baixar PDF").wait_for()
+        problemas = conferir(rota)
+        if problemas:
+            achados[rota] = sorted(set(problemas))
+    assert not achados, json.dumps(achados, ensure_ascii=False, indent=1)
+
+
+def TST_E2E_40(p):
+    """Toda tela cabe em qualquer largura, com letra legível, campos com nome e botões fáceis de tocar."""
+    p.goto("/entrar")
+    for largura in (320, 390, 1280):
+        p.set_viewport_size(dict(width=largura, height=740))
+        percorrer(p, PUBLICAS, lambda _: p.evaluate(MEDIR, 44))
+    ids = fazenda_de_exemplo(p)
+    rotas = PRINCIPAIS + formularios(ids)
+    for largura, altura in [(320, 640), (390, 844), (844, 390), (768, 1024), (1024, 768), (1280, 800)]:
+        p.set_viewport_size(dict(width=largura, height=altura))
+        percorrer(p, rotas, lambda _: p.evaluate(MEDIR, 44 if largura in (320, 390) else 0))
+
+
+def TST_E2E_41(p):
+    """Letra do aparelho no dobro do tamanho: nada sai da tela nem fica cortado."""
+    p.set_viewport_size(dict(width=360, height=740))
+    dobro = "document.documentElement.style.fontSize = '200%'"
+    p.goto("/entrar")
+    p.evaluate(dobro)
+    percorrer(p, PUBLICAS, lambda _: p.evaluate(MEDIR, 0))
+    ids = fazenda_de_exemplo(p)
+    p.evaluate(dobro)
+    percorrer(p, PRINCIPAIS + formularios(ids), lambda _: p.evaluate(MEDIR, 0))
+
+
+def TST_E2E_42(p):
+    """Nome comprido de fazenda, talhão, cultivar e insumo não estoura as telas."""
+    cadastrar(p)
+    comprido = "Fazenda Santa Rita do Vale do Rio Verde e das Palmeiras do Cerrado"
+    f = gravar(p, "fazendas", nome=comprido, municipio="Vila Bela da Santíssima Trindade", uf="MT", area_total_ha=123456.78)
+    t = gravar(p, "talhoes", nome="Talhão do retiro velho perto da represa grande", fazenda_id=f, area_ha=98765.43)
+    s = gravar(p, "safras", epoca="verao", ano_agricola="2026/2027", preco_saca_previsto=62.5)
+    gravar(p, "plantios", safra_id=s, talhao_id=t, area_plantada_ha=98765.43, data_plantio="2026-10-10", cultivar="AG 8701 PRO4 com tratamento industrial", produtividade_esperada_sc_ha=171.55)
+    i = gravar(p, "insumos", nome="Fertilizante formulado 08-28-16 com micronutrientes", categoria="fertilizante", unidade="kg", estoque_inicial=1234567.891)
+    gravar(p, "despesas", data="2026-10-01", categoria="terceirizados", descricao="Contratação de colheita com transporte", valor=12345678.9, fazenda_id=f, safra_id=s, insumo_id=None)
+    gravar(p, "diario", talhao_id=t, safra_id=s, tipo="adubacao", data="2026-11-01", descricao="Supercalifragilisticexpialidocius" * 2, insumo_id=i, quantidade=1234567.891, unidade="kg")
+    p.reload()
+    enviado(p)
+    p.set_viewport_size(dict(width=320, height=640))
+    for letra in ("100%", "200%"):
+        p.evaluate("t => { document.documentElement.style.fontSize = t }", letra)
+        percorrer(p, [*PRINCIPAIS, "/talhoes/" + t], lambda _: p.evaluate("document.documentElement.scrollWidth > innerWidth ? ['sobra ' + (document.documentElement.scrollWidth - innerWidth)] : []"))
+
+
+def TST_E2E_43(p):
+    """Com o teclado aberto, o campo em uso e o botão Salvar continuam à vista."""
+    ids = fazenda_de_exemplo(p)
+    p.set_viewport_size(dict(width=360, height=400))
+    # A conta de exemplo já tem a única fazenda do plano Básico, e a última rota é só de consulta.
+    percorrer(p, [r for r in formularios(ids)[:-1] if r != "/fazendas/nova"], lambda _: p.evaluate("""() => {
+      const livre = (e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }
+      const campos = [...document.querySelectorAll('form :is(input:not([type=file]), textarea, select)')].filter((e) => e.offsetWidth > 5)
+      const cobertos = campos.filter((e) => { e.focus(); e.scrollIntoView({ block: 'nearest', behavior: 'instant' }); return !livre(e) }).map((e) => 'coberto: ' + e.id)
+      return livre(document.querySelector('form button[type=submit]')) ? cobertos : [...cobertos, 'Salvar escondido']
+    }"""))
+
+
+def TST_E2E_44(p):
+    """Só com o teclado, no computador: entra, chega ao menu, abre a fazenda, desiste de apagar e volta ao mesmo lugar."""
+    fazenda_de_exemplo(p)
+    q = aparelho(p, **COMPUTADOR)
+    q.goto("/entrar")
+    q.locator("#email").wait_for()
+
+    def ate(seletor):
+        for _ in range(60):
+            q.keyboard.press("Tab")
+            if q.evaluate("s => document.activeElement.matches(s)", seletor):
+                return
+        raise AssertionError("o Tab não chega em " + seletor)
+
+    ate("#email")
+    q.keyboard.type(p.email)
+    q.keyboard.press("Tab")
+    q.keyboard.type("Milho-Teste-32")
+    q.keyboard.press("Enter")
+    enviado(q)
+    ate('nav a[href="/fazendas"]')
+    q.keyboard.press("Enter")
+    q.wait_for_url("**/fazendas")
+    ate('a[aria-label^="Editar Fazenda"]')
+    q.keyboard.press("Enter")
+    ate("main button.text-destructive")
+    q.keyboard.press("Enter")
+    q.get_by_role("alertdialog").wait_for()
+    for tecla in ("Tab", "Tab", "Tab", "Shift+Tab"):
+        q.keyboard.press(tecla)
+        assert q.evaluate("Boolean(document.activeElement.closest('[role=alertdialog]'))"), "o foco saiu da pergunta"
+    q.keyboard.press("Escape")
+    q.get_by_role("alertdialog").wait_for(state="hidden")
+    assert "Apagar fazenda" in q.evaluate("document.activeElement.innerText")
+
+
+def TST_E2E_45(p):
+    """Todo texto passa no contraste mínimo da norma (4,5 ou 3 para letra grande), no celular e no computador."""
+    p.goto("/entrar")
+    percorrer(p, PUBLICAS, lambda _: p.evaluate(CONTRASTE))
+    ids = fazenda_de_exemplo(p)
+    for tamanho in (dict(width=390, height=844), COMPUTADOR["viewport"]):
+        p.set_viewport_size(tamanho)
+        percorrer(p, PRINCIPAIS + formularios(ids), lambda _: p.evaluate(CONTRASTE))
+    p.set_viewport_size(dict(width=390, height=844))
+    ir(p, "/despesas/nova")
+    tocar(p, "Salvar")
+    ver(p, "Preencha este campo.")
+    assert not p.evaluate(CONTRASTE)
+
+
+def TST_E2E_46(p):
+    """Instala no aparelho, abre sem internet e avisa quando sai versão nova, sem trocar no meio do uso."""
+    with tempfile.TemporaryDirectory() as pasta:
+        copia = Path(pasta) / "app"
+        shutil.copytree(DIST, copia)
+        with servidor(copia) as (endereco, _):
+            q = abrir(p.context.browser, endereco)
+            cadastrar(q)
+            cdp = q.context.new_cdp_session(q)
+            assert not cdp.send("Page.getAppManifest")["errors"]
+            assert not [e for e in cdp.send("Page.getInstallabilityErrors")["installabilityErrors"] if e["errorId"] != "in-incognito"]
+            for icone in q.evaluate("""async () => Promise.all((await (await fetch('/manifest.webmanifest')).json()).icons.map(async (i) => {
+              const imagem = new Image(); imagem.src = i.src; await imagem.decode(); return [i.sizes, `${imagem.naturalWidth}x${imagem.naturalHeight}`] }))"""):
+                assert icone[0] == icone[1], icone
+            q.wait_for_function("() => Boolean(navigator.serviceWorker.controller)")
+            q.context.set_offline(True)
+            q.reload()
+            ver(q, "Comece por aqui")
+            q.context.set_offline(False)
+
+            pagina, trabalhador = copia / "index.html", copia / "sw.js"
+            html, sw = pagina.read_text(encoding="utf8"), trabalhador.read_text(encoding="utf8")
+            for versao in ("1", "2"):
+                pagina.write_text(html.replace("<html ", f'<html data-versao="{versao}" '), encoding="utf8")
+                trabalhador.write_text(sw.replace("milhogestor-", f"milhogestor-v{versao}-"), encoding="utf8")
+                q.evaluate("async () => { await (await navigator.serviceWorker.ready).update() }")
+                ver(q, "Tem versão nova do app")
+                assert q.locator("html").get_attribute("data-versao") != versao
+                tocar(q, "Atualizar")
+                q.locator(f'html[data-versao="{versao}"]').wait_for()
+                ver(q, "Comece por aqui")
+
+
+def TST_E2E_47(p):
+    """Quem pede menos movimento no aparelho não vê nada deslizar nem crescer."""
+    fazenda_de_exemplo(p)
+    p.emulate_media(reduced_motion="reduce")
+    p.evaluate("""() => {
+      window.movimentos = []
+      const posicao = (e) => { const s = getComputedStyle(e); return [s.transform, s.translate, s.scale, s.rotate].join() }
+      for (const evento of ['animationstart', 'transitionrun'])
+        document.addEventListener(evento, (e) => {
+          for (const a of e.target.getAnimations()) {
+            const { delay, duration } = a.effect.getComputedTiming()
+            if (duration <= 1) continue
+            const agora = a.currentTime
+            const posicoes = [0, 0.5, 0.99].map((parte) => { a.currentTime = delay + duration * parte; return posicao(e.target) })
+            a.currentTime = agora
+            if (new Set(posicoes).size > 1) movimentos.push(e.target.getAttribute('data-slot') || String(e.target.className) || e.target.tagName)
+          }
+        }, true)
+    }""")
+    for rota in PRINCIPAIS:
+        ir(p, rota)
+        p.wait_for_timeout(120)
+    ir(p, "/insumos")
+    ir(p, "/insumos/novo")
+    salvar(p, nome="Calcário", categoria="outro", unidade="t", estoque_inicial=1)
+    p.get_by_text("Calcário", exact=True).first.click()
+    p.get_by_role("button", name=re.compile("^Apagar ")).click()
+    expect(p.get_by_role("alertdialog")).to_be_visible()
+    p.wait_for_timeout(300)
+    assert not p.evaluate("[...new Set(movimentos)]"), p.evaluate("[...new Set(movimentos)]")
+
+
+def TST_E2E_48(p):
+    """Aumentar a letra ou girar o tablet redistribui as colunas sem empilhar letras e valores."""
+    ids = fazenda_de_exemplo(p)
+    for largura, zoom in [(640, 200), (768, 200), (1024, 200), (1280, 150), (1280, 200), (1366, 200), (1280, 100), (320, 100)]:
+        p.set_viewport_size(dict(width=largura, height=900))
+        p.evaluate("z => document.documentElement.style.fontSize = z + '%'", zoom)
+        percorrer(p, PRINCIPAIS + formularios(ids), lambda _: p.evaluate(MEDIR, 0))
+        expect(p.locator(".menu-lateral")).to_be_visible(visible=largura >= 1024 * zoom / 100)
+
+
+if __name__ == "__main__":
+    executar(globals())
