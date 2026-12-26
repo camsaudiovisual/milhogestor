@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 inicio = time.monotonic()
-arquivos = [Path(__file__).with_name(n + ".py") for n in ("fluxo", "offline", "contas", "formularios", "fotos", "telas", "relatorios", "pedidos", "concorrencia")]
+arquivos = [Path(__file__).with_name(n + ".py") for n in ("fluxo", "offline", "contas", "formularios", "fotos", "telas", "relatorios", "pedidos", "concorrencia", "google")]
 processos = [subprocess.Popen([sys.executable, "-X", "utf8", a], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf8") for a in arquivos]
 certos = falhas = 0
 for arquivo, processo in zip(arquivos, processos):

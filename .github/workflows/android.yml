@@ -44,6 +44,12 @@ jobs:
       - name: Gerar APK universal
         env:
           NUMERO: ${{ steps.versao.outputs.numero }}
+          # Valores públicos, que vão dentro do APK. Sem eles, o app sai só com os perfis locais.
+          VITE_LOGIN_GOOGLE: ${{ vars.VITE_LOGIN_GOOGLE }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_RESPONSAVEL: ${{ vars.VITE_RESPONSAVEL }}
+          VITE_CONTATO_PRIVACIDADE: ${{ vars.VITE_CONTATO_PRIVACIDADE }}
         run: |
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
           test -x "$ANDROID_HOME/build-tools/36.0.0/aapt2"
@@ -107,4 +113,4 @@ jobs:
           fi
           gh release create "$tag" MilhoGestor.apk MilhoGestor.apk.sha256 -R "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "MilhoGestor $tag para Android" --latest \
-            --notes "Baixe **MilhoGestor.apk** e abra o arquivo. Para atualizar, toque em **Atualizar** sem desinstalar a versão anterior. Android 8 ou superior com WebView atualizado. Teste local, sem sincronização. O backup do perfil não inclui fotos."
+            --notes "Baixe **MilhoGestor.apk** e abra o arquivo. Para atualizar, toque em **Atualizar** sem desinstalar a versão anterior. Android 8 ou superior com WebView atualizado. Os perfis sem conta ficam só no celular. O backup do perfil não inclui fotos."

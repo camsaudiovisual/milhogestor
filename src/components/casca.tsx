@@ -40,9 +40,10 @@ export const GESTAO: ItemDeMenu[] = [
   { rota: "/insumos", nome: "Insumos", icone: SacoDeAduboIcon },
   { rota: "/relatorios", nome: "Relatórios", icone: ChartHistogramIcon },
 ]
-export const CONTA: ItemDeMenu[] = [
+export const menuDaConta = (local: boolean): ItemDeMenu[] => [
   { rota: "/perfil", nome: "Meu perfil", icone: UserCircleIcon },
-  ANDROID ? { rota: "/envio", nome: "Dados e atualizações", icone: SmartPhone01Icon } : { rota: "/plano", nome: "Meu plano", icone: CrownIcon },
+  ...(local ? [] : [{ rota: "/plano", nome: "Meu plano", icone: CrownIcon }]),
+  ...(ANDROID ? [{ rota: "/envio", nome: "Dados e atualizações", icone: SmartPhone01Icon }] : []),
 ]
 
 const BARRA: ItemDeMenu[] = [
@@ -86,7 +87,7 @@ function MenuLateral() {
         Registrar
       </BotaoLink>
       <ul className="flex flex-col gap-1">{item({ rota: "/", nome: "Início", icone: Home01Icon })}</ul>
-      {[LAVOURA, GESTAO, CONTA].map((grupo, i) => (
+      {[LAVOURA, GESTAO, menuDaConta(armazem.local)].map((grupo, i) => (
         <ul key={i} className="flex flex-col gap-0.5 border-t border-white/15 pt-3">
           {grupo.map(item)}
         </ul>

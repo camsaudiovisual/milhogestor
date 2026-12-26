@@ -18,7 +18,7 @@ import { atraso, diaMes, dinheiro, numero, plural, porcento, quando } from "@/do
 import { CATEGORIAS_DESPESA, ESTAGIOS } from "@/dominio/listas"
 import type { TipoDiario } from "@/dominio/tipos"
 import { useTelaLarga } from "@/lib/hooks"
-import { Link } from "@/lib/rotas"
+import { enderecoDe, Link } from "@/lib/rotas"
 import { marcarComoFeita } from "./diario"
 import { FaltaParaEstimar, Resultado } from "./financeiro"
 
@@ -80,7 +80,7 @@ function PrimeirosPassos() {
   const atual = passos.findIndex((p) => !p.feito)
   return (
     <Card className="overflow-hidden pt-0 @5xl/app:grid @5xl/app:grid-cols-2 @5xl/app:gap-0 @5xl/app:py-0">
-      <img src="/fotos/plantio.webp" alt="" width={900} height={428} className="h-[clamp(6rem,38vw,14rem)] @max-[23rem]/tela:h-[29vw] w-full object-cover @5xl/app:h-full" />
+      <img src={enderecoDe("/fotos/plantio.webp")} alt="" width={900} height={428} className="h-[clamp(6rem,38vw,14rem)] @max-[23rem]/tela:h-[29vw] w-full object-cover @5xl/app:h-full" />
       <CardContent className="@5xl/app:py-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-xl">Comece por aqui</CardTitle>
@@ -261,7 +261,7 @@ export function Painel() {
   const urgente = avisos[0]?.nivel === "grave"
   const coluna = "flex min-w-0 flex-col gap-4"
   return (
-    <Pagina titulo={fazenda?.nome ?? "Início"} comRecorte foto={comecando ? undefined : "/fotos/plantio.webp"}>
+    <Pagina titulo={fazenda?.nome ?? "Início"} comRecorte foto={comecando ? undefined : enderecoDe("/fotos/plantio.webp")}>
       <div className={coluna}>
         {comecando && <PrimeirosPassos />}
         {larga ? (

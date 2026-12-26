@@ -1,6 +1,6 @@
 // Gera um APK universal com as ferramentas oficiais do SDK Android, sem dependências nativas.
 import { execFileSync } from "node:child_process"
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 import { build } from "vite"
 
@@ -14,6 +14,8 @@ const ferramentas = join(sdk, "build-tools", "36.0.0")
 const plataforma = join(sdk, "platforms", "android-36", "android.jar")
 const destino = resolve("android/build")
 const apk = join(destino, "MilhoGestor-sem-assinatura.apk")
+// O único endereço da internet que a página do app pode acessar. Sem o login do Google, nenhum.
+const servidor = process.env.VITE_LOGIN_GOOGLE === "sim" ? new URL(process.env.VITE_SUPABASE_URL).origin : ""
 const executar = (programa, ...args) => execFileSync(programa + (process.platform === "win32" ? ".exe" : ""), args, { stdio: "inherit" })
 const java = (nome, ...args) => executar(join(jdk, "bin", nome), ...args)
 const android = (nome, ...args) => executar(join(ferramentas, nome), ...args)
@@ -25,6 +27,7 @@ try {
   for (const pasta of ["res/drawable-nodpi", "classes", "dex"]) mkdirSync(join(tmp, pasta), { recursive: true })
   copyFileSync("public/icones/icone-512.png", join(tmp, "res/drawable-nodpi/icone.png"))
   cpSync("dist-android", join(tmp, "assets/web"), { recursive: true, filter: arquivo => !["_headers", "_redirects"].includes(basename(arquivo)) })
+  writeFileSync(join(tmp, "assets/servidor.txt"), servidor)
   const recursos = join(tmp, "recursos.zip")
   const base = join(tmp, "base.apk")
   const classes = join(tmp, "classes.jar")

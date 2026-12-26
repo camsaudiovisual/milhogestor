@@ -2,20 +2,24 @@ import { useSyncExternalStore } from "react"
 import type { ComponentProps } from "react"
 import { toast } from "@/components/ui/toast"
 
+// O site de demonstração fica em uma subpasta. As telas usam rotas como "/diario", sem saber disso.
+const RAIZ = import.meta.env.BASE_URL.slice(0, -1)
+export const enderecoDe = (rota: string) => RAIZ + rota
+
 const ouvir = (f: () => void) => {
   window.addEventListener("popstate", f)
   return () => window.removeEventListener("popstate", f)
 }
 
-export const useEndereco = () => useSyncExternalStore(ouvir, () => location.pathname + location.search)
+export const useEndereco = () => useSyncExternalStore(ouvir, () => location.pathname.slice(RAIZ.length) + location.search)
 
 export function navegar(para: string, substituir = false) {
-  if (substituir) history.replaceState(history.state, "", para)
+  if (substituir) history.replaceState(history.state, "", enderecoDe(para))
   else {
     // Um aviso da tela anterior cobriria o botão de salvar desta.
     // Ao voltar de uma gravação, preserve a confirmação até quem fez a alteração poder lê-la.
     toast.close()
-    history.pushState({ interno: true }, "", para)
+    history.pushState({ interno: true }, "", enderecoDe(para))
   }
   window.dispatchEvent(new PopStateEvent("popstate"))
   window.scrollTo(0, 0)
@@ -27,7 +31,7 @@ export const voltar = (padrao: string) => (history.state?.interno ? history.back
 export function Link({ para, onClick, ...props }: ComponentProps<"a"> & { para: string }) {
   return (
     <a
-      href={para}
+      href={enderecoDe(para)}
       onClick={(e) => {
         onClick?.(e)
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return

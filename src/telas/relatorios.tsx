@@ -44,6 +44,7 @@ import type {
   TipoDeRelatorio,
 } from "@/dominio/relatorios"
 import { baixarArquivo } from "@/lib/arquivos"
+import { enderecoDe } from "@/lib/rotas"
 import { ANDROID } from "@/lib/android"
 import { useTelaLarga } from "@/lib/hooks"
 import { gerarPdf } from "@/lib/pdf"
@@ -319,7 +320,7 @@ export default function Relatorios() {
   )
 
   async function gerar() {
-    const logo = await fetch("/icones/apple-touch-icon.png")
+    const logo = await fetch(enderecoDe("/icones/apple-touch-icon.png"))
       .then(async (resposta) => new Uint8Array(await resposta.arrayBuffer()))
       .catch(() => undefined)
     const pdf = gerarPdf(r, {

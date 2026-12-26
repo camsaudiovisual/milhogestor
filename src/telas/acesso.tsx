@@ -10,8 +10,12 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
-import { abrirPerfilLocal, cadastrar, entrar, pedirNovaSenha, trocarSenha, useConta } from "@/dados/conta"
-import { Link, navegar } from "@/lib/rotas"
+import { salvar } from "@/dados/armazem"
+import { abrirPerfilLocal, cadastrar, entrar, entrarComGoogle, pedirNovaSenha, sair, trocarSenha, useConta, VERSAO_DOS_TERMOS } from "@/dados/conta"
+import { comGoogle } from "@/dados/supabase"
+import type { Perfil } from "@/dominio/tipos"
+import { ANDROID, SEM_CONTA } from "@/lib/android"
+import { enderecoDe, Link, navegar } from "@/lib/rotas"
 import { cn } from "cn"
 
 function Moldura({ titulo, texto, foto = "colheitadeira", children }: { titulo: string; texto?: string; foto?: "colheitadeira" | "fazenda"; children: ReactNode }) {
@@ -24,7 +28,7 @@ function Moldura({ titulo, texto, foto = "colheitadeira", children }: { titulo: 
         "relative isolate flex flex-col justify-end overflow-hidden bg-lateral px-6 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-12 text-white @5xl/app:rounded-[2rem] @5xl/app:p-12",
         foto === "fazenda" ? "min-h-[clamp(10rem,21svh,14rem)]" : "min-h-[clamp(12rem,29svh,19rem)]"
       )}>
-        <img src={`/fotos/${foto}.webp`} alt="" className="absolute inset-0 -z-10 size-full object-cover object-[50%_35%] @5xl/app:object-center" />
+        <img src={enderecoDe(`/fotos/${foto}.webp`)} alt="" className="absolute inset-0 -z-10 size-full object-cover object-[50%_35%] @5xl/app:object-center" />
         <div className="absolute inset-0 -z-10 bg-linear-to-t from-mata from-10% via-mata/75 via-43% to-transparent @5xl/app:via-mata/45 @5xl/app:via-40%" />
         <Marca fundo="escuro" className="-ml-1 text-[clamp(min(1.6rem,10vw),8vw,2.4rem)] @5xl/app:text-5xl" />
         <p className="mt-1 font-medium text-white @5xl/app:mt-3 @5xl/app:text-xl">Planeje • Controle • Produza Mais.</p>
@@ -38,7 +42,45 @@ function Moldura({ titulo, texto, foto = "colheitadeira", children }: { titulo: 
   )
 }
 
-export function InicioAndroid() {
+/** Entra ou cria a conta. O mesmo botão serve para os dois. */
+function BotaoGoogle() {
+  const { falha } = useConta()
+  const [erro, setErro] = useState("")
+  const [abrindo, setAbrindo] = useState(false)
+  async function abrir() {
+    setErro("")
+    setAbrindo(true)
+    try {
+      await entrarComGoogle()
+    } catch (e) {
+      setErro((e as Error).message)
+    }
+    setAbrindo(false)
+  }
+  if (!comGoogle) return null
+  return (
+    <div className="flex flex-col gap-3">
+      <Falha texto={erro || (SEM_CONTA ? falha : "")} />
+      <Button type="button" size="lg" variant="outline" className="w-full" disabled={abrindo} onClick={() => void abrir()}>
+        {abrindo ? <Spinner data-icon="inline-start" /> : (
+          <svg viewBox="0 0 48 48" data-icon="inline-start" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+          </svg>
+        )}
+        Continuar com o Google
+      </Button>
+    </div>
+  )
+}
+
+const Ou = () => comGoogle && (
+  <p className="my-4 flex items-center gap-3 text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">ou</p>
+)
+
+export function InicioSemConta() {
   function abrir(exemplo: boolean) {
     navegar("/", true)
     abrirPerfilLocal(exemplo)
@@ -48,8 +90,13 @@ export function InicioAndroid() {
       <div className="flex flex-col gap-3">
         <Button size="lg" onClick={() => abrir(true)}>Explorar fazenda de exemplo</Button>
         <Button size="lg" variant="outline" onClick={() => abrir(false)}>Meus registros</Button>
+        <Ou />
+        <BotaoGoogle />
         <p className="mt-3 text-muted-foreground">
-          Os dados ficam só neste aparelho. Para mudar de perfil, toque em <strong>Mais</strong> e depois em <strong>Trocar de perfil</strong>.
+          {comGoogle
+            ? "Com o Google, os registros ficam na sua conta e abrem em outro celular. Sem conta, ficam só neste aparelho."
+            : "Os dados ficam só neste aparelho."}{" "}
+          Para mudar de perfil, toque em <strong>Mais</strong> e depois em <strong>Trocar de perfil</strong>{comGoogle && <> ou <strong>Sair da conta</strong></>}.
         </p>
         <Link para="/privacidade" className="flex min-h-12 items-center font-semibold text-primary underline underline-offset-4">Política de privacidade</Link>
       </div>
@@ -139,16 +186,26 @@ const elo = "font-semibold text-primary underline underline-offset-4 inline-flex
 const senhaCurta = (senha: string) => senha.length < 8 && "Use pelo menos 8 letras ou números."
 
 export function Entrar() {
-  const { usuario } = useConta()
+  const { usuario, falha } = useConta()
   const { enviar, enviando, erro, erros } = useEnvio(async ({ email, senha }) => {
     await entrar(email, senha)
     navegar("/", true)
   }, ({ senha }) => ({ senha: !senha && "Digite a senha." }))
+  // No APK e na demonstração, a conta é sempre do Google. Esta tela aparece quando o acesso vence.
+  if (SEM_CONTA)
+    return (
+      <Moldura titulo="Entrar de novo" texto={`Escolha ${usuario?.email ?? "sua conta"} para enviar os registros guardados neste aparelho.`}>
+        <BotaoGoogle />
+        <Link para="/" className={`mt-3 ${elo}`}>
+          Voltar para o app
+        </Link>
+      </Moldura>
+    )
   return (
     <Moldura titulo="Entrar">
       <form noValidate onSubmit={(e) => void enviar(e)}>
         <FieldGroup>
-          <Falha texto={erro} />
+          <Falha texto={erro || falha} />
           <CampoDeTexto nome="email" rotulo="E-mail" type="email" autoComplete="username" autoCapitalize="none" defaultValue={usuario?.email} erro={erros.email} />
           <CampoDeSenha erro={erros.senha} />
           <Enviar enviando={enviando}>Entrar</Enviar>
@@ -157,12 +214,56 @@ export function Entrar() {
       <Link para="/recuperar-senha" className={`mt-3 ${elo}`}>
         Esqueci minha senha
       </Link>
+      <Ou />
+      <BotaoGoogle />
       <p className="mt-4 border-t pt-4">
         Ainda não tem conta?{" "}
         <Link para="/cadastro" className={elo}>
           Criar conta
         </Link>
       </p>
+    </Moldura>
+  )
+}
+
+function Aceite({ aceito, mudar, erro }: { aceito: boolean; mudar: (aceito: boolean) => void; erro?: string }) {
+  return (
+    <Field data-invalid={erro ? true : undefined}>
+      <div className="flex items-start gap-3">
+        <Checkbox id="aceito" className="mt-0.5" checked={aceito} onCheckedChange={mudar} aria-invalid={erro ? true : undefined} />
+        <label htmlFor="aceito" className="leading-snug">
+          Li e aceito como meus dados são usados.{" "}
+          {/* No Android não existe outra aba: a política abre no app e volta para cá. */}
+          <a href={enderecoDe("/privacidade")} target={ANDROID ? undefined : "_blank"} className="font-semibold text-primary underline underline-offset-4">
+            Ler a política de privacidade
+          </a>
+        </label>
+      </div>
+      {erro && <FieldError>{erro}</FieldError>}
+    </Field>
+  )
+}
+
+/** Primeira entrada pelo Google, que não passa pela tela de cadastro. */
+export function AceitarTermos({ perfil }: { perfil: Perfil }) {
+  const { usuario } = useConta()
+  const [aceito, setAceito] = useState(false)
+  const { enviar, enviando, erro, erros } = useEnvio(
+    () => salvar("perfis", { ...perfil, termos_versao: VERSAO_DOS_TERMOS, termos_aceitos_em: new Date().toISOString() }),
+    () => ({ aceito: !aceito && "Para usar a conta, é preciso aceitar." })
+  )
+  return (
+    <Moldura titulo="Falta só o seu aceite" texto={`Você entrou como ${usuario?.email}.`} foto="fazenda">
+      <form noValidate onSubmit={(e) => void enviar(e)}>
+        <FieldGroup>
+          <Falha texto={erro} />
+          <Aceite aceito={aceito} mudar={setAceito} erro={erros.aceito} />
+          <Enviar enviando={enviando}>Continuar</Enviar>
+          <Button type="button" size="lg" variant="outline" onClick={() => void sair()}>
+            Sair da conta
+          </Button>
+        </FieldGroup>
+      </form>
     </Moldura>
   )
 }
@@ -201,21 +302,12 @@ export function Cadastro() {
           <CampoDeTexto nome="telefone" rotulo={<>Celular <span className="font-normal text-muted-foreground">(opcional)</span></>} type="tel" autoComplete="tel" maxLength={30} />
           <CampoDeTexto nome="email" rotulo="E-mail" type="email" autoComplete="username" autoCapitalize="none" erro={erros.email} />
           <CampoDeSenha nova erro={erros.senha} />
-          <Field data-invalid={erros.aceito ? true : undefined}>
-            <div className="flex items-start gap-3">
-              <Checkbox id="aceito" className="mt-0.5" checked={aceito} onCheckedChange={setAceito} aria-invalid={erros.aceito ? true : undefined} />
-              <label htmlFor="aceito" className="leading-snug">
-                Li e aceito como meus dados são usados.{" "}
-                <a href="/privacidade" target="_blank" className="font-semibold text-primary underline underline-offset-4">
-                  Ler a política de privacidade
-                </a>
-              </label>
-            </div>
-            {erros.aceito && <FieldError>{erros.aceito}</FieldError>}
-          </Field>
+          <Aceite aceito={aceito} mudar={setAceito} erro={erros.aceito} />
           <Enviar enviando={enviando}>Criar conta</Enviar>
         </FieldGroup>
       </form>
+      <Ou />
+      <BotaoGoogle />
       <p className="mt-5 border-t pt-3">
         Já tem conta?{" "}
         <Link para="/entrar" className={elo}>

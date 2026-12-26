@@ -12,6 +12,7 @@ __pycache__/
 dist
 dist-local
 dist-android/
+dist-demonstracao/
 .unslop-anything/
 android/build/
 *.keystore

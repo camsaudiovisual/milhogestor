@@ -1,6 +1,5 @@
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Alert02Icon, CloudCheckIcon, CloudOffIcon, CloudUploadIcon, SmartPhone01Icon } from "@hugeicons/core-free-icons"
-import { ANDROID } from "@/lib/android"
 import { cn } from "cn"
 import { Spinner } from "@/components/ui/spinner"
 import { useArmazem } from "@/dados/armazem"
@@ -9,7 +8,7 @@ import { plural } from "@/dominio/formato"
 
 /** Situação do envio em uma frase, para o topo da tela e a tela "Envio". */
 export function situacaoDoEnvio(e: Estado) {
-  if (ANDROID) return { icone: SmartPhone01Icon, texto: "Dados neste aparelho", atencao: e.semArmazenamento, fila: 0 }
+  if (e.local) return { icone: SmartPhone01Icon, texto: "Dados neste aparelho", atencao: e.semArmazenamento, fila: 0 }
   const paraEnviar = e.pendentes.filter((p) => !p.desfazer)
   const fila = paraEnviar.length + e.fotosPendentes
   const recusados = paraEnviar.filter((p) => p.erro).length

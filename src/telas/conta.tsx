@@ -2,7 +2,7 @@ import { useRef, useState } from "react"
 import type { ReactNode } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { ArrowRight01Icon, CheckmarkCircle02Icon, Download01Icon, InformationCircleIcon, Logout01Icon, Refresh01Icon, SmartPhone01Icon, Upload01Icon } from "@hugeicons/core-free-icons"
-import { CONTA, GESTAO, LAVOURA } from "@/components/casca"
+import { GESTAO, LAVOURA, menuDaConta } from "@/components/casca"
 import type { ItemDeMenu } from "@/components/casca"
 import { Detalhes } from "@/components/detalhes"
 import { IconeDoEnvio, situacaoDoEnvio } from "@/components/envio"
@@ -26,12 +26,13 @@ import { descartar, salvar, sincronizar, useArmazem, useDados } from "@/dados/ar
 import { criarBackup, prepararRestauracao } from "@/dados/backup"
 import { excluirConta, sair, useConta, VERSAO_DOS_TERMOS } from "@/dados/conta"
 import type { Gravavel } from "@/dados/local"
+import { comGoogle } from "@/dados/supabase"
 import { alertas, planoAtual } from "@/dominio/calculos"
 import { dataBR, dinheiro, hoje, paraCampo, plural } from "@/dominio/formato"
 import { baixarArquivo } from "@/lib/arquivos"
 import { useInstalacao } from "@/lib/instalar"
 import { Link } from "@/lib/rotas"
-import { ANDROID } from "@/lib/android"
+import { ANDROID, SEM_CONTA } from "@/lib/android"
 import { ListaDeAlertas } from "./painel"
 
 // Menu "Mais" (celular) ------------------------------------------------------------
@@ -70,12 +71,13 @@ export function BotaoDeInstalar() {
 
 export function Mais() {
   const { usuario } = useConta()
+  const { local } = useArmazem()
   return (
     <Pagina titulo="Mais">
       <div className="flex flex-col gap-5">
         <Grupo titulo="Lavoura" itens={LAVOURA} />
         <Grupo titulo="Gestão" itens={GESTAO} />
-        <Grupo titulo={ANDROID ? usuario?.email ?? "Perfil" : "Conta"} itens={CONTA} />
+        <Grupo titulo={local ? usuario?.email ?? "Perfil" : "Conta"} itens={menuDaConta(local)} />
         <BotaoDeInstalar />
         <BotaoDeSair />
       </div>
@@ -115,27 +117,33 @@ const NOMES: Record<Gravavel, [nome: string, rota: string | null]> = {
   colheitas: ["Colheita", "/colheitas"],
 }
 
+function VersaoDoAndroid() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>MilhoGestor {window.MilhoGestor?.versao()}</CardTitle>
+        <CardDescription>O app procura novas versões no GitHub quando abre com internet. Você escolhe quando baixar.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button variant="outline" onClick={() => window.MilhoGestor?.verificar()}>
+          <HugeiconsIcon icon={Refresh01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
+          Verificar atualização
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
+
 export function Envio() {
   const armazem = useArmazem()
-  if (ANDROID) return (
-    <Pagina titulo="Dados e atualizações" voltarPara="/mais" estreita>
+  if (armazem.local) return (
+    <Pagina titulo={ANDROID ? "Dados e atualizações" : "Dados neste aparelho"} voltarPara="/mais" estreita>
       <div className="flex flex-col gap-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>MilhoGestor {window.MilhoGestor?.versao()}</CardTitle>
-            <CardDescription>O app procura novas versões no GitHub quando abre com internet. Você escolhe quando baixar.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button variant="outline" onClick={() => window.MilhoGestor?.verificar()}>
-              <HugeiconsIcon icon={Refresh01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
-              Verificar atualização
-            </Button>
-          </CardContent>
-        </Card>
+        {ANDROID && <VersaoDoAndroid />}
         <Card>
           <CardHeader>
             <CardTitle>Armazenamento local</CardTitle>
-            <CardDescription>Desinstalar o app apaga os registros e as fotos. Instale a atualização por cima da versão atual.</CardDescription>
+            <CardDescription>{ANDROID ? "Desinstalar o app apaga os registros e as fotos. Instale a atualização por cima da versão atual." : "Os registros e as fotos ficam só neste navegador. Limpar os dados dele apaga tudo. Baixe um backup para guardar uma cópia dos registros."}</CardDescription>
           </CardHeader>
           <CardContent><BotaoLink variant="outline" para="/perfil">Abrir perfil e backup</BotaoLink></CardContent>
         </Card>
@@ -148,7 +156,7 @@ export function Envio() {
     return [NOMES[tabela][0], linha?.nome ?? linha?.descricao].filter(Boolean).join(": ")
   }
   return (
-    <Pagina titulo="Envio" voltarPara="/" estreita>
+    <Pagina titulo={ANDROID ? "Dados e atualizações" : "Envio"} voltarPara="/" estreita>
       <Card>
         <CardContent className="flex flex-col gap-4">
           <p className="flex items-center gap-3 text-lg font-semibold [&_svg]:size-7 [&_svg]:shrink-0 [&_svg]:text-folha" role="status">
@@ -199,6 +207,7 @@ export function Envio() {
           </ul>
         </Card>
       )}
+      {ANDROID && <div className="mt-4"><VersaoDoAndroid /></div>}
     </Pagina>
   )
 }
@@ -206,10 +215,11 @@ export function Envio() {
 // Perfil -------------------------------------------------------------------------------
 
 function BotaoDeSair() {
-  const { fila } = situacaoDoEnvio(useArmazem())
+  const armazem = useArmazem()
+  const { fila } = situacaoDoEnvio(armazem)
   const [aberto, setAberto] = useState(false)
   const [saindo, setSaindo] = useState(false)
-  if (ANDROID) return (
+  if (armazem.local) return (
     <Button type="button" variant="outline" onClick={() => void sair()}>
       <HugeiconsIcon icon={Logout01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
       Trocar de perfil
@@ -255,6 +265,7 @@ function ExcluirConta({ id, email }: { id: string; email: string }) {
   const [aberto, definirAberto] = useState(false)
   const [texto, setTexto] = useState("")
   const [excluindo, setExcluindo] = useState(false)
+  const { local } = useArmazem()
   function setAberto(abrir: boolean) {
     if (excluindo) return
     setTexto("")
@@ -264,7 +275,7 @@ function ExcluirConta({ id, email }: { id: string; email: string }) {
     setExcluindo(true)
     try {
       await excluirConta(id)
-      toast.add({ type: "success", title: ANDROID ? "Dados do perfil apagados" : "Conta excluída" })
+      toast.add({ type: "success", title: local ? "Dados do perfil apagados" : "Conta excluída" })
     } catch (e) {
       toast.add({ type: "error", title: "A conta não foi excluída", description: (e as Error).message })
     }
@@ -273,14 +284,14 @@ function ExcluirConta({ id, email }: { id: string; email: string }) {
   return (
     <>
       <Button variant="destructive" onClick={() => setAberto(true)}>
-        {ANDROID ? "Apagar este perfil" : "Excluir minha conta"}
+        {local ? "Apagar este perfil" : "Excluir minha conta"}
       </Button>
       <AlertDialog open={aberto} onOpenChange={setAberto}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{ANDROID ? "Apagar este perfil?" : "Excluir sua conta?"}</AlertDialogTitle>
+            <AlertDialogTitle>{local ? "Apagar este perfil?" : "Excluir sua conta?"}</AlertDialogTitle>
             <AlertDialogDescription className="break-words">
-              {ANDROID ? "Você vai apagar o perfil" : "Você vai apagar a conta de"} {email}, as fazendas, os registros e as fotos. Não dá para desfazer. O backup dos registros não inclui as fotos.
+              {local ? "Você vai apagar o perfil" : "Você vai apagar a conta de"} {email}, as fazendas, os registros e as fotos. Não dá para desfazer. O backup dos registros não inclui as fotos.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Field>
@@ -291,7 +302,7 @@ function ExcluirConta({ id, email }: { id: string; email: string }) {
             <AlertDialogCancel disabled={excluindo}>Cancelar</AlertDialogCancel>
             <AlertDialogAction variant="destructive" disabled={texto.trim().toUpperCase() !== "EXCLUIR" || excluindo} onClick={() => void confirmar()}>
               {excluindo && <Spinner data-icon="inline-start" />}
-              {ANDROID ? "Apagar perfil" : "Excluir conta"}
+              {local ? "Apagar perfil" : "Excluir conta"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -503,16 +514,16 @@ const CONTATO: string | undefined = import.meta.env.VITE_CONTATO_PRIVACIDADE
 
 export function Privacidade() {
   const local = import.meta.env.MODE === "teste"
-  if (ANDROID) return (
+  if (SEM_CONTA && !comGoogle) return (
     <main className="mx-auto max-w-2xl px-5 py-8 leading-relaxed">
       <Marca className="text-2xl" />
       <h1 className="mt-6 text-2xl font-bold">Política de privacidade</h1>
       <Topico titulo="Dados no aparelho">
-        <p>Esta versão de teste salva perfil, registros e fotos no celular, sem sincronização na nuvem. Quem tiver acesso ao app pode abrir os dois perfis. Use dados fictícios.</p>
-        <p>Em Meu perfil você pode salvar um backup sem fotos ou apagar o perfil. Desinstalar o app apaga os dois perfis. Cópias exportadas ficam onde você as salvou.</p>
+        <p>Esta versão de teste salva perfil, registros e fotos {ANDROID ? "no celular" : "neste navegador"}, sem sincronização na nuvem. Quem tiver acesso ao app pode abrir os dois perfis. Use dados fictícios.</p>
+        <p>Em Meu perfil você pode salvar um backup sem fotos ou apagar o perfil. {ANDROID ? "Desinstalar o app" : "Limpar os dados do navegador"} apaga os dois perfis. Cópias exportadas ficam onde você as salvou.</p>
       </Topico>
-      <Topico titulo="Atualizações e compartilhamento">
-        <p>O app consulta o GitHub pela internet para buscar atualizações. O GitHub recebe o endereço IP da conexão. Nenhum registro da lavoura é enviado nessa consulta.</p>
+      <Topico titulo={ANDROID ? "Atualizações e compartilhamento" : "Hospedagem e compartilhamento"}>
+        <p>{ANDROID ? "O app consulta o GitHub pela internet para buscar atualizações." : "O GitHub hospeda este site."} O GitHub recebe o endereço IP da conexão. Nenhum registro da lavoura é enviado{ANDROID && " nessa consulta"}.</p>
         <p>Você escolhe os arquivos que importa e o destino de cada relatório compartilhado.</p>
       </Topico>
       <BotaoLink className="mt-6" para="/">Voltar ao início</BotaoLink>
@@ -536,6 +547,7 @@ export function Privacidade() {
       </Topico>
       <Topico titulo="Quais dados guardamos">
         <p>Guardamos seu nome, e-mail, celular opcional e a data de aceite desta política. Também guardamos as fazendas, os talhões, os plantios, o diário, as fotos, os insumos, as despesas e as colheitas que você registra.</p>
+        {comGoogle && <p>Se você entrar com o Google, recebemos dele seu nome, seu e-mail e o endereço da sua foto de perfil. Não recebemos sua senha.</p>}
         <p>As fotos são reduzidas no aparelho antes do envio, e a localização gravada pela câmera é removida.</p>
       </Topico>
       <Topico titulo="Para que usamos">
@@ -545,10 +557,16 @@ export function Privacidade() {
         <p>Cada produtor vê os registros da própria conta. Quem administra o servidor pode ter acesso aos dados. Em aparelho compartilhado, confira se tudo foi enviado e saia da conta após o uso.</p>
       </Topico>
       <Topico titulo="Onde ficam">
-        <p>O navegador guarda uma cópia no aparelho para você trabalhar sem internet. {local
+        <p>O {ANDROID ? "aplicativo" : "navegador"} guarda uma cópia no aparelho para você trabalhar sem internet. {local
           ? "Nesta demonstração, os registros e as fotos vão para o computador que está rodando o MilhoGestor."
           : "O Supabase hospeda o banco de dados e as fotos. Parte do tratamento pode ocorrer fora do Brasil."}</p>
       </Topico>
+      {SEM_CONTA && (
+        <Topico titulo="Uso sem conta">
+          <p>A fazenda de exemplo e o perfil Meus registros ficam só no aparelho e não são enviados. Quem tiver acesso ao app pode abrir os dois. {ANDROID ? "Desinstalar o app" : "Limpar os dados do navegador"} apaga esses perfis.</p>
+          <p>{ANDROID ? "O app consulta o GitHub para buscar atualizações." : "O GitHub hospeda este site."} O GitHub recebe o endereço IP da conexão, e nenhum registro da lavoura vai para ele.</p>
+        </Topico>
+      )}
       <Topico titulo="Por quanto tempo">
         <p>Os registros ficam no servidor enquanto a conta existir. A exclusão remove a conta, os registros e as fotos. Cópias de segurança, arquivos baixados e outros aparelhos podem conservar dados após a exclusão.</p>
       </Topico>

@@ -1,5 +1,6 @@
 node_modules/
 dist-android/
+dist-demonstracao/
 android/build/
 coverage/
 .pnpm-store/

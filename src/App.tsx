@@ -9,8 +9,8 @@ import { sincronizar, useArmazem } from "@/dados/armazem"
 import { useConta } from "@/dados/conta"
 import { configurado } from "@/dados/supabase"
 import { navegar, useEndereco } from "@/lib/rotas"
-import { Cadastro, Entrar, InicioAndroid, NovaSenha, RecuperarSenha, SemConfiguracao } from "@/telas/acesso"
-import { ANDROID } from "@/lib/android"
+import { AceitarTermos, Cadastro, Entrar, InicioSemConta, NovaSenha, RecuperarSenha, SemConfiguracao } from "@/telas/acesso"
+import { SEM_CONTA } from "@/lib/android"
 import { Colheitas, FormularioColheita } from "@/telas/colheitas"
 import { Alertas, Envio, Mais, Perfil, Plano, Privacidade } from "@/telas/conta"
 import { DiarioDeCampo, FormularioDiario } from "@/telas/diario"
@@ -135,8 +135,8 @@ export default function App() {
 
   if (!configurado) return <SemConfiguracao />
   if (caminho === "/privacidade") return <Privacidade />
-  if (ANDROID && situacao !== "dentro") return situacao === "abrindo" ? <Carregando /> : <InicioAndroid />
-  if (ANDROID && ["/entrar", "/nova-senha", "/plano"].includes(caminho)) return <Redirecionar para="/" />
+  if (SEM_CONTA && situacao !== "dentro") return situacao === "abrindo" ? <Carregando /> : <InicioSemConta />
+  if (SEM_CONTA && (caminho === "/nova-senha" || (armazem.local && ["/entrar", "/plano"].includes(caminho)))) return <Redirecionar para="/" />
   if (trocandoSenha || caminho === "/nova-senha") return situacao === "abrindo" ? <Carregando /> : <NovaSenha />
   if (caminho === "/entrar") return <Entrar />
   if (situacao === "abrindo") return <Carregando />
@@ -148,6 +148,10 @@ export default function App() {
 
   if (!armazem.aberto || (!armazem.atualizadoEm && armazem.sincronizando)) return <Carregando />
   if (!armazem.atualizadoEm && !armazem.semArmazenamento && armazem.conexao !== "entrar") return <PrimeiraBuscaFalhou />
+
+  // Conta criada pelo Google: o cadastro não passou pelo aceite.
+  const [perfil] = armazem.dados.perfis
+  if (!armazem.local && perfil && !perfil.termos_aceitos_em) return <AceitarTermos perfil={perfil} />
 
   const id = caminho.match(UUID)?.[0]
   const padrao = caminho.replace(UUID, ":id")

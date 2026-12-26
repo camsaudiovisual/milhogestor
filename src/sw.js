@@ -11,7 +11,7 @@ self.addEventListener("activate", (e) =>
   e.waitUntil(
     caches
       .keys()
-      .then((nomes) => Promise.all(nomes.filter((n) => n !== CAIXA).map((n) => caches.delete(n))))
+      .then((nomes) => Promise.all(nomes.filter((n) => n.startsWith("milhogestor-") && n !== CAIXA).map((n) => caches.delete(n))))
       .then(() => self.clients.claim())
   )
 )
@@ -19,7 +19,8 @@ self.addEventListener("activate", (e) =>
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url)
   if (e.request.method !== "GET" || url.origin !== location.origin) return
-  const alvo = e.request.mode === "navigate" ? "/" : url.pathname
+  if (url.pathname.startsWith("/auth/v1/")) return // no servidor local, o login fica no mesmo endereço do app
+  const alvo = e.request.mode === "navigate" ? ARQUIVOS[0] : url.pathname
   if (!ARQUIVOS.includes(alvo)) return
   e.respondWith(caches.match(alvo, { cacheName: CAIXA }).then((guardado) => guardado ?? fetch(e.request)))
 })

@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from "react"
 import { isAuthRetryableFetchError } from "@supabase/supabase-js"
 import type { Dados } from "@/dominio/tipos"
-import { ANDROID } from "@/lib/android"
-import { prepararAparelho } from "./android"
+import { perfilLocal, prepararAparelho } from "./android"
 import { abrirBanco, ConflitoDeRegistro, fim, fotoJpeg, GRAVAVEIS, MAXIMO_DE_FOTOS, novoId, pedido, TABELAS } from "./local"
 import type { FotoLocal, Gravavel, Linha, Pendente } from "./local"
 import { supabase } from "./supabase"
@@ -13,6 +12,8 @@ import { supabase } from "./supabase"
 export type Estado = {
   /** false até a leitura do aparelho terminar. */
   aberto: boolean
+  /** Perfil sem conta, que não envia nada. */
+  local: boolean
   /** O navegador não deixou guardar dados no aparelho. */
   semArmazenamento: boolean
   dados: Dados
@@ -27,6 +28,7 @@ export type Estado = {
 const semDados = Object.fromEntries(TABELAS.map((t) => [t, []])) as unknown as Dados
 const inicial: Estado = {
   aberto: false,
+  local: false,
   semArmazenamento: false,
   dados: semDados,
   pendentes: [],
@@ -67,13 +69,14 @@ export async function abrirArmazem(userId: string) {
   if (alvo === userId) return
   fecharArmazem()
   alvo = userId
+  definir({ local: perfilLocal(userId) })
   try {
     const db = await abrirBanco(userId)
     if (alvo !== userId) return db.close()
     const a: Aberto = { db, userId, canal: new BroadcastChannel(`milhogestor-${userId}`), faltaBaixar: true }
     atual = a
     a.canal.onmessage = () => void recarregar(a)
-    if (ANDROID) await prepararAparelho(db, userId)
+    if (perfilLocal(userId)) await prepararAparelho(db, userId)
     if (atual !== a) return
     await recarregar(a)
   } catch (e) {
@@ -147,7 +150,7 @@ async function gravar(a: Aberto, tabelas: readonly Gravavel[], acao: (tx: IDBTra
       if (!tx.error) {
         try { tx.abort() } catch { /* A transação já terminou. */ }
       }
-      if (ANDROID || repeticao || !semEspaco(e)) throw e
+      if (perfilLocal(a.userId) || repeticao || !semEspaco(e)) throw e
       const limpeza = a.db.transaction("fotos", "readwrite")
       const fotos = limpeza.objectStore("fotos")
       for (const caminho of await pedido(fotos.index("situacao").getAllKeys("enviada"))) fotos.delete(caminho)
@@ -189,7 +192,7 @@ export async function salvar<T extends Gravavel>(tabela: T, linha: Linha<T>, { n
       if (nova.fotos && nova.fotos.length > MAXIMO_DE_FOTOS)
         throw new ConflitoDeRegistro(`O registro já atingiu o limite de ${MAXIMO_DE_FOTOS} fotos. Remova uma foto para salvar.`)
       tx.objectStore(tabela).put(nova)
-      if (ANDROID) {
+      if (perfilLocal(a.userId)) {
         for (const caminho of removidas) tx.objectStore("fotos").delete(caminho)
         for (const { caminho, bytes } of novas) tx.objectStore("fotos").put({ caminho, blob: bytes, situacao: "local" } satisfies FotoLocal)
         return
@@ -220,7 +223,7 @@ export async function restaurar(mudancas: Mudanca[], usuario: string) {
   await gravar(a, GRAVAVEIS, (tx) => {
     for (const { tabela, linha } of mudancas) {
       tx.objectStore(tabela).put(linha)
-      if (!ANDROID) tx.objectStore("pendentes").put(pendente(tabela, linha.id, "salvar"))
+      if (!perfilLocal(a.userId)) tx.objectStore("pendentes").put(pendente(tabela, linha.id, "salvar"))
     }
   })
   await depoisDeGravar(a)
@@ -232,7 +235,7 @@ export async function apagar<T extends Gravavel>(tabela: T, linha: Linha<T>) {
     const { registro, anterior } = await lerParaEditar(tx, tabela, linha.id)
     const removidas = [...(anterior?.removidas ?? []), ...(registro.fotos ?? [])]
     tx.objectStore(tabela).delete(linha.id)
-    if (ANDROID) {
+    if (perfilLocal(a.userId)) {
       for (const caminho of removidas) tx.objectStore("fotos").delete(caminho)
       return
     }
@@ -487,7 +490,7 @@ let pedidaDeNovo: { baixar: boolean } | null = null
 
 /** Envia a fila e, se pedido, atualiza os dados do servidor. Uma por vez, também entre abas. */
 export function sincronizar({ baixar: comDados = false } = {}): Promise<void> {
-  if (ANDROID) return Promise.resolve()
+  if (perfilLocal(atual?.userId)) return Promise.resolve()
   if (rodada) {
     pedidaDeNovo = { baixar: comDados || Boolean(pedidaDeNovo?.baixar) }
     return rodada
@@ -544,7 +547,7 @@ export function sincronizar({ baixar: comDados = false } = {}): Promise<void> {
 }
 
 window.addEventListener("online", () => void sincronizar({ baixar: true }))
-window.addEventListener("offline", () => !ANDROID && atual && definir({ conexao: "sem_conexao" }))
+window.addEventListener("offline", () => atual && !estado.local && definir({ conexao: "sem_conexao" }))
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible" || !atual) return
   const parado = Date.now() - Date.parse(estado.atualizadoEm ?? "1970-01-01")
@@ -558,7 +561,7 @@ export async function lerFoto(caminho: string): Promise<Blob | null> {
   const a = exigirAberto()
   const local = await pedido<FotoLocal | undefined>(a.db.transaction("fotos").objectStore("fotos").get(caminho))
   if (local) return local.blob && fotoJpeg(local.blob)
-  if (ANDROID) return null
+  if (perfilLocal(a.userId)) return null
   const { data } = await supabase.storage.from("fotos").download(caminho)
   const bytes = await data?.arrayBuffer()
   if (bytes && atual === a) {

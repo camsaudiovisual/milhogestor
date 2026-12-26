@@ -1,3 +1,4 @@
+import { SEM_CONTA } from "@/lib/android"
 import type { Perfil, Plano } from "@/dominio/tipos"
 import { fim, pedido, TABELAS } from "./local"
 
@@ -5,6 +6,9 @@ import { fim, pedido, TABELAS } from "./local"
 // Não representam logins nem dão acesso à nuvem.
 export const PESSOAL = { id: "41493a78-93af-4456-8622-a3bf49d6665f", email: "Meus registros" }
 export const EXEMPLO = { id: "3b831ee2-daf7-4c63-842a-5fe5b62ff730", email: "Fazenda de exemplo" }
+
+/** Perfil sem conta, que só existe neste aparelho: nada dele é enviado, e sair não o apaga. */
+export const perfilLocal = (id: string | undefined) => SEM_CONTA && (id === PESSOAL.id || id === EXEMPLO.id)
 
 export async function prepararAparelho(db: IDBDatabase, id: string) {
   if (id !== PESSOAL.id && id !== EXEMPLO.id) throw new Error("Perfil local inválido.")

@@ -95,7 +95,7 @@ def executar(casos, **opcoes_servidor):
 def ir(p, rota):
     """Troca de tela como o app faz, sem recarregar. Funciona sem internet."""
     p.evaluate("""r => {
-      history.pushState({ interno: true }, '', r)
+      history.pushState({ interno: true }, '', (location.pathname.startsWith('/milhogestor/') ? '/milhogestor' : '') + r)
       dispatchEvent(new PopStateEvent('popstate'))
       scrollTo(0, 0)
     }""", rota)

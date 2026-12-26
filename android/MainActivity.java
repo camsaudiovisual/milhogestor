@@ -19,10 +19,13 @@ import android.widget.Toast;
 import java.io.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class MainActivity extends Activity {
     private static final String ORIGEM = "https://appassets.androidplatform.net/";
     private static final int ABRIR = 1, CAPTURAR = 2, SALVAR = 3;
+    private final AtomicReference<String> retorno = new AtomicReference<>("");
+    private String servidor = "";
     private WebView web;
     private Atualizacoes atualizacoes;
     private ValueCallback<Uri[]> selecao;
@@ -72,7 +75,8 @@ public final class MainActivity extends Activity {
         config.setAllowFileAccess(false);
         config.setAllowContentAccess(false);
         config.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        config.setBlockNetworkLoads(true);
+        servidor = lerServidor();
+        config.setBlockNetworkLoads(servidor.isEmpty());
         config.setSupportMultipleWindows(false);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest pedido) {
@@ -81,6 +85,7 @@ public final class MainActivity extends Activity {
 
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest pedido) {
                 Uri uri = pedido.getUrl();
+                if (!pedido.isForMainFrame() && doServidor(uri)) return null;
                 if (!uri.toString().startsWith(ORIGEM) || !"GET".equals(pedido.getMethod())) return negado();
                 String caminho = uri.getPath();
                 if (caminho == null || caminho.contains("..") || !caminho.matches("/[A-Za-z0-9_./-]*")) return negado();
@@ -100,7 +105,51 @@ public final class MainActivity extends Activity {
         });
         web.addJavascriptInterface(new Ponte(), "MilhoGestor");
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::voltar);
+        // Ao recriar a tela ou reabrir pela lista de recentes, o Android repete o login antigo, que já foi usado.
+        if (estado == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) receberLogin(getIntent());
         web.loadUrl(ORIGEM);
+    }
+
+    /** Endereço do Supabase gravado na compilação. Vazio quando o APK só tem perfis locais. */
+    private String lerServidor() {
+        try (BufferedReader leitor = new BufferedReader(new InputStreamReader(getAssets().open("servidor.txt")))) {
+            String linha = leitor.readLine();
+            return linha == null ? "" : linha;
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    private boolean doServidor(Uri uri) {
+        return !servidor.isEmpty() && servidor.equals(uri.getScheme() + "://" + uri.getEncodedAuthority());
+    }
+
+    /** O Google recusa login dentro de um WebView. Abre no navegador da pessoa, em uma aba sobre o app quando ele permite. */
+    private void abrirLogin(String endereco) {
+        Uri uri = Uri.parse(endereco == null ? "" : endereco);
+        if (!doServidor(uri) || !"/auth/v1/authorize".equals(uri.getPath())) return;
+        Bundle aba = new Bundle();
+        aba.putBinder("android.support.customtabs.extra.SESSION", null);
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE).putExtras(aba));
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "Instale ou ative um navegador para entrar com o Google.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Guarda a volta do login até a página pedir. Qualquer site pode chamar este endereço, e quem confere o código é o Supabase. */
+    private void receberLogin(Intent chamada) {
+        Uri uri = chamada == null ? null : chamada.getData();
+        if (servidor.isEmpty() || uri == null || !getPackageName().equals(uri.getScheme()) || !"entrar".equals(uri.getHost())) return;
+        String volta = uri.getEncodedQuery();
+        if (volta == null || volta.length() > 2000) return;
+        retorno.set(volta);
+        web.evaluateJavascript("window.dispatchEvent(new Event('milho-entrar'))", null);
+    }
+
+    @Override protected void onNewIntent(Intent chamada) {
+        super.onNewIntent(chamada);
+        if (web != null) receberLogin(chamada);
     }
 
     private static String tipo(String caminho) {
@@ -148,6 +197,8 @@ public final class MainActivity extends Activity {
     private final class Ponte {
         @JavascriptInterface public String versao() { return atualizacoes.versao; }
         @JavascriptInterface public void verificar() { runOnUiThread(() -> atualizacoes.verificar(true)); }
+        @JavascriptInterface public void entrar(String endereco) { runOnUiThread(() -> abrirLogin(endereco)); }
+        @JavascriptInterface public String retorno() { return retorno.getAndSet(""); }
         @JavascriptInterface public void limparHistorico() {
             runOnUiThread(() -> { if (web != null) web.clearHistory(); });
             Arquivos.limpar(MainActivity.this);

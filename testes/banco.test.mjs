@@ -182,6 +182,25 @@ test("TST-DB-11 o produtor não altera a prova do aceite dos termos", async () =
   assert.deepEqual(obtido, esperado)
 })
 
+test("TST-DB-15 conta do Google traz o nome e grava o aceite uma única vez, com a data do servidor", async () => {
+  const gil = await criarUsuario("gil@exemplo.com", { full_name: "Gil Prado", name: "Gil" })
+  const ler = async () => (await db.query("select nome, termos_versao, termos_aceitos_em, criado_em from perfis where id = $1", [gil])).rows[0]
+  const mudar = (sql) => comoUsuario(db, gil, (tx) => tx.query(`update perfis set ${sql}`))
+  const novo = await ler()
+  assert.deepEqual([novo.nome, novo.termos_versao, novo.termos_aceitos_em], ["Gil Prado", null, null])
+  for (const sql of ["termos_aceitos_em = now()", "termos_versao = ' ', termos_aceitos_em = now()"]) {
+    await mudar(sql)
+    assert.deepEqual(await ler(), novo, sql)
+  }
+  await mudar("termos_versao = 'v1', termos_aceitos_em = '2001-01-01', criado_em = '2001-01-01'")
+  const aceito = await ler()
+  assert.equal(aceito.termos_versao, "v1")
+  assert.ok(Math.abs(Date.now() - aceito.termos_aceitos_em) < 60_000)
+  assert.deepEqual(aceito.criado_em, novo.criado_em)
+  await mudar("termos_versao = 'v2', termos_aceitos_em = null")
+  assert.deepEqual(await ler(), aceito)
+})
+
 test("TST-DB-12 a despesa de um talhão é sempre da fazenda dele", async () => {
   const eva = await criarUsuario("eva@exemplo.com")
   await db.query("update assinaturas set plano_id = 'produtor' where id = $1", [eva])

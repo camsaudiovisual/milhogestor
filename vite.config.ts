@@ -25,7 +25,7 @@ function origemDoSupabase(endereco = "") {
 }
 
 /** Gera o sw.js com a lista de arquivos do app, para ele abrir sem internet. */
-function semInternet(): Plugin {
+function semInternet(base: string): Plugin {
   return {
     name: "milhogestor-sem-internet",
     apply: "build",
@@ -44,7 +44,7 @@ function semInternet(): Plugin {
         for (const arquivo of publicos) versao.update(readFileSync(arquivo))
         const codigo = readFileSync(resolve(raiz, "src/sw.js"), "utf8")
           .replace("__VERSAO__", versao.digest("hex").slice(0, 12))
-          .replace("__ARQUIVOS__", JSON.stringify(["/", ...publicos.map(caminho), ...gerados.map((nome) => `/${nome}`)]))
+          .replace("__ARQUIVOS__", JSON.stringify(["", ...publicos.map((p) => caminho(p).slice(1)), ...gerados].map((nome) => base + nome)))
         this.emitFile({ type: "asset", fileName: "sw.js", source: codigo })
       },
     },
@@ -72,13 +72,19 @@ function politicaDeSeguranca(supabase = ""): Plugin {
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }) => {
   const android = mode === "android"
-  const env = android ? {} : loadEnv(mode, raiz)
+  const semConta = android || mode === "demonstracao"
+  const base = mode === "demonstracao" ? "/milhogestor/" : "/"
+  // O APK e a demonstração ignoram o .env.local, para nada deste computador ir junto. Quem publica informa os valores no ambiente.
+  const env = loadEnv(mode, semConta ? false : raiz)
   conferirChave(env.VITE_SUPABASE_PUBLISHABLE_KEY)
+  const nuvem = !semConta || env.VITE_LOGIN_GOOGLE === "sim"
   const faltando = ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY", "VITE_RESPONSAVEL", "VITE_CONTATO_PRIVACIDADE"].filter((v) => !env[v])
+  if (command === "build" && semConta && nuvem && faltando.length) throw new Error(`Para entrar com o Google, informe: ${faltando.join(", ")}`)
   if (command === "build" && mode === "production" && faltando.length) console.warn(`Falta preencher no .env.local antes de publicar: ${faltando.join(", ")}`)
   return {
-    envDir: android ? false : raiz,
-    plugins: [react(), tailwindcss(), !android && semInternet(), politicaDeSeguranca(origemDoSupabase(env.VITE_SUPABASE_URL))],
+    base,
+    envDir: semConta ? false : raiz,
+    plugins: [react(), tailwindcss(), !android && semInternet(base), politicaDeSeguranca(nuvem ? origemDoSupabase(env.VITE_SUPABASE_URL) : "")],
     resolve: { alias: { "@": resolve(raiz, "./src") } },
     build: {
       chunkSizeWarningLimit: 900,

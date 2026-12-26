@@ -5,7 +5,7 @@
 //   npm run local -- --rede     também atende celulares na mesma rede Wi-Fi
 //   MEMORIA=1 PORTA=5000 ...    banco vazio, só na memória (testes)
 //   DIST=pasta ...              entrega outra cópia do app pronto
-import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto"
+import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import http from "node:http"
 import { networkInterfaces } from "node:os"
@@ -59,6 +59,7 @@ function lerToken(req) {
 
 const cifrar = (senha, sal = randomBytes(16).toString("hex")) => `${sal}:${scryptSync(senha, sal, 32).toString("hex")}`
 const confere = (senha, guardada) =>
+  Boolean(guardada) && // conta criada pelo Google não tem senha
   timingSafeEqual(Buffer.from(cifrar(senha, guardada.split(":")[0])), Buffer.from(guardada))
 
 const mostrar = (u) => ({
@@ -78,7 +79,53 @@ const senhaValida = (s) => {
   if (typeof s !== "string" || s.length < 8) throw new Erro(422, "weak_password")
 }
 
+// Imita a tela do Google e o retorno do Supabase. Não fala com o Google de verdade.
+const RETORNO_ANDROID = "br.com.camsaudiovisual.milhogestor://entrar"
+const codigos = new Map()
+const escapar = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+/** Como a lista de endereços do Supabase: a sessão só volta para o próprio app. */
+function retornoValido(req, url) {
+  const destino = url.searchParams.get("redirect_to") ?? ""
+  if (destino !== RETORNO_ANDROID && (!URL.canParse(destino) || new URL(destino).host !== req.headers.host)) throw new Erro(400, "retorno_invalido")
+  return destino
+}
+
 const LOGIN = {
+  async "GET authorize"(req, url) {
+    if (url.searchParams.get("provider") !== "google") throw new Erro(400, "validation_failed")
+    const guardados = { redirect_to: retornoValido(req, url), code_challenge: url.searchParams.get("code_challenge") }
+    return new Response(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Google de teste</title>
+<body style="font:18px system-ui;max-width:26rem;margin:2rem auto;padding:0 1rem"><h1>Google de teste</h1>
+<p>Esta tela imita a entrada com o Google. Nenhuma conta de verdade é usada. Não digite dados reais.</p>
+<form action="google-de-teste">${Object.entries(guardados).map(([k, v]) => (v ? `<input type="hidden" name="${k}" value="${escapar(v)}">` : "")).join("")}
+<p><label>Nome<br><input name="nome" value="Maria do Teste" style="font:inherit;width:100%"></label></p>
+<p><label>E-mail<br><input name="email" type="email" value="maria.google@exemplo.com" style="font:inherit;width:100%"></label></p>
+<button name="acao" value="entrar" style="font:inherit;padding:.6rem 1rem">Continuar</button> <button name="acao" value="cancelar" style="font:inherit;padding:.6rem 1rem">Cancelar</button></form>`,
+      { headers: { "content-type": "text/html; charset=utf-8" } })
+  },
+  async "GET google-de-teste"(req, url) {
+    const destino = retornoValido(req, url)
+    const q = url.searchParams
+    const voltar = (dados, separador = "?") => new Response(null, { status: 302, headers: { location: `${destino}${separador}${new URLSearchParams(dados)}` } })
+    if (q.get("acao") !== "entrar") return voltar({ error: "access_denied", error_description: "The user denied the request" })
+    const email = (q.get("email") ?? "").trim().toLowerCase()
+    if (!/^\S+@\S+\.\S+$/.test(email)) throw new Erro(422, "email_address_invalid")
+    let u = await usuario("email", email)
+    // O Google de verdade prova que o e-mail é da pessoa. Aqui ele é só digitado, então não abre uma conta com senha.
+    if (u?.encrypted_password) throw new Erro(422, "email_exists")
+    if (!u) {
+      await db.query("insert into auth.users (email, raw_user_meta_data) values ($1, $2)", [email, { email, full_name: q.get("nome"), name: q.get("nome") }])
+      u = await usuario("email", email)
+    }
+    if (q.get("code_challenge")) {
+      const codigo = randomUUID()
+      codigos.set(codigo, { id: u.id, desafio: q.get("code_challenge") })
+      return voltar({ code: codigo })
+    }
+    const s = await criarSessao(u)
+    return voltar({ access_token: s.access_token, refresh_token: s.refresh_token, expires_in: VALIDADE, expires_at: s.expires_at, token_type: "bearer" }, "#")
+  },
   async "POST signup"(req, url, corpo) {
     senhaValida(corpo.password)
     const email = corpo.email.toLowerCase()
@@ -91,6 +138,12 @@ const LOGIN = {
       const { rows } = await db.query("delete from local.renovacao where codigo = $1 returning user_id", [corpo.refresh_token])
       if (!rows.length) throw new Erro(400, "refresh_token_not_found")
       return criarSessao(await usuario("id", rows[0].user_id))
+    }
+    if (url.searchParams.get("grant_type") === "pkce") {
+      const pedido = codigos.get(corpo.auth_code)
+      codigos.delete(corpo.auth_code)
+      if (!pedido || createHash("sha256").update(corpo.code_verifier ?? "").digest("base64url") !== pedido.desafio) throw new Erro(400, "bad_code_verifier")
+      return criarSessao(await usuario("id", pedido.id))
     }
     const u = await usuario("email", corpo.email.toLowerCase())
     if (!u || !confere(corpo.password, u.encrypted_password)) throw new Erro(400, "invalid_credentials")
@@ -243,6 +296,7 @@ async function atender(req, res) {
       const { tipo, dados } = await app(url)
       return res.writeHead(200, { "content-type": tipo, "cache-control": "no-cache" }).end(dados)
     }
+    if (resposta instanceof Response) return res.writeHead(resposta.status, Object.fromEntries(resposta.headers)).end(await resposta.text())
     if (Buffer.isBuffer(resposta)) return res.writeHead(200, { "content-type": "image/jpeg" }).end(resposta)
     if (resposta == null) return res.writeHead(204).end()
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(resposta))
