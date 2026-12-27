@@ -15,6 +15,7 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | REQ-01.3 | Ícones e fotos do campo, botões arredondados, menu simples, sem excesso | Todas as telas | TST-E2E-40 a 43, 47, 48, 70 |
 | REQ-02.1 | Cadastro, login e recuperação de senha | `/cadastro`, `/entrar`, `/recuperar-senha`, `/nova-senha` | TST-DB-02, TST-E2E-20, 21 |
 | REQ-02.5 | Criar conta e entrar com o Google, se a pessoa quiser. Pedido de 26/12/2026 | `/entrar`, `/cadastro` e início do APK, depois de configurado. Veja BKL-15 | TST-DB-15 e 16, TST-E2E-29, 38, 39, 49, 93 a 95 |
+| REQ-02.6 | Levar para a conta os registros feitos sem conta, com as fotos. Pedido de 26/12/2026 | Aviso no início e em `/perfil`, no APK e no site de demonstração, depois de entrar | TST-E2E-99 |
 | REQ-02.2 | Perfil do produtor | `/perfil` | TST-E2E-30 |
 | REQ-02.3 | Uma ou mais propriedades | `/fazendas` | TST-DOM-05, TST-E2E-24, 71 |
 | REQ-02.4 | Cada produtor vê somente os próprios dados | Regras do banco | TST-DB-01, 03, 04, 07, 08, 10, 14, TST-E2E-22, 28, 84, 86 |
@@ -107,6 +108,5 @@ O WebKit no Windows passou por verificações parciais, incluindo anexos sem con
 | BKL-13 | Pedir novo aceite quando a política mudar | A versão aceita já fica gravada |
 | BKL-14 | Medir a sincronização inicial em aparelhos reais com milhares de registros | O app ainda baixa todas as páginas ao atualizar. Avaliar a carga do servidor e a gravação no navegador antes de ampliar o uso comercial |
 | BKL-15 | Ligar a entrada com o Google e testar com uma conta de verdade | Depende do projeto no Supabase e do cadastro do app no Google |
-| BKL-16 | Levar os registros de um perfil sem conta para a conta | Hoje os dois ficam separados |
 | BKL-18 | Pedir autorização ao CEPEA antes de cobrar pelo app | Os dados têm licença CC BY-NC 4.0, sem uso comercial. A exceção do quadro para outros sites precisa ser confirmada com eles |
 | BKL-19 | Registrar o app na [verificação de desenvolvedores do Android](https://developer.android.com/developer-verification) | O Google vai estender a regra a todos os apps em 2027. Sem o registro, instalar e atualizar o APK vai exigir o modo avançado do celular. A conta gratuita atende até 50 aparelhos |

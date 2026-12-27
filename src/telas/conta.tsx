@@ -7,6 +7,7 @@ import type { ItemDeMenu } from "@/components/casca"
 import { Detalhes } from "@/components/detalhes"
 import { IconeDoEnvio, situacaoDoEnvio } from "@/components/envio"
 import { Formulario } from "@/components/formulario"
+import { LevarRegistros } from "@/components/levar-registros"
 import { Vazio } from "@/components/lista"
 import { Marca } from "@/components/marca"
 import { Pagina } from "@/components/pagina"
@@ -411,6 +412,7 @@ export function Perfil() {
             <BotaoDeSair />
           </CardContent>
         </Card>
+        <LevarRegistros />
         {usuario && <Backup key={usuario.id} id={usuario.id} />}
         <Card>
           <CardHeader>
@@ -564,7 +566,7 @@ export function Privacidade() {
       </Topico>
       {SEM_CONTA && (
         <Topico titulo="Uso sem conta">
-          <p>A fazenda de exemplo e o perfil Meus registros ficam só no aparelho e não são enviados. Quem tiver acesso ao app pode abrir os dois. {ANDROID ? "Desinstalar o app" : "Limpar os dados do navegador"} apaga esses perfis.</p>
+          <p>A fazenda de exemplo e o perfil Meus registros ficam só no aparelho. Se você entrar em uma conta e tocar em Levar para a conta, o app envia para ela uma cópia de Meus registros, com as fotos. Quem tiver acesso ao app pode abrir os dois. {ANDROID ? "Desinstalar o app" : "Limpar os dados do navegador"} apaga esses perfis.</p>
           <p>{ANDROID ? "O app consulta o GitHub para buscar atualizações." : "O GitHub hospeda este site."} O GitHub recebe o endereço IP da conexão, e nenhum registro da lavoura vai para ele.</p>
         </Topico>
       )}

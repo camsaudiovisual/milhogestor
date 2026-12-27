@@ -96,7 +96,7 @@ export function InicioSemConta() {
         <BotaoGoogle />
         <p className="mt-3 text-muted-foreground">
           {comGoogle
-            ? "Com o Google, os registros ficam na sua conta e abrem em outro celular. Sem conta, ficam só neste aparelho."
+            ? "Com o Google, os registros ficam na sua conta e abrem em outro celular. Sem conta, ficam só neste aparelho, e você pode levar para a conta depois."
             : "Os dados ficam só neste aparelho."}{" "}
           Para mudar de perfil, toque em <strong>Mais</strong> e depois em <strong>Trocar de perfil</strong>{comGoogle && <> ou <strong>Sair da conta</strong></>}.
         </p>

@@ -84,7 +84,7 @@ O pacote inclui `_headers` e a regra de navegação do Netlify em `_redirects`. 
 
 ### 3. Entrada com o Google (opcional)
 
-O botão **Continuar com o Google** só aparece depois destes passos. No APK e no site de demonstração, ele também liga a conta na nuvem. O uso sem conta continua disponível, e os registros de um perfil sem conta não passam para a conta.
+O botão **Continuar com o Google** só aparece depois destes passos. No APK e no site de demonstração, ele também liga a conta na nuvem. O uso sem conta continua disponível, e a pessoa pode copiar os registros dele para a conta uma vez, com as fotos.
 
 1. No Supabase, com as duas migrações executadas, abra **Authentication > Providers > Google** e copie o endereço de retorno, que termina em `/auth/v1/callback`.
 2. No [Google Auth Platform](https://console.cloud.google.com/auth), crie um projeto e informe o nome do app e o e-mail de contato. Em **Clients**, crie um cliente do tipo **Web application**, inclusive para o APK. Em **Authorized redirect URIs**, cole o endereço copiado. Use só os escopos `openid`, `email` e `profile`.

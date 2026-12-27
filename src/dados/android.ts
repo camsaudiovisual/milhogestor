@@ -1,6 +1,7 @@
 import { SEM_CONTA } from "@/lib/android"
 import type { Perfil, Plano } from "@/dominio/tipos"
-import { fim, pedido, TABELAS } from "./local"
+import { abrirBanco, fim, GRAVAVEIS, pedido, TABELAS } from "./local"
+import type { FotoLocal, Gravavel } from "./local"
 
 // Identificadores fixos permitem restaurar um backup do mesmo perfil em outro celular.
 // Não representam logins nem dão acesso à nuvem.
@@ -30,4 +31,39 @@ export async function prepararAparelho(db: IDBDatabase, id: string) {
   }
   tx.objectStore("meta").put(new Date().toISOString(), "atualizadoEm")
   await fim(tx)
+}
+
+const LEVADO = "levadoParaConta"
+type Registro = { id: string; user_id?: string; fotos?: string[] }
+
+/** O que está em Meus registros e ainda não foi copiado para uma conta. */
+export async function lerMeusRegistros() {
+  const db = await abrirBanco(PESSOAL.id)
+  try {
+    const tx = db.transaction([...GRAVAVEIS, "fotos", "meta"])
+    const [levado, fotos, ...tabelas] = await Promise.all([
+      pedido<string | undefined>(tx.objectStore("meta").get(LEVADO)),
+      pedido<FotoLocal[]>(tx.objectStore("fotos").getAll()),
+      ...GRAVAVEIS.map((t) => pedido<Registro[]>(tx.objectStore(t).getAll())),
+    ])
+    if (levado) return null
+    const linhas = Object.fromEntries(GRAVAVEIS.map((t, i) => [t, tabelas[i]])) as Record<Gravavel, Registro[]>
+    const perfil = linhas.perfis[0] as Perfil | undefined
+    linhas.perfis = []
+    return { linhas, perfil, fotos: new Map(fotos.map((f) => [f.caminho, f.blob])), total: Object.values(linhas).flat().length }
+  } finally {
+    db.close()
+  }
+}
+
+/** Uma vez só: o mesmo registro não pode pertencer a duas contas. */
+export async function marcarLevados(userId: string) {
+  const db = await abrirBanco(PESSOAL.id)
+  try {
+    const tx = db.transaction("meta", "readwrite", { durability: "strict" })
+    tx.objectStore("meta").put(userId, LEVADO)
+    await fim(tx)
+  } finally {
+    db.close()
+  }
 }

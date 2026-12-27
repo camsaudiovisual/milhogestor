@@ -5,6 +5,8 @@ from urllib.parse import urlsplit
 
 from android import guardados, inicio, trocar
 from base import RAIZ, enviado, executar, expect, ir, linhas, novo_email, salvar, sessao, tocar, ver
+from fotos import no_servidor
+from offline import escolher_foto
 
 SUPABASE = "https://milho.supabase.co"
 CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"}
@@ -134,6 +136,65 @@ def TST_E2E_95(p):
     tocar(p, "Sair da conta")
     tocar(p, "Meus registros")
     ver(p, "Só no celular")
+
+
+def TST_E2E_99(p):
+    """Os registros feitos sem conta só vão para a conta depois do toque, com as fotos, uma vez, e continuam no aparelho."""
+    preparar(p)
+    inicio(p, False)
+    ir(p, "/fazendas/nova")
+    salvar(p, nome="Boa Lua", municipio="Ipu", uf="CE", area_total_ha=50)
+    ir(p, "/talhoes/novo")
+    salvar(p, nome="Sul", area_ha=8)
+    ir(p, "/diario/novo?tipo=chuva")
+    escolher_foto(p)
+    salvar(p, descricao="Chuva boa", quantidade=37, talhao_id="Sul")
+    antes = guardados(p)
+    assert [f[0] for f in antes["fotos"]] == ["local"]
+    trocar(p)
+    tocar(p, "Continuar com o Google")
+    voltar(p, navegador(p, novo_email()))
+    aceitar(p)
+    ver(p, "3 registros estão só neste aparelho")
+    assert not linhas(p, "fazendas")
+    tocar(p, "Agora não")
+    ir(p, "/mais")
+    ir(p, "/")
+    ver(p, "Comece por aqui")
+    expect(p.get_by_text("Levar seus registros para a conta?")).to_have_count(0)
+    ir(p, "/perfil")
+    # Sem internet, a cópia fica na fila e segue quando o sinal volta.
+    p.context.set_offline(True)
+    tocar(p, "Levar para a conta")
+    ver(p, "Registros copiados para a conta")
+    p.context.set_offline(False)
+    ir(p, "/")
+    ver(p, "Boa Lua")
+    enviado(p)
+    conta = sessao(p)
+    assert [f["nome"] for f in linhas(p, "fazendas")] == ["Boa Lua"]
+    [registro] = linhas(p, "diario")
+    [foto] = registro["fotos"]
+    assert registro["descricao"] == "Chuva boa" and foto.startswith(conta["user"]["id"] + "/") and no_servidor(p, foto)
+    p.reload()
+    ir(p, "/perfil")
+    ver(p, "Baixar backup")
+    expect(p.get_by_text("Levar seus registros para a conta?")).to_have_count(0)
+    ir(p, "/mais")
+    tocar(p, "Sair da conta")
+    ver(p, "Por onde quer começar?")
+    # Outra pessoa que entre neste aparelho não recebe os mesmos registros.
+    tocar(p, "Continuar com o Google")
+    voltar(p, navegador(p, novo_email()))
+    aceitar(p)
+    ver(p, "Comece por aqui")
+    p.wait_for_timeout(500)
+    expect(p.get_by_text("Levar seus registros para a conta?")).to_have_count(0)
+    ir(p, "/mais")
+    tocar(p, "Sair da conta")
+    tocar(p, "Meus registros")
+    ver(p, "Boa Lua")
+    assert guardados(p) == antes
 
 
 if __name__ == "__main__":

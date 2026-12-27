@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react"
 import { isAuthRetryableFetchError } from "@supabase/supabase-js"
 import type { Dados } from "@/dominio/tipos"
-import { perfilLocal, prepararAparelho } from "./android"
+import { lerMeusRegistros, marcarLevados, perfilLocal, PESSOAL, prepararAparelho } from "./android"
 import { abrirBanco, ConflitoDeRegistro, fim, fotoJpeg, GRAVAVEIS, MAXIMO_DE_FOTOS, novoId, pedido, TABELAS } from "./local"
 import type { FotoLocal, Gravavel, Linha, Pendente } from "./local"
 import { supabase } from "./supabase"
@@ -226,6 +226,34 @@ export async function restaurar(mudancas: Mudanca[], usuario: string) {
       if (!perfilLocal(a.userId)) tx.objectStore("pendentes").put(pendente(tabela, linha.id, "salvar"))
     }
   })
+  await depoisDeGravar(a)
+}
+
+/** Copia para a conta aberta o que foi lançado sem conta neste aparelho, com as fotos. Repetir não duplica nem sobrescreve. */
+export async function levarMeusRegistros() {
+  const a = exigirAberto()
+  const origem = await lerMeusRegistros()
+  if (!origem || perfilLocal(a.userId)) return
+  const { perfis: [perfil], fazendas } = estado.dados
+  await gravar(a, GRAVAVEIS, (tx) => {
+    for (const tabela of GRAVAVEIS) {
+      const naConta = new Set((estado.dados[tabela] as { id: string }[]).map((l) => l.id))
+      for (const { user_id: _dono, ...linha } of origem.linhas[tabela]) {
+        if (naConta.has(linha.id)) continue
+        const p = pendente(tabela, linha.id, "salvar", { novo: true, campos: [] })
+        // Um backup restaurado cita fotos que não estão neste aparelho. Elas não têm o que enviar.
+        const fotos = linha.fotos?.filter((c) => origem.fotos.get(c))
+        const caminho = (c: string) => c.replace(PESSOAL.id, a.userId)
+        tx.objectStore(tabela).put({ ...linha, ...(fotos && { fotos: fotos.map(caminho) }) })
+        tx.objectStore("pendentes").put(p)
+        for (const c of fotos ?? [])
+          tx.objectStore("fotos").put({ caminho: caminho(c), blob: origem.fotos.get(c)!, situacao: "enviar", dono: p.chave } satisfies FotoLocal)
+      }
+    }
+  })
+  await marcarLevados(a.userId)
+  // Conta nova: vale também o peso da saca que a pessoa já usava.
+  if (perfil && origem.perfil && !fazendas.length && atual === a) await salvar("perfis", { ...perfil, peso_saca_kg: origem.perfil.peso_saca_kg })
   await depoisDeGravar(a)
 }
 

@@ -8,7 +8,7 @@ import { enderecoDe, navegar } from "@/lib/rotas"
 import { supabase } from "./supabase"
 
 /** Muda quando o texto da tela de privacidade mudar; fica gravada junto do aceite. */
-export const VERSAO_DOS_TERMOS = "2026-12-26.2"
+export const VERSAO_DOS_TERMOS = "2026-12-26.3"
 
 type Usuario = { id: string; email: string }
 type Conta = {

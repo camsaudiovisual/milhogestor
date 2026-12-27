@@ -4,6 +4,7 @@ import { Alert02Icon, ArrowRight01Icon, CheckmarkCircle02Icon, Coins01Icon, Info
 import { cn } from "cn"
 import { Barras, GraficoAcumulado, Segmentos } from "@/components/graficos"
 import { ICONES_DIARIO } from "@/components/icones-diario"
+import { LevarRegistros } from "@/components/levar-registros"
 import { Milharal } from "@/components/milharal"
 import { Pagina } from "@/components/pagina"
 import { TrilhaDaLavoura } from "@/components/planta"
@@ -274,6 +275,7 @@ export function Painel() {
   return (
     <Pagina titulo={fazenda?.nome ?? "Início"} comRecorte foto={comecando ? undefined : enderecoDe("/fotos/plantio.webp")}>
       <div className={coluna}>
+        <LevarRegistros adiavel />
         {comecando && <PrimeirosPassos />}
         {larga ? (
           <div className="grid items-start gap-4 @5xl/app:grid-cols-2">
