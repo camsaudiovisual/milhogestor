@@ -51,6 +51,27 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | REQ-14.1 | Tudo ligado ao banco, com contas automáticas, conferência dos campos e confirmação | Todas as telas | TST-DOM-09, 10, 14, TST-DB-09, TST-E2E-01 a 05, 25, 30 a 35, 65 |
 | REQ-14.2 | Simples para o produtor usar sozinho | Primeiros passos no início e botão Registrar | TST-E2E-01, 41, 44, 47, 48, 70, 73 |
 
+## Testes bons
+
+Estes testes falharam por um erro real do app, que foi corrigido em seguida. Foram achados no histórico de 26 e 27/12/2026. Não reduza nem exclua sem outra prova no lugar.
+
+| Teste | O que pegou |
+| --- | --- |
+| TST-E2E-16 | Uma mudança atrasava a gravação, e fechar o app logo após Salvar perdia o registro |
+| TST-E2E-40, 41, 48 | Letra de 10 px, área de toque pequena, texto cortado na borda e calendário 16 px para fora com a letra em 200% |
+| TST-E2E-44 | No WebKit, o Tab não chegava aos links do menu |
+| TST-E2E-47 | A janela de confirmação se movia para quem pede menos movimento |
+| TST-E2E-50 | Erro de ResizeObserver na tela de relatórios |
+| TST-E2E-58 | A vitrine continuava animando fora da tela |
+| TST-E2E-65 | Salvar durante a leitura da foto gravava o registro sem o anexo |
+| TST-E2E-70 | Uma troca de texto na entrada apagou o lema da marca |
+| TST-E2E-73 | O campo de quantidade da irrigação aparecia com o nome de outra atividade |
+| TST-E2E-80, 81, 88 | Edição em duas abas ou dois aparelhos perdia foto ou correção, ou passava de seis fotos |
+| TST-E2E-82, 85 | Descartar sem sinal ou perder a resposta do envio trazia de volta uma edição antiga |
+| TST-E2E-83 | A falha no envio de uma foto segurava o registro seguinte |
+| TST-E2E-84, 86 | Trocar de conta podia excluir a conta errada ou limpar registros por enviar |
+| TST-E2E-87 | Uma atualização interrompida deixava de buscar os dados do outro aparelho |
+
 ## Melhorias aprovadas em 27/12/2026
 
 O Modo Equipe ficou de fora por decisão do pedido.
