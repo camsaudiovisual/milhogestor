@@ -106,15 +106,15 @@ export function GraficoAcumulado({ pontos }: { pontos: { data: string; gastos: n
     <div>
       <ul className="mb-3 flex flex-wrap gap-x-6 gap-y-1">
         {series.map((s) => (
-          <li key={s.nome} className="flex min-w-0 flex-wrap items-center gap-x-2">
-            <span className="flex items-center gap-2">
+          <li key={s.nome} className="min-w-0">
+            <span className={temVendas ? "flex items-center gap-2" : "sr-only"}>
               <span className={cn("h-1 w-5 rounded-full", s.marca)} aria-hidden="true" />
               {s.nome}
             </span>
-            <span className="font-semibold wrap-anywhere tabular-nums">{dinheiro((selecionado ?? ultimo)[s.campo])}</span>
+            <span className="block text-2xl leading-tight font-bold tracking-tight wrap-anywhere tabular-nums">{dinheiro((selecionado ?? ultimo)[s.campo])}</span>
           </li>
         ))}
-        <li className="text-muted-foreground">até {dataBR((selecionado ?? ultimo).data)}</li>
+        <li className="w-full text-muted-foreground">até {dataBR((selecionado ?? ultimo).data)}</li>
       </ul>
       {/* Os rótulos acompanham o tamanho da letra. O SVG recebe só a largura restante. */}
       <div className="@container/eixos grid grid-cols-[fit-content(55%)_minmax(0,1fr)] text-[0.8125rem] text-muted-foreground">

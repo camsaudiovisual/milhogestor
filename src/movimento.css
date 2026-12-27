@@ -127,7 +127,7 @@
   /* Mudar a página não move a barra fixa, o cabeçalho nem o botão de salvar. */
   /* A semana fica estável durante a entrada para preservar o alvo de cada dia no WebKit. */
   .conteudo:not(:has(form, .semana)),
-  .acesso > :last-child {
+  .entrada > :last-child {
     animation: abrir-pagina 180ms var(--entrada);
   }
   .conteudo form > [data-slot="card"]:first-child {

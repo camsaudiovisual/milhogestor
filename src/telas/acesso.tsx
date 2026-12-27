@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import type { ComponentProps, FormEvent, ReactNode } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Coins01Icon, NotebookTextIcon, Plant03Icon, ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons"
+import { ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons"
 import { Marca } from "@/components/marca"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -19,50 +19,65 @@ import { useTelaLivre } from "@/lib/versao"
 import { enderecoDe, Link, navegar } from "@/lib/rotas"
 import { cn } from "cn"
 
-const PROPOSTA = [
-  { icone: Plant03Icon, titulo: "Planeje", texto: "talhões e safras" },
-  { icone: NotebookTextIcon, titulo: "Registre", texto: "o dia no campo" },
-  { icone: Coins01Icon, titulo: "Decida", texto: "com os custos da safra" },
+/** O que o app faz, com pedaços das telas dele. As imagens saem da fazenda de exemplo. */
+const VITRINE = [
+  { imagem: "resultado", largura: 716, altura: 816, titulo: "Acompanhe o resultado da safra", texto: "Gastos, área colhida e produção estimada na mesma tela.", cartao: "bg-mata text-white" },
+  { imagem: "diario", largura: 764, altura: 804, titulo: "Anote o dia no campo", texto: "Chuva, adubação e defensivos, com fotos. Sem internet, o registro fica no aparelho.", cartao: "bg-secondary text-titulo" },
+  { imagem: "gastos", largura: 716, altura: 700, titulo: "Veja para onde foi o dinheiro", texto: "Gastos por categoria e custo por talhão.", cartao: "bg-milho text-tinta" },
 ]
+
+function Vitrine() {
+  return (
+    <section id="vitrine" aria-label="O que o MilhoGestor faz" className="vitrine grid -scroll-mt-28 gap-3 @5xl/app:scroll-mt-4 px-4 pt-6 pb-10 @5xl/app:grid-cols-3 @5xl/app:gap-5 @5xl/app:px-5 @5xl/app:pt-0 @5xl/app:pb-5">
+      {VITRINE.map(({ imagem, largura, altura, titulo, texto, cartao }) => (
+        <div key={imagem} className={cn("flex flex-col overflow-hidden rounded-[1.75rem] px-6 pt-7 @5xl/app:rounded-[2rem] @5xl/app:px-8 @5xl/app:pt-8", cartao)}>
+          <div>
+            <h2 className="text-2xl leading-tight font-bold tracking-tight text-balance">{titulo}</h2>
+            <p className="mt-2 max-w-md text-pretty">{texto}</p>
+          </div>
+          <img src={enderecoDe(`/fotos/app-${imagem}.webp`)} alt="" width={largura} height={altura} loading="lazy" className="mx-auto mt-auto h-auto w-full max-w-[26rem] translate-y-6 rounded-[2rem] object-cover object-top @5xl/app:aspect-square shadow-xl" />
+        </div>
+      ))}
+    </section>
+  )
+}
 
 function Moldura({ titulo, texto, foto = "colheitadeira", proposta = false, children }: { titulo: string; texto?: string; foto?: "colheitadeira" | "fazenda"; proposta?: boolean; children: ReactNode }) {
   useEffect(() => {
     document.title = `${titulo} - MilhoGestor`
   }, [titulo])
   return (
-    <main className="acesso min-h-svh bg-card @5xl/app:grid @5xl/app:grid-cols-[1.1fr_1fr] @5xl/app:gap-6 @5xl/app:p-5">
-      <div className={cn(
-        "relative isolate flex flex-col justify-end overflow-hidden bg-lateral px-6 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-12 text-white @5xl/app:rounded-[2rem] @5xl/app:p-12",
-        foto === "fazenda" ? "min-h-[clamp(10rem,21svh,14rem)]" : "min-h-[clamp(12rem,29svh,19rem)]"
-      )}>
-        <img src={enderecoDe(`/fotos/${foto}.webp`)} alt="" className="absolute inset-0 -z-10 size-full object-cover object-[50%_35%] @5xl/app:object-center" />
-        <div className={cn("absolute inset-0 -z-10 bg-linear-to-t from-mata from-10% to-transparent @5xl/app:via-mata/45 @5xl/app:via-40%", proposta ? "via-mata/85 via-65%" : "via-mata/75 via-43%")} />
-        <Marca fundo="escuro" className="-ml-1 text-[clamp(min(1.6rem,10vw),8vw,2.4rem)] @5xl/app:text-5xl" />
-        <p className="mt-1 max-w-xl font-medium text-white @5xl/app:mt-3 @5xl/app:text-xl">Planeje • Controle • Produza Mais.</p>
-        {proposta && (
-          <>
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-white @5xl/app:text-lg">
-              Anote o plantio, os gastos e a colheita, mesmo sem sinal, e veja quanto custou cada safra.
-            </p>
-            <ul aria-label="O que o MilhoGestor reúne" className="mt-4 flex max-w-xl flex-wrap gap-x-4 gap-y-2 @5xl/app:grid @5xl/app:grid-cols-3 @5xl/app:gap-2">
-              {PROPOSTA.map(({ icone, titulo: nome, texto: detalhe }) => (
-                <li key={nome} className="flex items-center gap-1.5 @5xl/app:block @5xl/app:rounded-2xl @5xl/app:border @5xl/app:border-white/20 @5xl/app:bg-mata/90 @5xl/app:px-3 @5xl/app:py-3">
-                  <HugeiconsIcon icon={icone} strokeWidth={2} className="size-5 shrink-0 text-milho" aria-hidden="true" />
-                  <span>
-                    <strong className="text-sm">{nome}</strong>{" "}
-                    <span className="text-sm text-white/85 @5xl/app:mt-2 @5xl/app:block @5xl/app:text-xs">{detalhe}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+    <main className="acesso bg-card">
+      <div className="entrada min-h-svh @5xl/app:grid @5xl/app:grid-cols-[1.1fr_1fr] @5xl/app:gap-6 @5xl/app:p-5">
+        <div className={cn(
+          "relative isolate flex flex-col justify-end overflow-hidden bg-lateral px-6 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-12 text-white @5xl/app:rounded-[2rem] @5xl/app:p-12",
+          foto === "fazenda" ? "min-h-[clamp(10rem,21svh,14rem)]" : "min-h-[clamp(12rem,29svh,19rem)]"
+        )}>
+          <img src={enderecoDe(`/fotos/${foto}.webp`)} alt="" className="absolute inset-0 -z-10 size-full object-cover object-[50%_35%] @5xl/app:object-center" />
+          <div className={cn("absolute inset-0 -z-10 bg-linear-to-t from-mata from-10% to-transparent @5xl/app:via-mata/45 @5xl/app:via-40%", proposta ? "via-mata/85 via-65%" : "via-mata/75 via-43%")} />
+          <Marca fundo="escuro" className={cn("-ml-1", proposta ? "text-2xl @5xl/app:text-3xl" : "text-[clamp(min(1.6rem,10vw),8vw,2.4rem)] @5xl/app:text-5xl")} />
+          <p className={cn("mt-1 font-medium text-white", !proposta && "@5xl/app:mt-3 @5xl/app:text-xl")}>Planeje • Controle • Produza Mais.</p>
+          {proposta && (
+            <>
+              <p className="mt-5 max-w-lg text-[clamp(min(1.75rem,9vw),8.6vw,2.5rem)] leading-[1.08] font-bold tracking-tight text-balance @5xl/app:mt-8 @5xl/app:text-6xl">Saiba quanto custa cada saca</p>
+              <p className="mt-3 max-w-md leading-snug @5xl/app:mt-5 @5xl/app:text-xl">Anote o plantio, os gastos e a colheita, mesmo sem sinal.</p>
+              <button
+                type="button"
+                className="mt-2 inline-flex min-h-11 items-center self-start font-semibold text-milho underline underline-offset-4 focus-visible:outline-milho @5xl/app:text-lg"
+                onClick={() => document.getElementById("vitrine")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
+              >
+                Conheça o app
+              </button>
+            </>
+          )}
+        </div>
+        <div className="relative mx-auto -mt-6 flex w-full max-w-md flex-col justify-center rounded-t-[1.75rem] bg-card px-6 py-7 @5xl/app:mt-0">
+          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-titulo @5xl/app:text-[2.25rem]">{titulo}</h1>
+          {texto && <p className="mt-1.5 text-muted-foreground">{texto}</p>}
+          <div className="mt-6">{children}</div>
+        </div>
       </div>
-      <div className="relative mx-auto -mt-6 flex w-full max-w-md flex-col justify-center rounded-t-[1.75rem] bg-card px-6 py-7 @5xl/app:mt-0">
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-titulo @5xl/app:text-[2.25rem]">{titulo}</h1>
-        {texto && <p className="mt-1.5 text-muted-foreground">{texto}</p>}
-        <div className="mt-6">{children}</div>
-      </div>
+      {proposta && <Vitrine />}
     </main>
   )
 }

@@ -131,12 +131,13 @@ const ATALHOS: { tipo: TipoDiario; nome: string }[] = [
 ]
 
 /** Um número do resumo da safra, com o nome em cima. */
-function Indicador({ nome, valor, complemento }: { nome: string; valor: string; complemento?: string }) {
+function Indicador({ nome, valor, unidade, complemento }: { nome: string; valor: string; unidade?: string; complemento?: string }) {
   return (
     <div className="min-w-0">
       <dt className="text-[0.9375rem] leading-tight text-muted-foreground">{nome}</dt>
-      <dd className="mt-1 text-lg leading-tight font-bold tracking-tight break-words tabular-nums @5xl/app:text-xl">
+      <dd className="mt-1 text-xl leading-tight font-bold tracking-tight break-words tabular-nums @5xl/app:text-2xl">
         {valor}
+        {unidade && <span className="text-sm font-normal tracking-normal text-muted-foreground"> {unidade}</span>}
         {complemento && <span className="block text-sm font-normal text-muted-foreground">{complemento}</span>}
       </dd>
     </div>
@@ -187,12 +188,12 @@ export function Painel() {
         )}
         <FaltaParaEstimar r={r} safraId={safra.id} />
         <dl className="indicadores grid grid-cols-2 gap-x-3 gap-y-3.5 not-first:mt-4">
-          <Indicador nome="Área total" valor={`${numero(r.areaTotal)} ha`} />
-          <Indicador nome="Área plantada" valor={`${numero(r.areaPlantada)} ha`} />
+          <Indicador nome="Área total" valor={numero(r.areaTotal)} unidade="ha" />
+          <Indicador nome="Área plantada" valor={numero(r.areaPlantada)} unidade="ha" />
           <Indicador nome="Talhões" valor={String(r.talhoes)} complemento={r.talhoesPlantados < r.talhoes ? plural(r.talhoesPlantados, "plantado", "plantados") : undefined} />
           <Indicador nome="Gastos acumulados" valor={dinheiro(r.gastos)} />
-          <Indicador nome="Produção estimada" valor={r.producaoEstimada || r.areaColhida ? `${numero(r.producaoEstimada, 0)} sacas` : "Sem estimativa"} complemento={r.producaoEstimada && r.semEstimativa ? "parcial" : undefined} />
-          <Indicador nome={r.produtividadeReal ? "Produtividade colhida" : "Produtividade esperada"} valor={r.produtividade == null ? "Sem estimativa" : `${numero(r.produtividade, 1)} sc/ha`} />
+          <Indicador nome="Produção estimada" valor={r.producaoEstimada || r.areaColhida ? numero(r.producaoEstimada, 0) : "Sem estimativa"} unidade={r.producaoEstimada || r.areaColhida ? "sacas" : undefined} complemento={r.producaoEstimada && r.semEstimativa ? "parcial" : undefined} />
+          <Indicador nome={r.produtividadeReal ? "Produtividade colhida" : "Produtividade esperada"} valor={r.produtividade == null ? "Sem estimativa" : numero(r.produtividade, 1)} unidade={r.produtividade == null ? undefined : "sc/ha"} />
         </dl>
       </CardContent>
     </Card>
