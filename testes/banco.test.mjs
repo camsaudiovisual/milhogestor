@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
-import { before, test } from "node:test"
+import { after, before, test } from "node:test"
 import { abrirBanco, comoUsuario } from "../scripts/banco-local.mjs"
 import { CATEGORIAS_DESPESA } from "../src/dominio/listas.ts"
 
@@ -50,6 +50,8 @@ before(async () => {
   beto = await criarUsuario("beto@exemplo.com")
   dadosDaAna = await preencher(ana)
 })
+
+after(() => db?.close())
 
 test("TST-DB-01 toda tabela pública tem RLS ligado e alguma regra", async () => {
   const { rows } = await db.query(`
