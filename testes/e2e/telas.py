@@ -12,6 +12,8 @@ PUBLICAS = ["/entrar", "/cadastro", "/recuperar-senha", "/nova-senha", "/privaci
 PRINCIPAIS = "/ /registrar /diario /financeiro /mais /fazendas /safras /plantios /lavoura /colheitas /insumos /relatorios /alertas /envio /plano".split()
 
 MEDIR = """(alvo) => {
+  // Mede a tela parada: no meio da entrada, a planta que cresce cobre a borda do estágio vizinho.
+  for (const a of document.getAnimations()) if (Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish()
   const nome = (e) => (e.getAttribute('aria-label') || e.innerText || e.id || e.tagName).trim().replace(/\\s+/g, ' ').slice(0, 40)
   const visiveis = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.offsetWidth > 1)
   const problemas = []
