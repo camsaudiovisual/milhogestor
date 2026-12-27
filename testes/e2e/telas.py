@@ -63,7 +63,8 @@ CONTRASTE = """() => {
     if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue
     const pais = []
     for (let p = e; p; p = p.parentElement) pais.unshift(getComputedStyle(p))
-    if (pais.some((s) => s.backgroundImage !== 'none') || e.closest('header')?.querySelector('img')) continue // sobre foto: conferido no olho
+    // O degradê da barra fica atrás do painel de navegação. Os rótulos usam o fundo do painel.
+    if (!e.closest('.barra') && (pais.some((s) => s.backgroundImage !== 'none') || e.closest('header')?.querySelector('img'))) continue // sobre foto: conferido no olho
     pintar('#fff')
     pais.forEach((s) => pintar(s.backgroundColor))
     const fundo = luz()
@@ -131,6 +132,12 @@ def TST_E2E_41(p):
     ids = fazenda_de_exemplo(p)
     p.evaluate(dobro)
     percorrer(p, PRINCIPAIS + formularios(ids), lambda _: p.evaluate(MEDIR, 0))
+    ir(p, "/diario")
+    semana = p.get_by_role("region", name="Semana")
+    for largura in (320, 360, 390):
+        p.set_viewport_size(dict(width=largura, height=740))
+        expect(semana).to_be_in_viewport(ratio=1)
+        expect(p.locator('nav a[aria-current="page"]:visible')).to_be_in_viewport(ratio=1)
 
 
 def TST_E2E_42(p):
@@ -185,6 +192,7 @@ def TST_E2E_44(p):
     q.keyboard.type("Milho-Teste-32")
     q.keyboard.press("Enter")
     enviado(q)
+    expect(q.locator('nav a[href="/envio"]:visible')).to_be_in_viewport(ratio=1)
     ate('nav a[href="/fazendas"]')
     q.keyboard.press("Enter")
     q.wait_for_url("**/fazendas")
@@ -260,6 +268,12 @@ def TST_E2E_55(p):
     todos = registros.count()
     hoje = semana.locator("[aria-current=date]")
     expect(hoje).to_have_count(1)
+    expect(hoje).to_contain_text("Hoje")
+    hoje.click()
+    expect(hoje).to_have_attribute("aria-pressed", "true")
+    hoje.evaluate("e => Promise.all(e.getAnimations({subtree: true}).map(a => a.finished))")
+    assert not p.evaluate(CONTRASTE)
+    hoje.click()
     expect(semana.locator("button[aria-pressed]")).to_have_count(7)
     for _ in range(60):
         com_registro = semana.get_by_role("button", name=re.compile(r"\d registros?$"))
@@ -268,6 +282,7 @@ def TST_E2E_55(p):
         tocar(p, "Semana anterior")
     dia = com_registro.first
     quantos = int(re.search(r"(\d+) registros?$", dia.get_attribute("aria-label")).group(1))
+    expect(dia.locator('[aria-hidden="true"]')).to_have_text(str(quantos))
     dia.click()
     expect(registros).to_have_count(quantos)
     assert quantos < todos

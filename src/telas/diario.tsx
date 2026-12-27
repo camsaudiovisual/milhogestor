@@ -42,35 +42,36 @@ export async function marcarComoFeita(x: Diario) {
 
 function Registro({ x, talhao }: { x: Diario; talhao: string }) {
   const planejada = x.situacao === "planejada"
+  const atrasada = planejada && x.data < hoje()
   return (
-    <li className="relative flex gap-3 px-4 py-4 active:bg-secondary @5xl/app:hover:bg-secondary/60">
-      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-secondary text-primary">
+    <li className="relative flex gap-3 px-4 py-3 active:bg-secondary @5xl/app:hover:bg-secondary/60">
+      <span className={cn("grid size-11 shrink-0 place-items-center rounded-full", atrasada ? "bg-destructive/10 text-destructive" : "bg-secondary text-primary")}>
         <HugeiconsIcon icon={ICONES_DIARIO[x.tipo]} strokeWidth={2} className="size-6" aria-hidden="true" />
       </span>
-      <div className="min-w-0 flex-1 leading-snug @min-[40rem]/app:grid @min-[40rem]/app:grid-cols-[1fr_auto] @min-[40rem]/app:items-center @min-[40rem]/app:*:col-start-1">
-        <Link para={`/diario/${x.id}`} className="font-semibold break-words after:absolute after:inset-0">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center leading-snug @min-[40rem]/app:grid @min-[40rem]/app:grid-cols-[minmax(0,1fr)_auto] @min-[40rem]/app:*:col-start-1">
+        <Link para={`/diario/${x.id}`} className="w-full font-semibold break-words after:absolute after:inset-0">
           {x.descricao}
         </Link>
         {planejada && (
-          <p className={cn("font-medium", x.data < hoje() && "text-destructive")}>
-            {dataBR(x.data)}, {x.data < hoje() ? atraso(x.data) : quando(x.data)}
+          <p className={cn("w-full font-medium", atrasada && "text-destructive")}>
+            {dataBR(x.data)}, {atrasada ? atraso(x.data) : quando(x.data)}
           </p>
         )}
-        <p className="text-muted-foreground">
+        <p className="w-full text-muted-foreground">
           {talhao}
           {x.descricao !== TIPOS_DIARIO[x.tipo] && `, ${TIPOS_DIARIO[x.tipo].toLowerCase()}`}
         </p>
-        {x.quantidade != null && <p className="tabular-nums">{quantia(x.quantidade, x.unidade)}</p>}
-        {x.observacoes && <p className="mt-1 line-clamp-2 break-words">{x.observacoes}</p>}
+        {x.quantidade != null && <p className="pr-2 tabular-nums">{quantia(x.quantidade, x.unidade)}</p>}
+        {x.observacoes && <p className="mt-1 line-clamp-2 w-full break-words">{x.observacoes}</p>}
         {x.fotos.length > 0 && (
-          <div className="mt-2 flex gap-2">
+          <div className="mt-2 flex w-full gap-2">
             {x.fotos.slice(0, 3).map((f) => (
               <Foto key={f} caminho={f} className="size-20 rounded-lg" />
             ))}
           </div>
         )}
         {planejada && (
-          <Button size="sm" variant="secondary" aria-label={`Marcar feita: ${x.descricao}`} className="relative z-10 mt-2 @min-[40rem]/app:col-start-2! @min-[40rem]/app:row-span-3 @min-[40rem]/app:row-start-1 @min-[40rem]/app:mt-0 @min-[40rem]/app:ml-3" onClick={() => void marcarComoFeita(x)}>
+          <Button size="sm" variant="secondary" aria-label={`Marcar feita: ${x.descricao}`} className="z-10 mt-1 ml-auto @min-[40rem]/app:col-start-2! @min-[40rem]/app:row-span-3 @min-[40rem]/app:row-start-1 @min-[40rem]/app:mt-0 @min-[40rem]/app:ml-3" onClick={() => void marcarComoFeita(x)}>
             <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
             Marcar feita
           </Button>

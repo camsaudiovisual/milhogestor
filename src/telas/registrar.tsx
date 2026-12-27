@@ -68,12 +68,12 @@ export function Registrar() {
   return (
     <Pagina titulo="O que você fez hoje?">
       <h2 className="mb-3 text-lg font-bold @5xl/app:text-xl">Lavoura e dinheiro</h2>
-      <div className="destaques grid grid-cols-3 gap-2 @min-[40rem]/app:gap-4">
+      <div className="destaques grid grid-cols-3 gap-1">
         {destaques.map(({ rota, nome, arte }) => (
           <Link
             key={rota}
             para={rota}
-            className="flex flex-col items-center gap-2 rounded-2xl bg-card px-1 py-3 text-center text-[0.9375rem] leading-tight font-bold wrap-anywhere shadow-papel hover:bg-milho-claro active:bg-milho-claro @min-[40rem]/app:flex-row @min-[40rem]/app:gap-3 @min-[40rem]/app:px-4 @min-[40rem]/app:py-6 @min-[40rem]/app:text-left @min-[40rem]/app:text-lg"
+            className="flex flex-col items-center gap-2 rounded-md bg-secondary px-2 py-4 text-center text-[0.9375rem] leading-tight font-bold text-titulo wrap-anywhere first:rounded-l-3xl last:rounded-r-3xl even:bg-milho-claro focus-visible:-outline-offset-3 @min-[40rem]/app:flex-row @min-[40rem]/app:gap-3 @min-[40rem]/app:px-4 @min-[40rem]/app:py-6 @min-[40rem]/app:text-left @min-[40rem]/app:text-lg"
           >
             <span className="block size-12 shrink-0 @min-[40rem]/app:size-14 [&_svg]:size-full">{arte}</span>
             {nome}

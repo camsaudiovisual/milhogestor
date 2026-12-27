@@ -6,7 +6,7 @@ import { NativeSelect } from "@/components/ui/native-select"
 
 export function Filtro({ icone = FilterHorizontalIcon, className, ...props }: ComponentProps<typeof NativeSelect> & { icone?: IconSvgElement }) {
   return (
-    <div className={cn("relative min-w-0", className)}>
+    <div className={cn("filtro relative min-w-0", className)}>
       <HugeiconsIcon
         icon={icone}
         strokeWidth={2}

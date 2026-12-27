@@ -81,21 +81,21 @@ function MenuLateral() {
     </li>
   )
   return (
-    <nav aria-label="Menu principal" className="menu-lateral fixed inset-y-0 left-0 z-30 hidden w-64 flex-col gap-3 overflow-y-auto bg-lateral p-4 @5xl/app:flex">
+    <nav aria-label="Menu principal" className="menu-lateral fixed inset-y-0 left-0 z-30 hidden w-64 flex-col gap-2 overflow-y-auto bg-lateral p-3 @5xl/app:flex">
       <Link para="/" className="rounded-lg px-2 pt-2 focus-visible:outline-milho">
         <Marca fundo="escuro" />
       </Link>
-      <BotaoLink para="/registrar" aria-current={ativa("/registrar") ? "page" : undefined} className="my-1 bg-milho text-tinta hover:bg-[#ffda62] focus-visible:outline-white aria-[current=page]:bg-milho-claro aria-[current=page]:text-titulo aria-[current=page]:ring-2 aria-[current=page]:ring-milho aria-[current=page]:ring-offset-2 aria-[current=page]:ring-offset-lateral">
+      <BotaoLink para="/registrar" aria-current={ativa("/registrar") ? "page" : undefined} className="bg-milho text-tinta hover:bg-[#ffda62] focus-visible:outline-white aria-[current=page]:bg-milho-claro aria-[current=page]:text-titulo aria-[current=page]:ring-2 aria-[current=page]:ring-milho aria-[current=page]:ring-offset-2 aria-[current=page]:ring-offset-lateral">
         <HugeiconsIcon icon={Add01Icon} strokeWidth={2.5} data-icon="inline-start" aria-hidden="true" />
         Registrar
       </BotaoLink>
       <ul className="flex flex-col gap-1">{item({ rota: "/", nome: "Início", icone: Home01Icon })}</ul>
       {[LAVOURA, GESTAO, menuDaConta(armazem.local)].map((grupo, i) => (
-        <ul key={i} className="flex flex-col gap-0.5 border-t border-white/15 pt-3">
+        <ul key={i} className="flex flex-col gap-0.5 border-t border-white/15 pt-2">
           {grupo.map(item)}
         </ul>
       ))}
-      <Link para="/envio" aria-current={ativa("/envio") ? "page" : undefined} className="mt-auto flex min-h-11 items-center gap-3 rounded-xl bg-black/10 px-3 py-2.5 text-sm font-medium text-lateral-texto hover:bg-white/10 focus-visible:outline-milho aria-[current=page]:bg-white/15 [&_svg]:size-5 [&_svg]:shrink-0">
+      <Link para="/envio" aria-current={ativa("/envio") ? "page" : undefined} className="mt-auto flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-lateral-texto hover:bg-white/10 focus-visible:outline-milho aria-[current=page]:bg-white/15 aria-[current=page]:font-bold aria-[current=page]:text-white [&_svg]:size-5 [&_svg]:shrink-0">
         <IconeDoEnvio />
         {situacaoDoEnvio(armazem).texto}
       </Link>
@@ -108,10 +108,10 @@ function BarraInferior() {
   const indice = BARRA.findIndex(({ rota }) => ativa(rota))
   return (
     <nav aria-label="Menu principal" className="barra fixed inset-x-0 bottom-0 z-30 @5xl/app:hidden">
-      <div className="relative isolate mx-auto max-w-lg rounded-[32px] bg-card/85 backdrop-blur-xl">
-        <div aria-hidden="true" className="selecao-abas pointer-events-none absolute inset-y-[5px] left-0 -z-10 w-1/5 px-px"
-          style={{ transform: `translateX(${Math.max(0, indice) * 100}%)`, opacity: indice < 0 || ativa("/registrar") ? 0 : 1 }}>
-          <span className="block h-full rounded-[20px] bg-primary" />
+      <div className="relative isolate mx-auto max-w-lg rounded-[32px] bg-card/95 backdrop-blur-xl [--recuo-aba:9px]">
+        <div aria-hidden="true" className="selecao-abas pointer-events-none absolute top-(--recuo-aba) left-0 -z-10 flex w-1/5 justify-center"
+          style={{ transform: `translateX(${Math.max(0, indice) * 100}%)`, opacity: indice < 0 ? 0 : 1 }}>
+          <span className="h-[min(2rem,36px)] w-[min(3.25rem,15vw)] rounded-full bg-primary/15" />
         </div>
         <ul className="grid grid-cols-5">
           {BARRA.map(({ rota, nome, icone }) => (
@@ -120,15 +120,14 @@ function BarraInferior() {
                 para={rota}
                 aria-current={ativa(rota) ? "page" : undefined}
                 className={cn(
-                  "aba flex min-h-[min(4.375rem,94px)] flex-col items-center justify-center gap-[4px] rounded-3xl text-[clamp(12px,3.4vw,0.8125rem)] leading-tight font-semibold tracking-tight focus-visible:-outline-offset-4",
-                  ativa(rota) ? (rota === "/registrar" ? "text-primary" : "text-primary-foreground") : "text-muted-foreground"
+                  "aba flex flex-col items-center gap-[4px] rounded-3xl py-(--recuo-aba) text-[clamp(12px,3.4vw,0.8125rem)] leading-tight tracking-tight focus-visible:-outline-offset-4",
+                  ativa(rota) ? "font-bold text-primary" : "font-semibold text-muted-foreground"
                 )}
               >
                 <span
                   className={cn(
                     "grid h-[min(2rem,36px)] w-[min(3.25rem,15vw)] place-items-center",
-                    rota === "/registrar" && "-mt-[6px] h-[min(2.375rem,42px)] rounded-[16px] bg-milho text-tinta shadow-[inset_0_-2px_0_#0000001a,0_2px_6px_#00000014]",
-                    rota === "/registrar" && ativa(rota) && "bg-primary text-primary-foreground"
+                    rota === "/registrar" && !ativa(rota) && "rounded-full bg-milho text-tinta shadow-(--sombra-botao)"
                   )}
                 >
                   <HugeiconsIcon icon={icone} strokeWidth={rota === "/registrar" ? 2.5 : 2} className="size-[min(1.5rem,29px)]" aria-hidden="true" />
@@ -151,24 +150,23 @@ export function Casca({ semBarra, children }: { semBarra?: boolean; children: Re
   // Formulário guarda o que foi digitado, e o relatório, os filtros e o PDF em preparo.
   const relatorio = useEndereco().startsWith("/relatorios")
   useTelaLivre(!semBarra && !relatorio)
+  const avisoEntrada = conexao === "entrar" && (
+    <Alert variant="warning" className="shadow-lg">
+      <AlertTitle>Entre de novo para enviar seus registros</AlertTitle>
+      <AlertDescription className="flex flex-col items-start gap-3">
+        {pendentes.length ? "Eles continuam guardados neste aparelho." : "Seu acesso venceu."}
+        <BotaoLink size="sm" para="/entrar">
+          Entrar
+        </BotaoLink>
+      </AlertDescription>
+    </Alert>
+  )
   return (
     <div className="@5xl/app:pl-64">
       <MenuLateral />
       <main className={cn("@container/tela min-h-svh", !semBarra && "pb-[calc(5.5rem+env(safe-area-inset-bottom))] @5xl/app:pb-0")}>
         {children}
-        {conexao === "entrar" && (
-          <div className="sticky bottom-20 mx-auto max-w-2xl px-4 @5xl/app:bottom-6">
-            <Alert variant="warning" className="shadow-lg">
-              <AlertTitle>Entre de novo para enviar seus registros</AlertTitle>
-              <AlertDescription className="flex flex-col items-start gap-3">
-                {pendentes.length ? "Eles continuam guardados neste aparelho." : "Seu acesso venceu."}
-                <BotaoLink size="sm" para="/entrar">
-                  Entrar
-                </BotaoLink>
-              </AlertDescription>
-            </Alert>
-          </div>
-        )}
+        {semBarra && avisoEntrada && <div className="sticky bottom-20 mx-auto max-w-2xl px-4 @5xl/app:bottom-6">{avisoEntrada}</div>}
         {semArmazenamento && (
           <div className="mx-auto max-w-2xl px-4 pb-6">
             <Alert variant="destructive">
@@ -178,6 +176,12 @@ export function Casca({ semBarra, children }: { semBarra?: boolean; children: Re
           </div>
         )}
       </main>
+      {!semBarra && avisoEntrada && (
+        // Fora do main para ficar acima das notificações (z-40) e abaixo das janelas (z-50).
+        <div className="aviso-entrada sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[45] mx-auto max-w-2xl px-4 @5xl/app:bottom-6 @5xl/app:mb-6">
+          {avisoEntrada}
+        </div>
+      )}
       {!semBarra && <BarraInferior />}
     </div>
   )

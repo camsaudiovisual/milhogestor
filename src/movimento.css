@@ -1,3 +1,33 @@
+/* A camada acompanha o contorno sem alterar a posição de ícones e contadores. */
+.botao::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .botao:hover:not(:disabled)::before {
+    opacity: 0.08;
+  }
+  .destaques a:hover {
+    background-color: color-mix(in srgb, var(--card) 84%, white);
+    box-shadow: var(--sombra-papel);
+  }
+}
+
+.botao:is(:focus-visible, :active):not(:disabled)::before {
+  opacity: 0.1;
+}
+
+.destaques a:active {
+  background-color: var(--milho);
+  color: var(--tinta);
+}
+
 /* Mesma resposta curta de pressão e retorno do Estica. O toque não espera a transição. */
 @media (prefers-reduced-motion: no-preference) {
   :root {
@@ -5,7 +35,25 @@
     --entrada: cubic-bezier(0.22, 0.82, 0.22, 1);
   }
 
+  .botao::before {
+    transition: opacity 130ms;
+  }
+
+  .botao:active::before {
+    transition-duration: 70ms;
+  }
+
+  .botao:active:not(:disabled) {
+    border-radius: var(--raio-pressionado, 0.5rem);
+  }
+
+  .destaques a:active {
+    border-radius: var(--radius-2xl);
+  }
+
   .botao,
+  [data-slot="native-select"],
+  [data-slot="toggle"],
   .destaques a,
   .atalho > span,
   .aba > span,
@@ -14,7 +62,8 @@
     transition:
       transform 180ms var(--mola),
       background-color 130ms,
-      color 130ms;
+      color 130ms,
+      border-radius 180ms var(--entrada);
   }
 
   .botao:active:not(:disabled),
@@ -76,7 +125,8 @@
   }
 
   /* Mudar a página não move a barra fixa, o cabeçalho nem o botão de salvar. */
-  .conteudo:not(:has(form)),
+  /* A semana fica estável durante a entrada para preservar o alvo de cada dia no WebKit. */
+  .conteudo:not(:has(form, .semana)),
   .acesso > :last-child {
     animation: abrir-pagina 180ms var(--entrada);
   }

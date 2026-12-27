@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import type { ComponentProps, FormEvent, ReactNode } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons"
+import { Coins01Icon, NotebookTextIcon, Plant03Icon, ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons"
 import { Marca } from "@/components/marca"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -19,7 +19,13 @@ import { useTelaLivre } from "@/lib/versao"
 import { enderecoDe, Link, navegar } from "@/lib/rotas"
 import { cn } from "cn"
 
-function Moldura({ titulo, texto, foto = "colheitadeira", children }: { titulo: string; texto?: string; foto?: "colheitadeira" | "fazenda"; children: ReactNode }) {
+const PROPOSTA = [
+  { icone: Plant03Icon, titulo: "Planeje", texto: "talhões e safras" },
+  { icone: NotebookTextIcon, titulo: "Registre", texto: "o dia no campo" },
+  { icone: Coins01Icon, titulo: "Decida", texto: "com os custos da safra" },
+]
+
+function Moldura({ titulo, texto, foto = "colheitadeira", proposta = false, children }: { titulo: string; texto?: string; foto?: "colheitadeira" | "fazenda"; proposta?: boolean; children: ReactNode }) {
   useEffect(() => {
     document.title = `${titulo} - MilhoGestor`
   }, [titulo])
@@ -30,9 +36,27 @@ function Moldura({ titulo, texto, foto = "colheitadeira", children }: { titulo: 
         foto === "fazenda" ? "min-h-[clamp(10rem,21svh,14rem)]" : "min-h-[clamp(12rem,29svh,19rem)]"
       )}>
         <img src={enderecoDe(`/fotos/${foto}.webp`)} alt="" className="absolute inset-0 -z-10 size-full object-cover object-[50%_35%] @5xl/app:object-center" />
-        <div className="absolute inset-0 -z-10 bg-linear-to-t from-mata from-10% via-mata/75 via-43% to-transparent @5xl/app:via-mata/45 @5xl/app:via-40%" />
+        <div className={cn("absolute inset-0 -z-10 bg-linear-to-t from-mata from-10% to-transparent @5xl/app:via-mata/45 @5xl/app:via-40%", proposta ? "via-mata/85 via-65%" : "via-mata/75 via-43%")} />
         <Marca fundo="escuro" className="-ml-1 text-[clamp(min(1.6rem,10vw),8vw,2.4rem)] @5xl/app:text-5xl" />
-        <p className="mt-1 font-medium text-white @5xl/app:mt-3 @5xl/app:text-xl">Planeje • Controle • Produza Mais.</p>
+        <p className="mt-1 max-w-xl font-medium text-white @5xl/app:mt-3 @5xl/app:text-xl">Planeje • Controle • Produza Mais.</p>
+        {proposta && (
+          <>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-white @5xl/app:text-lg">
+              Anote o plantio, os gastos e a colheita, mesmo sem sinal, e veja quanto custou cada safra.
+            </p>
+            <ul aria-label="O que o MilhoGestor reúne" className="mt-4 flex max-w-xl flex-wrap gap-x-4 gap-y-2 @5xl/app:grid @5xl/app:grid-cols-3 @5xl/app:gap-2">
+              {PROPOSTA.map(({ icone, titulo: nome, texto: detalhe }) => (
+                <li key={nome} className="flex items-center gap-1.5 @5xl/app:block @5xl/app:rounded-2xl @5xl/app:border @5xl/app:border-white/20 @5xl/app:bg-mata/90 @5xl/app:px-3 @5xl/app:py-3">
+                  <HugeiconsIcon icon={icone} strokeWidth={2} className="size-5 shrink-0 text-milho" aria-hidden="true" />
+                  <span>
+                    <strong className="text-sm">{nome}</strong>{" "}
+                    <span className="text-sm text-white/85 @5xl/app:mt-2 @5xl/app:block @5xl/app:text-xs">{detalhe}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
       <div className="relative mx-auto -mt-6 flex w-full max-w-md flex-col justify-center rounded-t-[1.75rem] bg-card px-6 py-7 @5xl/app:mt-0">
         <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-titulo @5xl/app:text-[2.25rem]">{titulo}</h1>
@@ -90,6 +114,7 @@ export function InicioSemConta() {
   return (
     <Moldura
       titulo={comGoogle ? "Entre na sua conta" : "Por onde quer começar?"}
+      proposta
       texto={comGoogle
         ? "Seus registros ficam salvos na conta e abrem em outro celular. Na primeira vez, a conta é criada na hora."
         : "Explore uma safra de milho pronta ou registre sua lavoura em um perfil separado."}
@@ -209,7 +234,7 @@ export function Entrar() {
       </Moldura>
     )
   return (
-    <Moldura titulo="Entrar">
+    <Moldura titulo="Entrar" proposta>
       <form noValidate onSubmit={(e) => void enviar(e)}>
         <FieldGroup>
           <Falha texto={erro || falha} />

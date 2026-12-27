@@ -103,13 +103,14 @@ export function Financeiro() {
   return (
     <Pagina titulo="Financeiro" comRecorte acao={nova}>
       <div className="flex flex-col gap-4">
-        <div className="grid items-start gap-4 @5xl/app:grid-cols-2">
+        <div className="grid gap-4 @5xl/app:grid-cols-2 @5xl/app:[&>:last-child:nth-child(odd)]:col-span-2">
           <Card>
             <CardHeader>
               <CardTitle>Resultado da safra</CardTitle>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4">
+            <CardContent className="flex flex-1 flex-col gap-4">
               <Detalhes
+                className="flex-1"
                 itens={[
                   ["Vendas da colheita", dinheiro(r.vendas)],
                   ["Custo total", dinheiro(r.gastos)],
@@ -147,28 +148,28 @@ export function Financeiro() {
               </CardContent>
             </Card>
           )}
+          {custos.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Custo por talhão</CardTitle>
+                {custos.some((c) => c.rateio > 0) && <p className="text-muted-foreground">Os gastos da fazenda toda são divididos entre os talhões plantados, conforme a área.</p>}
+              </CardHeader>
+              <CardContent>
+                <ul className="divide-y">
+                  {custos.map((c) => (
+                    <li key={c.talhao?.id ?? c.fazendaId} className="py-3 leading-snug first:pt-0 last:pb-0">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 font-semibold">
+                        <span className="min-w-0 break-words">{c.talhao?.nome ?? `${d.fazendas.find((f) => f.id === c.fazendaId)?.nome}, sem talhão plantado`}</span>
+                        <span className="tabular-nums">{dinheiro(c.total)}</span>
+                      </div>
+                      {c.porHa != null && <p className="text-muted-foreground">{dinheiro(c.porHa)} por hectare</p>}
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
         </div>
-        {custos.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Custo por talhão</CardTitle>
-              {custos.some((c) => c.rateio > 0) && <p className="text-muted-foreground">Os gastos da fazenda toda são divididos entre os talhões plantados, conforme a área.</p>}
-            </CardHeader>
-            <CardContent>
-              <ul className="grid gap-x-10 @5xl/app:grid-cols-2">
-                {custos.map((c) => (
-                  <li key={c.talhao?.id ?? c.fazendaId} className="border-b py-3 leading-snug last:border-0 @5xl/app:nth-last-2:odd:border-0">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 font-semibold">
-                      <span className="min-w-0 break-words">{c.talhao?.nome ?? `${d.fazendas.find((f) => f.id === c.fazendaId)?.nome}, sem talhão plantado`}</span>
-                      <span className="tabular-nums">{dinheiro(c.total)}</span>
-                    </div>
-                    {c.porHa != null && <p className="text-muted-foreground">{dinheiro(c.porHa)} por hectare</p>}
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-        )}
         <h2 className="mt-2 text-lg font-semibold">Despesas</h2>
         {despesas.length > 0 && (
           <Filtro className="w-full @5xl/app:w-72" aria-label="Categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)}>

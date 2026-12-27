@@ -17,7 +17,6 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
-  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -70,7 +69,6 @@
   --popover: #ffffff;
   --popover-foreground: var(--foreground);
   --primary: var(--verde-escuro);
-  --primary-hover: #0a7230;
   --primary-foreground: #ffffff;
   --secondary: #e3eee6;
   --secondary-foreground: var(--verde-escuro);
@@ -85,6 +83,7 @@
   --lateral: var(--mata);
   --lateral-realce: var(--verde-escuro);
   --lateral-texto: #e1f0e6;
+  --sombra-botao: inset 0 -2px 0 #052c191c, 0 2px 4px #073e2914;
   --sombra-papel: 0 1px 3px #0b36200a, 0 5px 16px -6px #0b362010, 0 0 0 1px #0b36200b;
   --sombra-barra: 0 3px 20px #0a321b1f, 0 0 0 1px #0a321b0e;
   --radius: 0.6875rem;
@@ -106,7 +105,6 @@
   --popover: #1b2720;
   --popover-foreground: var(--foreground);
   --primary: #7ed99a;
-  --primary-hover: #9be6b1;
   --primary-foreground: #07250f;
   --secondary: #1f3828;
   --secondary-foreground: #a5e8b9;
@@ -119,6 +117,7 @@
   --input: #6f8377;
   --ring: #8be0a5;
   --lateral: #0a2417;
+  --sombra-botao: inset 0 -2px 0 #0000003d, 0 2px 5px #00000055;
   --sombra-papel: 0 0 0 1px #ffffff0f;
   --sombra-barra: 0 6px 24px #00000080, 0 0 0 1px #ffffff1a;
 }
@@ -169,6 +168,23 @@
   background-image: linear-gradient(165deg, var(--verde-escuro), transparent 36%);
   scrollbar-width: thin;
   scrollbar-color: #ffffff40 transparent;
+}
+
+/* Com o aviso de entrar de novo na tela, a notificação aparece acima dele. */
+body:has(.aviso-entrada) [data-slot="toast-viewport"] {
+  bottom: calc(14.5rem + env(safe-area-inset-bottom));
+}
+
+/* Em notebooks baixos, preservar a última ação sem esconder a rolagem. */
+@media (max-height: 49rem) {
+  .menu-lateral {
+    gap: 4px;
+    padding-block: 8px;
+  }
+  .menu-lateral ul {
+    gap: 0;
+    padding-top: 2px;
+  }
 }
 
 .passos li:not(:last-child)::before {
@@ -263,7 +279,7 @@
 @container tela (width < 23rem) {
   /* De ponta a ponta, para cada dia continuar fácil de tocar. */
   .semana {
-    margin-inline: -1rem;
+    margin-inline: calc(-4 * var(--spacing));
     padding-inline: 2px;
     border-radius: 0;
   }
@@ -334,6 +350,15 @@
   .destaques a {
     flex-direction: row;
     text-align: left;
+    border-radius: var(--radius-md);
+  }
+  .destaques a:first-child {
+    border-start-start-radius: var(--radius-2xl);
+    border-start-end-radius: var(--radius-2xl);
+  }
+  .destaques a:last-child {
+    border-end-start-radius: var(--radius-2xl);
+    border-end-end-radius: var(--radius-2xl);
   }
   .destaques a > span {
     width: 1.75rem;
@@ -349,10 +374,10 @@
   .filtros {
     flex-direction: column;
   }
-  .filtros select {
+  .filtro select {
     padding-inline: 14px 40px;
   }
-  .filtros > div > svg {
+  .filtro > svg {
     display: none;
   }
 }

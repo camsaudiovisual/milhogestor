@@ -29,9 +29,11 @@ export function navegar(para: string, substituir = false) {
 export const voltar = (padrao: string) => (history.state?.interno ? history.back() : navegar(padrao, true))
 
 export function Link({ para, onClick, ...props }: ComponentProps<"a"> & { para: string }) {
+  // Alguns WebViews com WebKit pulam links sem tabIndex na navegação por teclado.
   return (
     <a
       href={enderecoDe(para)}
+      tabIndex={0}
       onClick={(e) => {
         onClick?.(e)
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return

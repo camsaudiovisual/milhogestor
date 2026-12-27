@@ -50,7 +50,7 @@ function AlertDialogContent({
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          "group/alert-dialog-content fixed inset-x-0 bottom-0 z-50 mx-auto grid w-full max-h-[calc(100dvh-2rem)] gap-6 overflow-y-auto rounded-t-[1.75rem] bg-popover p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] @min-[40rem]/app:inset-0 @min-[40rem]/app:m-auto @min-[40rem]/app:h-fit @min-[40rem]/app:rounded-3xl text-popover-foreground ring-1 ring-foreground/5 duration-250 focus-visible:outline-ring @min-[40rem]/app:data-[size=default]:max-w-md @min-[40rem]/app:data-[size=sm]:max-w-xs data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-16 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-bottom-16",
+          "group/alert-dialog-content fixed inset-x-0 bottom-0 z-50 mx-auto grid w-full max-h-[calc(100dvh-2rem)] gap-6 overflow-y-auto rounded-t-[1.75rem] bg-popover p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] @min-[40rem]/app:inset-0 @min-[40rem]/app:m-auto @min-[40rem]/app:h-fit @min-[40rem]/app:rounded-3xl text-popover-foreground ring-1 ring-foreground/5 duration-250 focus-visible:outline-ring motion-reduce:animate-none motion-reduce:transition-none @min-[40rem]/app:data-[size=default]:max-w-md @min-[40rem]/app:data-[size=sm]:max-w-xs data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-16 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-bottom-16",
           className
         )}
         {...props}

@@ -23,7 +23,7 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
       className={cn(
-        "pointer-events-none fixed inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-50 mx-auto w-auto max-w-sm @min-[40rem]/app:left-auto @min-[40rem]/app:mx-0 @min-[40rem]/app:w-full @5xl/app:bottom-6",
+        "pointer-events-none fixed inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 mx-auto w-auto max-w-sm @min-[40rem]/app:left-auto @min-[40rem]/app:mx-0 @min-[40rem]/app:w-full @5xl/app:bottom-6",
         className
       )}
       {...props}
