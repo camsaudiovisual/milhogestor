@@ -16,7 +16,7 @@ def rodar(arquivo):
 
 certos = falhas = 0
 # Com os 15 navegadores de uma vez, a máquina não dá conta e testes certos estouram o limite de 6 s.
-with ThreadPoolExecutor(5) as fila:
+with ThreadPoolExecutor(8) as fila:
     for processo in fila.map(rodar, arquivos):
         saida = processo.stdout
         print(saida, end="", flush=True)
