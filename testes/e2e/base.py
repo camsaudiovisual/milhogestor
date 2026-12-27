@@ -75,7 +75,7 @@ def abrir(navegador, base, **opcoes):
 def executar(casos, **opcoes_servidor):
     """Roda os casos TST_E2E_NN do arquivo, cada um com um navegador limpo, ou só os números pedidos."""
     pedidos = sys.argv[1:]
-    nomes = [n for n in casos if n.startswith("TST_E2E_") and (not pedidos or n[-2:] in pedidos)]
+    nomes = [n for n in casos if n.startswith("TST_E2E_") and (not pedidos or n.removeprefix("TST_E2E_") in pedidos)]
     falhas = []
     with servidor(**opcoes_servidor) as (base, impressas), sync_playwright() as pw:
         # NAVEGADOR=webkit usa o motor do Safari. Os casos 18 e 46 medem recursos que só o Chrome mostra.

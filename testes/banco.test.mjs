@@ -104,6 +104,9 @@ test("TST-DB-05 o produtor não muda o próprio plano, limite ou pagamento", asy
     "update planos set max_fazendas = 99",
     "insert into pagamentos (user_id, plano_id, valor, vencimento) values (auth.uid(), 'basico', 0, now())",
     "insert into assinaturas (id, plano_id) values (auth.uid(), 'profissional')",
+    "insert into planos (id, nome, ordem) values ('gratis', 'Grátis', 9)",
+    "update pagamentos set situacao = 'pago'",
+    ...["planos", "assinaturas", "pagamentos"].map((t) => `delete from ${t}`),
   ]) await assert.rejects(comoUsuario(db, beto, (tx) => tx.query(sql)), /permission denied/, sql)
 })
 

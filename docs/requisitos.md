@@ -47,9 +47,30 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | REQ-12.10 | Visual inspirado nas cinco referências enviadas em 26/12/2026 | Barra flutuante, cartão de resultado, área colhida, faixa da semana no `/diario`, avisos e janelas | TST-DOM-10, TST-E2E-40 a 47, 55 |
 | REQ-12.11 | Atualização automática do site e do APK, sem interromper um registro. Pedido de 26/12/2026 | `src/lib/versao.ts`, `android/Atualizacoes.java` | TST-E2E-46. O APK foi conferido à mão no emulador, conforme o [guia](android.md) |
 | REQ-12.12 | Apresentar o app em movimento e explicar o custo por saca. Pedido de 27/12/2026 | [Apresentação](decisoes-design.md), ações com sombra, demonstração com pausa e ampliação, simulador sem perfil, custo no painel e busca em Registrar | TST-E2E-58, 59, 66 e 78 |
-| REQ-13 | Básico, Produtor e Profissional, limites, vencimento e pagamentos, sem cobrança real | `/plano`, tabelas `planos`, `assinaturas` e `pagamentos` | TST-DB-05, 06, TST-SRV-03, 04, TST-DOM-07, TST-E2E-24, 27, 76 |
+| REQ-13 | Básico, Produtor e Profissional, limites, vencimento e pagamentos, sem cobrança real | `/plano`, tabelas `planos`, `assinaturas` e `pagamentos` | TST-DB-05, 06, TST-SRV-03, 04, TST-DOM-07, TST-E2E-24, 76 |
 | REQ-14.1 | Tudo ligado ao banco, com contas automáticas, conferência dos campos e confirmação | Todas as telas | TST-DOM-09, 10, 14, TST-DB-09, TST-E2E-01 a 05, 25, 30 a 35, 65 |
 | REQ-14.2 | Simples para o produtor usar sozinho | Primeiros passos no início e botão Registrar | TST-E2E-01, 41, 44, 47, 48, 70, 73 |
+
+## Testes bons
+
+Estes testes falharam por um erro real do app, que foi corrigido em seguida. Foram achados no histórico de 26 e 27/12/2026. Não reduza nem exclua sem outra prova no lugar.
+
+| Teste | O que pegou |
+| --- | --- |
+| TST-E2E-16 | Uma mudança atrasava a gravação, e fechar o app logo após Salvar perdia o registro |
+| TST-E2E-40, 41, 48 | Letra de 10 px, área de toque pequena, texto cortado na borda e calendário 16 px para fora com a letra em 200% |
+| TST-E2E-44 | No WebKit, o Tab não chegava aos links do menu |
+| TST-E2E-47 | A janela de confirmação se movia para quem pede menos movimento |
+| TST-E2E-50 | Erro de ResizeObserver na tela de relatórios |
+| TST-E2E-58 | A vitrine continuava animando fora da tela |
+| TST-E2E-65 | Salvar durante a leitura da foto gravava o registro sem o anexo |
+| TST-E2E-70 | Uma troca de texto na entrada apagou o lema da marca |
+| TST-E2E-73 | O campo de quantidade da irrigação aparecia com o nome de outra atividade |
+| TST-E2E-80, 81, 88 | Edição em duas abas ou dois aparelhos perdia foto ou correção, ou passava de seis fotos |
+| TST-E2E-82, 85 | Descartar sem sinal ou perder a resposta do envio trazia de volta uma edição antiga |
+| TST-E2E-83 | A falha no envio de uma foto segurava o registro seguinte |
+| TST-E2E-84, 86 | Trocar de conta podia excluir a conta errada ou limpar registros por enviar |
+| TST-E2E-87 | Uma atualização interrompida deixava de buscar os dados do outro aparelho |
 
 ## Melhorias aprovadas em 27/12/2026
 
@@ -57,7 +78,7 @@ O Modo Equipe ficou de fora por decisão do pedido.
 
 | REQ | Pedido | Onde está | Testes |
 | --- | --- | --- | --- |
-| REQ-15.1 | Vendas em lotes e contratos, com estoque, preço médio e simulação | `/vendas` | TST-DOM-27, 28, TST-SRV-22, TST-DB-19, TST-E2E-104 |
+| REQ-15.1 | Vendas em lotes e contratos, com estoque, preço médio e simulação | `/vendas` | TST-DOM-27, 28, 40, TST-SRV-22, TST-DB-19, TST-E2E-104 |
 | REQ-15.2 | Contas a pagar com vencimento, alerta e valor em sacas | `/financeiro`, `/despesas/nova` | TST-DOM-29, TST-SRV-22, TST-DB-19, TST-E2E-105 |
 | REQ-15.3 | Ponto de equilíbrio e ranking de cultivares | `/`, `/financeiro`, `/colheitas` | TST-DOM-26, 27 |
 | REQ-15.4 | Romaneio com impureza, umidade e grãos ardidos | `/colheitas/nova` | TST-DOM-31, TST-E2E-106 |

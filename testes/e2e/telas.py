@@ -12,6 +12,8 @@ PUBLICAS = ["/entrar", "/cadastro", "/recuperar-senha", "/nova-senha", "/privaci
 PRINCIPAIS = "/ /registrar /diario /financeiro /mais /fazendas /safras /plantios /lavoura /colheitas /insumos /relatorios /alertas /envio /plano".split()
 
 MEDIR = """(alvo) => {
+  // Mede a tela parada: no meio da entrada, a planta que cresce cobre a borda do estágio vizinho.
+  for (const a of document.getAnimations()) if (Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish()
   const nome = (e) => (e.getAttribute('aria-label') || e.innerText || e.id || e.tagName).trim().replace(/\\s+/g, ' ').slice(0, 40)
   const visiveis = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.offsetWidth > 1)
   const problemas = []
@@ -398,7 +400,8 @@ def TST_E2E_48(p):
     for largura, zoom in [(640, 200), (768, 200), (1024, 200), (1280, 150), (1280, 200), (1366, 200), (1280, 100), (320, 100)]:
         p.set_viewport_size(dict(width=largura, height=900))
         p.evaluate("z => document.documentElement.style.fontSize = z + '%'", zoom)
-        percorrer(p, PRINCIPAIS + formularios(ids), lambda _: p.evaluate(MEDIR, 0))
+        if zoom > 100:  # em 100%, TST-E2E-40 já mede as mesmas telas nessas larguras
+            percorrer(p, PRINCIPAIS + formularios(ids), lambda _: p.evaluate(MEDIR, 0))
         expect(p.locator(".menu-lateral")).to_be_visible(visible=largura >= 1024 * zoom / 100)
 
 

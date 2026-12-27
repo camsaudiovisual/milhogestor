@@ -45,7 +45,7 @@ const base: Dados = {
 const recorte = { safraId: "s1", fazendaId: null }
 const perto = (a: number | null, b: number) => assert.ok(a != null && Math.abs(a - b) < 0.001, `${a} deveria ser ${b}`)
 
-test("TST-DOM-25 venda em lote sai do saldo e entra pelo preço dela, sem contar o milho duas vezes", () => {
+test("TST-DOM-40 venda em lote sai do saldo e entra pelo preço dela, sem contar o milho duas vezes", () => {
   const antes = resumo(base, recorte)
   assert.deepEqual([antes.vendas, antes.saldoDeMilho, antes.receitaEstimada], [0, 1000, 240_000])
   const d = { ...base, vendas: [venda({})] }
