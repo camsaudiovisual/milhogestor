@@ -1,7 +1,7 @@
 import { useId } from "react"
 import { cn } from "cn"
 
-// Espiga desenhada em um quadro de 64 x 64. O mesmo desenho está em public/icones, no SVG e nos PNG.
+// Espiga desenhada em um quadro de 64 x 64. O ícone do app, em public/icones, é outro desenho, com volume.
 /** Nove fileiras de grãos. Os das bordas são mais estreitos e descem um pouco, como em uma espiga redonda. */
 const GRAOS = Array.from({ length: 9 }, (_, i) => {
   const y = 9.6 + i * 5

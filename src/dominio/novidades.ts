@@ -4,6 +4,7 @@
 export type Versao = { versao: string; data: string; novo?: string[]; melhor?: string[]; corrigido?: string[] }
 
 export const NOVIDADES: Versao[] = [
+  { versao: "0.1.19", data: "2026-12-27", melhor: ["Ícone do app redesenhado, com a espiga maior e em destaque"] },
   {
     versao: "0.1.18",
     data: "2026-12-27",
