@@ -272,8 +272,13 @@ function BotaoDeSair() {
     </Button>
   )
 
+  // Com sinal fraco, avisar o servidor demora. O botão mostra que a saída está em andamento.
+  function confirmar() {
+    setSaindo(true)
+    return sair().finally(() => setSaindo(false))
+  }
   async function pedir() {
-    if (!fila) return sair()
+    if (!fila) return confirmar()
     setSaindo(true)
     await sincronizar()
     setSaindo(false)
@@ -297,7 +302,7 @@ function BotaoDeSair() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Continuar no app</AlertDialogCancel>
-            <AlertDialogAction variant={fila ? "destructive" : "default"} onClick={() => void sair()}>
+            <AlertDialogAction variant={fila ? "destructive" : "default"} onClick={() => void confirmar()}>
               {fila ? "Sair e perder" : "Sair"}
             </AlertDialogAction>
           </AlertDialogFooter>

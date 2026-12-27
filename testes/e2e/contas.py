@@ -83,7 +83,12 @@ def TST_E2E_23(p):
     ver(p, "Não enviada")
     ir(p, "/perfil")
     tocar(p, "Sair da conta")
+    outra = p.context.new_page()
+    outra.goto(p.base + "/fazendas")
+    ver(outra, "Não enviada")
+    p.bring_to_front()
     tocar(p, "Sair e perder")
+    na_entrada(outra)
     aparelho_limpo(p)
 
 
