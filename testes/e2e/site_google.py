@@ -43,7 +43,7 @@ def TST_E2E_89(p):
     outro.reload()
     ir(outro, "/mais")
     tocar(outro, "Sair da conta")
-    ver(outro, "Por onde quer começar?")
+    ver(outro, "Entre na sua conta")
     assert not sessao(outro)
     outro.goto("/milhogestor/?code=00000000-0000-4000-8000-000000000000.x")
     ver(outro, "A entrada com o Google não foi concluída.")
@@ -87,13 +87,44 @@ def TST_E2E_79(p):
     tocar(outro, "Excluir minha conta")
     outro.fill("#confirmar-exclusao", "EXCLUIR")
     tocar(outro, "Excluir conta")
-    ver(outro, "Por onde quer começar?")
+    ver(outro, "Entre na sua conta")
     r = p.request.get(p.base + "/rest/v1/fazendas", headers={"Authorization": "Bearer " + conta["access_token"]})
     assert r.status == 401, r.status
     # O primeiro aparelho avisa que o acesso caiu, sem perder o que está nele.
     p.reload()
     p.locator('header a[href$="/envio"][aria-label="Entre de novo para enviar"]').wait_for()
     ver(p, "Boa Lua")
+
+
+def TST_E2E_100(p):
+    """Abrir o site começa no login, mesmo depois de usar sem conta. Recarregar mantém o perfil, e quem entrou com o Google vai direto."""
+    preparar_rede(p)
+    p.goto("/milhogestor/")
+    ver(p, "Entre na sua conta")
+    tocar(p, "Meus registros")
+    ir(p, "/fazendas/nova")
+    salvar(p, nome="Sem conta", municipio="Vale", uf="CE", area_total_ha=10)
+    p.reload()
+    ver(p, "Sem conta")
+    outra = p.context.new_page()
+    outra.goto("/milhogestor/")
+    ver(outra, "Entre na sua conta")
+    tocar(outra, "Meus registros")
+    ver(outra, "Sem conta")
+    p.close()
+    outra.close()
+    nova = outra.context.new_page()
+    nova.goto("/milhogestor/fazendas")
+    ver(nova, "Entre na sua conta")
+    pelo_google(nova, novo_email())
+    aceitar(nova)
+    ver(nova, "1 registro está só neste aparelho")
+    enviado(nova)
+    nova.close()
+    ultima = nova.context.new_page()
+    ultima.goto("/milhogestor/")
+    ver(ultima, "Comece por aqui")
+    enviado(ultima)
 
 
 if __name__ == "__main__":

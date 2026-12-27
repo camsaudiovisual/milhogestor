@@ -11,7 +11,7 @@ O MilhoGestor é um caderno de campo para quem planta milho. Registre plantios, 
 **[Baixar MilhoGestor.apk](https://github.com/camsaudiovisual/milhogestor/releases/latest/download/MilhoGestor.apk)** · [Histórico de versões](https://github.com/camsaudiovisual/milhogestor/releases)
 
 1. No celular com Android 8 ou superior e Android System WebView atualizado, baixe e abra o APK. Se necessário, permita que o navegador instale esse arquivo. Você pode revogar essa permissão depois.
-2. Toque em **Explorar fazenda de exemplo** para conhecer a Fazenda Santa Rita. Para começar com uma lavoura vazia, use **Meus registros**. Alterne em **Mais > Trocar de perfil**.
+2. O app abre na tela de login. Para usar sem conta, toque em **Explorar fazenda de exemplo** para conhecer a Fazenda Santa Rita. Para começar com uma lavoura vazia, use **Meus registros**. Quem entrou com o Google vai direto para o início. Alterne em **Mais > Trocar de perfil**.
 3. O APK funciona sem computador, login ou internet. Esses dois perfis ficam somente no celular e qualquer pessoa com acesso ao app pode abri-los. Use dados fictícios. Em **Meu perfil**, salve o backup em um local seguro. Ele contém os registros, sem fotos, e pode ser restaurado no mesmo tipo de perfil em outro Android.
 4. As atualizações entram sozinhas. Na primeira, toque em **Permitir** e autorize o MilhoGestor a instalar as próprias versões. Depois, o app baixa a versão nova ao abrir com internet e instala quando você sai dele. Antes do Android 12, e em alguns celulares, o sistema ainda pede uma confirmação. Para procurar na hora, use **Mais > Dados e atualizações > Verificar atualização**. **Não desinstale a versão anterior**. Desinstalar ou limpar os dados do app apaga os perfis e as fotos.
 

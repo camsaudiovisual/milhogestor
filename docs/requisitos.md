@@ -42,7 +42,7 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | REQ-12.5 | Uso sem internet, com envio depois | Todas as telas, `/envio` | TST-E2E-10 a 19, 23, 28, 60 a 65, 80 a 88 |
 | REQ-12.6 | Preparado para crescer | Busca em partes, índices, listas aos poucos | TST-E2E-36, 53 |
 | REQ-12.7 | Privacidade, aceite, acesso, cópia e exclusão dos dados. Revisão legal pendente | `/cadastro`, `/privacidade`, `/perfil` | TST-DB-10, 11, TST-E2E-20, 25, 26, 84 |
-| REQ-12.8 | Link para testar no navegador sem conta. Pedido de 26/12/2026 | Site de demonstração no GitHub Pages | TST-E2E-96 e 97 |
+| REQ-12.8 | Link para testar no navegador sem conta. Pedido de 26/12/2026 | Site de demonstração no GitHub Pages. Abre na tela de login, que também oferece o uso sem conta. Recarregar a aba mantém o perfil aberto | TST-E2E-96, 97 e 100 |
 | REQ-12.9 | Escolher entre modo claro e escuro. Pedido de 26/12/2026 | Botão no topo das telas principais. Abre claro, e a escolha fica no aparelho | TST-E2E-45, 54 |
 | REQ-12.10 | Visual inspirado nas cinco referências enviadas em 26/12/2026 | Barra flutuante, cartão de resultado, área colhida, faixa da semana no `/diario`, avisos e janelas | TST-DOM-10, TST-E2E-40 a 47, 55 |
 | REQ-12.11 | Atualização automática do site e do APK, sem interromper um registro. Pedido de 26/12/2026 | `src/lib/versao.ts`, `android/Atualizacoes.java` | TST-E2E-46. O APK foi conferido à mão no emulador, conforme o [guia](android.md) |

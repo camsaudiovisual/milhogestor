@@ -88,15 +88,20 @@ export function InicioSemConta() {
     abrirPerfilLocal(exemplo)
   }
   return (
-    <Moldura titulo="Por onde quer começar?" texto="Explore uma safra de milho pronta ou registre sua lavoura em um perfil separado.">
+    <Moldura
+      titulo={comGoogle ? "Entre na sua conta" : "Por onde quer começar?"}
+      texto={comGoogle
+        ? "Seus registros ficam salvos na conta e abrem em outro celular. Na primeira vez, a conta é criada na hora."
+        : "Explore uma safra de milho pronta ou registre sua lavoura em um perfil separado."}
+    >
       <div className="flex flex-col gap-3">
-        <Button size="lg" onClick={() => abrir(true)}>Explorar fazenda de exemplo</Button>
-        <Button size="lg" variant="outline" onClick={() => abrir(false)}>Meus registros</Button>
-        <Ou />
         <BotaoGoogle />
+        <Ou />
+        <Button size="lg" variant={comGoogle ? "secondary" : "default"} onClick={() => abrir(true)}>Explorar fazenda de exemplo</Button>
+        <Button size="lg" variant={comGoogle ? "secondary" : "outline"} onClick={() => abrir(false)}>Meus registros</Button>
         <p className="mt-3 text-muted-foreground">
           {comGoogle
-            ? "Com o Google, os registros ficam na sua conta e abrem em outro celular. Sem conta, ficam só neste aparelho, e você pode levar para a conta depois."
+            ? "Sem conta, os registros ficam só neste aparelho, e você pode levar para a conta depois."
             : "Os dados ficam só neste aparelho."}{" "}
           Para mudar de perfil, toque em <strong>Mais</strong> e depois em <strong>Trocar de perfil</strong>{comGoogle && <> ou <strong>Sair da conta</strong></>}.
         </p>

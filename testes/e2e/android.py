@@ -12,7 +12,7 @@ def inicio(p, exemplo):
 def trocar(p):
     ir(p, "/mais")
     tocar(p, "Trocar de perfil")
-    ver(p, "Por onde quer começar?")
+    ver(p, "Explorar fazenda de exemplo")
 
 
 def guardados(p):

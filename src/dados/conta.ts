@@ -5,7 +5,7 @@ import { apagarBanco } from "./local"
 import { EXEMPLO, perfilLocal, PESSOAL } from "./android"
 import { ANDROID, SEM_CONTA } from "@/lib/android"
 import { enderecoDe, navegar } from "@/lib/rotas"
-import { supabase } from "./supabase"
+import { comGoogle, supabase } from "./supabase"
 
 /** Muda quando o texto da tela de privacidade mudar; fica gravada junto do aceite. */
 export const VERSAO_DOS_TERMOS = "2026-12-26.3"
@@ -58,8 +58,10 @@ export function iniciarConta() {
   let salvo: Usuario | null = null
   try {
     const perfil = JSON.parse(localStorage.getItem(CHAVE) ?? "null")
-    salvo = [EXEMPLO, PESSOAL].find((p) => perfilLocal(p.id) && p.id === perfil?.id) ?? null
-    if (!salvo && supabase && typeof perfil?.id === "string" && typeof perfil?.email === "string") salvo = perfil
+    const local = [EXEMPLO, PESSOAL].find((p) => perfilLocal(p.id) && p.id === perfil?.id)
+    // Com o Google ligado, abrir o app sem conta começa na tela de login. Recarregar a mesma aba mantém o perfil.
+    if (local) salvo = !comGoogle || sessionStorage.getItem(CHAVE) ? local : null
+    else if (supabase && typeof perfil?.id === "string" && typeof perfil?.email === "string") salvo = perfil
   } catch {
     // A preferência de entrada não contém os registros. É seguro escolher o perfil outra vez.
     localStorage.removeItem(CHAVE)
@@ -101,6 +103,7 @@ export function iniciarConta() {
 export function abrirPerfilLocal(exemplo: boolean) {
   if (!SEM_CONTA || conta.situacao !== "fora") return
   window.MilhoGestor?.limparHistorico()
+  sessionStorage.setItem(CHAVE, "sim")
   abrirConta(exemplo ? EXEMPLO : PESSOAL)
 }
 

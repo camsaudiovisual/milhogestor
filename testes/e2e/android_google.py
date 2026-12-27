@@ -83,7 +83,7 @@ def TST_E2E_93(p):
     ir(p, "/mais")
     ver(p, "Meu plano")
     tocar(p, "Sair da conta")
-    ver(p, "Por onde quer começar?")
+    ver(p, "Entre na sua conta")
     assert not sessao(p) and conta["user"]["id"] not in str(p.evaluate("indexedDB.databases()"))
     tocar(p, "Meus registros")
     ir(p, "/fazendas")
@@ -185,7 +185,7 @@ def TST_E2E_99(p):
     expect(p.get_by_text("Levar seus registros para a conta?")).to_have_count(0)
     ir(p, "/mais")
     tocar(p, "Sair da conta")
-    ver(p, "Por onde quer começar?")
+    ver(p, "Entre na sua conta")
     # Outra pessoa que entre neste aparelho não recebe os mesmos registros.
     tocar(p, "Continuar com o Google")
     voltar(p, navegador(p, novo_email()))
