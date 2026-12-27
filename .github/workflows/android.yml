@@ -42,8 +42,27 @@ jobs:
       - name: Determinar a versão
         id: versao
         run: echo "numero=$(git rev-list --first-parent --count HEAD)" >> "$GITHUB_OUTPUT"
+      # Mude a versão da chave se mudar o comando de instalação.
+      - name: Identificar o ambiente do npm
+        id: ambiente
+        run: echo "chave=deps-v1-ubuntu24-${{ runner.arch }}-$(node -v)-$(npm -v)-${{ hashFiles('package.json', 'package-lock.json', '.npmrc') }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: deps
+        with:
+          path: node_modules
+          key: ${{ steps.ambiente.outputs.chave }}
       - name: Instalar dependências
+        if: steps.deps.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.deps.outputs.cache-hit != 'true'
+        with:
+          path: node_modules
+          key: ${{ steps.ambiente.outputs.chave }}
+      # Como no npm ci, exiba os avisos de vulnerabilidade sem alterar o limite de aprovação.
+      - name: Verificar dependências já instaladas
+        if: steps.deps.outputs.cache-hit == 'true'
+        run: npm audit --audit-level=none --ignore-scripts
       - name: Validar e gerar o APK e o site em paralelo
         env:
           NUMERO: ${{ steps.versao.outputs.numero }}
