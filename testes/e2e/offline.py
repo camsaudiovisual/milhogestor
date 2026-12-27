@@ -226,9 +226,9 @@ def TST_E2E_17(p):
     except Error as e:
         assert "INTERNET_DISCONNECTED" in str(e)
     com_internet(p)
-    p.goto("/entrar")
+    p.goto("/")
     p.context.set_offline(True)
-    entrar(p, dono.email, abrir_tela=False)
+    tocar(p, "Continuar com o Google")
     ver(p, "Sem internet. Confira a conexão e tente de novo.")
     com_internet(p)
 
@@ -237,7 +237,7 @@ def TST_E2E_17(p):
         r.abort("internetdisconnected")
 
     p.route("**/rest/v1/talhoes*", cair)
-    tocar(p, "Entrar")
+    entrar(p, dono.email)
     p.get_by_text("Não deu para buscar seus dados").wait_for(timeout=20_000)
     expect(p.get_by_role("link", name="Registrar")).to_have_count(0)
     p.unroute_all()
@@ -261,7 +261,7 @@ def foto_pesada(lado=1200):
 def TST_E2E_18(p):
     """Aparelho com espaço para uma foto só: avisa sem perder o que foi digitado, e o envio abre espaço."""
     # O navegador guarda por 30 segundos a conta do espaço livre: o limite precisa vir antes de o banco do aparelho abrir.
-    p.goto("/entrar")
+    p.goto("/")
     p.evaluate("navigator.serviceWorker.ready.then(() => 1)")
     cdp = p.context.new_cdp_session(p)
     uso = cdp.send("Storage.getUsageAndQuota", dict(origin=p.base))["usage"]

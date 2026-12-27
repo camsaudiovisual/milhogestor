@@ -1,6 +1,4 @@
 export const ANDROID = import.meta.env.MODE === "android"
-/** Versões que abrem sem cadastro, com os dados só no aparelho: o APK e o site de demonstração. */
-export const SEM_CONTA = ANDROID || import.meta.env.MODE === "demonstracao"
 
 declare global {
   interface Window {

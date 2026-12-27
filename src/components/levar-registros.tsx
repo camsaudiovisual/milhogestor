@@ -7,7 +7,6 @@ import { lerMeusRegistros } from "@/dados/android"
 import { levarMeusRegistros, useArmazem } from "@/dados/armazem"
 import { useConta } from "@/dados/conta"
 import { plural } from "@/dominio/formato"
-import { SEM_CONTA } from "@/lib/android"
 
 /** Oferece copiar para a conta o que foi lançado antes de entrar. Nada vai sem a pessoa tocar no botão. */
 export function LevarRegistros({ adiavel = false }: { adiavel?: boolean }) {
@@ -17,7 +16,7 @@ export function LevarRegistros({ adiavel = false }: { adiavel?: boolean }) {
   const [total, setTotal] = useState(0)
   const [levando, setLevando] = useState(false)
   useEffect(() => {
-    if (!SEM_CONTA || local || (adiavel && localStorage.getItem(adiado))) return
+    if (local || (adiavel && localStorage.getItem(adiado))) return
     lerMeusRegistros().then((r) => setTotal(r?.total ?? 0), console.error)
   }, [local, adiavel, adiado])
   if (!total) return null

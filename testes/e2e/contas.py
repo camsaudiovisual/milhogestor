@@ -1,14 +1,18 @@
-"""Cadastro, senha, isolamento entre produtores, limites do plano, backup, exclusão e troca de conta."""
+"""Isolamento entre produtores, limites do plano, backup, exclusão e troca de conta."""
 import json
 import time
+from pathlib import Path
 
-from base import (SENHA, aparelho, api, cadastrar, campo, entrar, enviado, executar, expect, fazenda_pronta, gravar, ir, linhas,
-                  novo_email, preencher, sair, salvar, sessao, tocar, ver)
+from base import (aparelho, api, cadastrar, campo, entrar, enviado, executar, expect, fazenda_pronta, gravar, ir, linhas,
+                  na_entrada, preencher, sair, salvar, sessao, tocar, ver)
 from playwright.sync_api import Error
 
 
-def entrou(p, email, senha=SENHA):
-    entrar(p, email, senha)
+MEUS_REGISTROS = "milhogestor-41493a78-93af-4456-8622-a3bf49d6665f"
+
+
+def entrou(p, email):
+    entrar(p, email)
     p.wait_for_url("**/")
     enviado(p)
 
@@ -23,69 +27,12 @@ def guardado(p):
 
 
 def aparelho_limpo(p):
-    p.wait_for_selector("#email")
+    na_entrada(p)
     resto = guardado(p)
     assert not resto["chaves"], resto["chaves"]
-    assert not [b for b in resto["bancos"] if b.startswith("milhogestor-")], resto["bancos"]
+    # O perfil Meus registros não é da conta: fica no aparelho.
+    assert not [b for b in resto["bancos"] if b.startswith("milhogestor-") and b != MEUS_REGISTROS], resto["bancos"]
     assert not [u for u in resto["cache"] if "/v1/" in u], resto["cache"]
-
-
-def TST_E2E_20(p):
-    """Cadastro: confere cada campo, exige o aceite, guarda a data dele e não repete e-mail."""
-    p.goto("/cadastro")
-    tocar(p, "Criar conta")
-    for erro in ("Digite seu nome.", "Confira o e-mail", "Use pelo menos 8 letras ou números.", "é preciso aceitar"):
-        ver(p, erro)
-    p.fill("#nome", "Lia do Vale")
-    p.fill("#email", "invalido")
-    p.fill("#senha", "1234567")
-    tocar(p, "Criar conta")
-    ver(p, "Confira o e-mail")
-    ver(p, "Use pelo menos 8")
-    p.fill("#email", novo_email())
-    p.fill("#senha", SENHA)
-    tocar(p, "Criar conta")
-    ver(p, "é preciso aceitar")
-    assert not sessao(p)
-    email = novo_email()
-    cadastrar(p, email)
-    ir(p, "/perfil")
-    ver(p, "Você aceitou a política em")
-    sair(p)
-    p.goto("/cadastro")
-    p.fill("#nome", "Outra pessoa")
-    p.fill("#email", email.upper())
-    p.fill("#senha", SENHA)
-    p.get_by_role("checkbox").click()
-    tocar(p, "Criar conta")
-    ver(p, "Este e-mail já tem cadastro.")
-    assert not sessao(p)
-
-
-def TST_E2E_21(p):
-    """Senha: errada não entra, o link do e-mail troca, e a antiga deixa de valer."""
-    cadastrar(p)
-    sair(p)
-    entrar(p, p.email, "SenhaIncorreta")
-    ver(p, "E-mail ou senha incorretos.")
-    assert not sessao(p)
-    p.goto("/recuperar-senha")
-    p.fill("#email", p.email)
-    tocar(p, "Enviar link")
-    ver(p, "o link para criar uma senha nova aparece no terminal do servidor local")
-    ver(p, "Nenhum e-mail será enviado.")
-    expect(p.get_by_text("vai chegar um e-mail com o link")).to_have_count(0)
-    p.goto(next(x for x in iter(lambda: p.impressas.get(timeout=5), None) if "/nova-senha#" in x))
-    p.fill("#senha", "curta")
-    tocar(p, "Salvar senha")
-    ver(p, "Use pelo menos 8")
-    p.fill("#senha", "Nova-Senha-33")
-    tocar(p, "Salvar senha")
-    p.wait_for_url("**/")
-    sair(p)
-    entrar(p, p.email)
-    ver(p, "E-mail ou senha incorretos.")
-    entrou(p, p.email, "Nova-Senha-33")
 
 
 def TST_E2E_22(p):
@@ -136,12 +83,17 @@ def TST_E2E_23(p):
     ver(p, "Não enviada")
     ir(p, "/perfil")
     tocar(p, "Sair da conta")
+    outra = p.context.new_page()
+    outra.goto(p.base + "/fazendas")
+    ver(outra, "Não enviada")
+    p.bring_to_front()
     tocar(p, "Sair e perder")
+    na_entrada(outra)
     aparelho_limpo(p)
 
 
 def TST_E2E_24(p):
-    """Limite do plano: o app mostra o uso e avisa antes de a pessoa preencher. A recusa do servidor está em TST-DB-06."""
+    """Limite do plano: o app mostra o uso e avisa antes de a pessoa preencher. A recusa do servidor está em TST-SRV-04."""
     f, _, _ = fazenda_pronta(p)
     for i in range(4):
         gravar(p, "talhoes", nome=f"Lote {i}", fazenda_id=f, area_ha=0.5)
@@ -245,8 +197,6 @@ def TST_E2E_26(p):
     for tabela in ("perfis", "fazendas", "talhoes", "diario", "assinaturas"):
         r = api(p, tabela, conta=antiga)
         assert r.status in (401, 403) or (r.ok and not r.json()), tabela
-    entrar(p, p.email)
-    ver(p, "E-mail ou senha incorretos.")
     nova = cadastrar(p, p.email)
     assert nova["user"]["id"] != antiga["user"]["id"] and not linhas(p, "fazendas")
 
@@ -266,7 +216,9 @@ def TST_E2E_28(p):
         p.wait_for_timeout(50)
     aba = p.context.new_page()
     aba.base = p.base
-    entrou(aba, outro.email)
+    aba.goto("/entrar")
+    entrar(aba, outro.email, abrir_tela=False)
+    enviado(aba)
     try:
         presos[0].continue_()
     except Error:
@@ -284,4 +236,4 @@ def TST_E2E_28(p):
 
 
 if __name__ == "__main__":
-    executar(globals())
+    executar(globals(), script=Path(__file__).with_name("planos.mjs"))

@@ -21,9 +21,9 @@ Cada envio para a branch `main` inicia os [testes e a publicação do APK e do s
 
 ## Versão para navegadores
 
-No celular, no tablet e no computador, a versão web usa contas e um banco separado. Depois do primeiro acesso online, você pode lançar atividades mesmo sem sinal. Com o app aberto, ele envia os registros assim que a conexão volta. O APK e o site de demonstração publicados funcionam sem conta e, com a [entrada com o Google](#3-entrada-com-o-google-opcional), sincronizam entre si.
+O site funciona no celular, no tablet e no computador. Com a [entrada com o Google](#publicar), o site e o APK sincronizam entre si. Depois do primeiro acesso online, você pode lançar atividades mesmo sem sinal. Com o app aberto, ele envia os registros assim que a conexão volta.
 
-Veja os [requisitos do PDF, cálculos, testes e pendências](docs/requisitos.md). Esta versão é um MVP para avaliação. Ainda faltam a configuração do serviço de produção e os testes em aparelhos físicos.
+Veja os [requisitos do PDF, cálculos, testes e pendências](docs/requisitos.md). Esta versão é um MVP para avaliação. Ainda faltam os testes em aparelhos físicos.
 
 ## Ver no computador
 
@@ -34,11 +34,9 @@ npm install
 npm run local
 ```
 
-Abra [o app local](http://localhost:4173) e crie uma conta de teste. O servidor usa PGlite na pasta `.dados-locais` e o navegador guarda uma cópia por conta. Use dados fictícios e uma senha exclusiva para o teste. O link de "Esqueci a senha" aparece no terminal do servidor local. Esse modo não envia e-mail.
+Abra [o app local](http://localhost:4173) e toque em **Continuar com o Google**. Uma tela de teste faz o papel do Google: digite qualquer nome e e-mail fictícios. O servidor é o mesmo da pasta `servidor`, só que neste computador e com os dados em memória. Eles somem quando você encerra o comando, e só este computador alcança o endereço.
 
-Se a demonstração já estiver rodando em segundo plano, abra o endereço diretamente. Nessa execução, a saída do terminal fica em `milhogestor-local.log` na pasta do projeto. Mantenha o arquivo privado porque um pedido de recuperação gera um link de acesso. Depois de reiniciar o computador, use `npm run local` para reabrir os dados salvos.
-
-Se a demonstração já estiver pronta, entre com `produtor@exemplo.com` e a senha `milho2026`. A Fazenda Santa Rita e seus lançamentos são fictícios. Para criar essa conta em um banco local novo, instale o [Playwright](#conferir-depois-de-mudar) e execute uma vez em outro terminal, com o servidor ligado.
+Para abrir uma conta já cheia, com a Fazenda Santa Rita, instale o [Playwright](#conferir-depois-de-mudar) e execute em outro terminal, com o servidor ligado. Depois, entre com `produtor@exemplo.com`.
 
 ```
 python -X utf8 testes/e2e/amostra.py http://localhost:4173
@@ -52,45 +50,15 @@ python -X utf8 testes/e2e/amostra.py http://localhost:4173
 4. Em **Mais**, consulte os custos, a colheita e os relatórios. No computador, use o menu lateral. Os sete PDFs respeitam os filtros escolhidos.
 5. Em **Meu perfil**, baixe o backup, em JSON só com os registros ou em ZIP com as fotos. Ao restaurar na mesma conta, confirme a substituição dos registros presentes no arquivo. Os demais permanecem. O arquivo não contém as credenciais de acesso.
 
-### No Android, pelo mesmo Wi-Fi
-
-Use uma rede privada de confiança e dados fictícios. Mantenha uma única instância do servidor por banco. Se você iniciou o app pelo terminal, encerre a execução anterior com Ctrl+C e rode o comando abaixo.
-
-```
-npm run local -- --rede
-```
-
-No Chrome do celular, abra o endereço da sua rede que aparecer no terminal. A opção `--rede` habilita endereços IPv4 privados do computador. Quem estiver na mesma rede poderá alcançar o servidor de teste via HTTP. O Google de teste só funciona neste computador. No celular, use e-mail e senha.
+### No Android
 
 Para testar a instalação e o uso offline no Android, use a versão publicada em HTTPS. Abra o app online, entre na conta e espere a sincronização. Se o navegador permitir, toque em **Mais** e **Instalar no aparelho**, ou use o menu do navegador. Abra de novo, desligue a rede, salve uma atividade com foto e reconecte. Confira o registro em outro navegador depois de "Tudo enviado". O compartilhamento de PDF depende do navegador. O download fica disponível no próprio relatório.
 
 ## Publicar
 
-As partes 1 e 2 são da versão completa, com e-mail e senha. O APK e o site de demonstração só precisam da parte 3.
+O site e o APK saem a cada envio para a `main`. Os passos abaixo ligam o botão **Continuar com o Google** e a conta na nuvem. Sem eles, o app funciona só com os perfis guardados no aparelho. O uso sem conta continua disponível depois, e a pessoa pode copiar os registros dele para a conta uma vez, com as fotos.
 
-### 1. Banco e login, no Supabase
-
-1. Crie um projeto vazio no [Supabase](https://supabase.com). Para o teste no Brasil, prefira a região de São Paulo, se disponível.
-2. No SQL Editor, execute uma vez a [migração inicial](supabase/migrations/0001_inicial.sql), depois a [segunda](supabase/migrations/0002_entrar_com_google.sql), a [terceira](supabase/migrations/0003_categorias_de_despesa.sql), a [quarta](supabase/migrations/0004_vendas_e_contas.sql) e a [quinta](supabase/migrations/0005_limite_das_fotos.sql). Ao atualizar um projeto existente, rode as que faltam e o `wrangler deploy` do servidor antes de publicar o app. A primeira cria as tabelas, as regras de acesso e o armazenamento privado das fotos.
-3. Em **Connect** ou [Integrations > Data API](https://supabase.com/docs/guides/api/creating-routes), copie a URL do projeto. Mantenha a API ativa para o esquema `public` e o [limite de linhas por resposta](https://supabase.com/docs/reference/python/select) em pelo menos 1.000 para a paginação do app.
-4. Copie a [chave publicável](https://supabase.com/docs/guides/getting-started/api-keys) em **Project Settings > API Keys**. Somente a chave `sb_publishable_...` deve ir para o aplicativo.
-5. Configure [SMTP próprio](https://supabase.com/docs/guides/auth/auth-smtp) para entregar mensagens a produtores fora da equipe. Depois, traduza os [modelos de confirmação e recuperação de senha](https://supabase.com/docs/guides/auth/auth-email-templates).
-
-### 2. App
-
-1. Com o Node.js instalado, rode `npm install` na pasta do projeto. Copie [`.env.example`](.env.example) para `.env.local`. Preencha os quatro valores com a URL, a chave publicável, o nome do responsável e o contato de privacidade. Os valores `VITE_...` ficam públicos no navegador.
-2. Rode `npm run build`. Se aparecer o aviso de configuração incompleta, preencha os valores e gere a pasta novamente antes de publicar.
-3. Envie **somente a pasta `dist`**. Em [Netlify Drop](https://app.netlify.com/drop), [arraste a pasta](https://docs.netlify.com/start/quickstarts/netlify-drop-quickstart/) para a área de envio. No [Cloudflare Pages](https://developers.cloudflare.com/pages/get-started/direct-upload/), use **Workers & Pages > Create application** e o envio por arrastar arquivos. Guarde a URL HTTPS final.
-4. Volte ao Supabase em [Authentication > URL Configuration](https://supabase.com/docs/guides/auth/redirect-urls). Em **Site URL**, informe a origem do app. Em **Redirect URLs**, inclua a origem e a rota `/nova-senha`, por exemplo `https://app.exemplo.com` e `https://app.exemplo.com/nova-senha`.
-5. Abra `/cadastro` e recarregue a página. Confira a confirmação por e-mail, a recuperação de senha, duas contas distintas, o envio de uma foto, a restauração do backup e a instalação no Chrome para Android.
-
-O pacote inclui `_headers` e a regra de navegação do Netlify em `_redirects`. O [Cloudflare Pages já atende rotas do app](https://developers.cloudflare.com/pages/configuration/serving-pages/) quando não há `404.html` na raiz. Se o aviso apontar somente para a regra `/* /index.html 200`, confira se `/cadastro` e `/nova-senha` abrem diretamente. Em outra hospedagem, configure HTTPS, rotas do aplicativo para `index.html` e revalidação de `sw.js`.
-
-### 3. Entrada com o Google (opcional)
-
-O botão **Continuar com o Google** só aparece depois destes passos. No APK e no site de demonstração, ele também liga a conta na nuvem. O uso sem conta continua disponível, e a pessoa pode copiar os registros dele para a conta uma vez, com as fotos.
-
-A conta fica no servidor da pasta [`servidor`](servidor), um Worker da Cloudflare que cabe no plano gratuito e responde às mesmas rotas do Supabase que o app usa. Cada produtor tem um banco só dele, com os registros e as fotos (Durable Object). Uma lista central guarda só as contas e os planos (D1).
+A conta fica no servidor da pasta [`servidor`](servidor), um Worker da Cloudflare que cabe no plano gratuito e responde às rotas que a biblioteca `supabase-js` usa no app. Por isso, as variáveis do passo 6 têm `SUPABASE` no nome. Nenhum projeto no Supabase é necessário. Cada produtor tem um banco só dele, com os registros e as fotos (Durable Object). Uma lista central guarda só as contas e os planos (D1).
 
 1. Na pasta `servidor`, com o [Wrangler](https://developers.cloudflare.com/workers/wrangler/) conectado à sua conta, rode `wrangler d1 create milhogestor`, copie o `database_id` para `wrangler.jsonc` e rode `wrangler d1 migrations apply milhogestor --remote`.
 2. Rode `wrangler deploy`. O endereço que aparecer no fim é o do servidor. Se ele, o site ou o APK mudarem de endereço, atualize `RETORNOS` e `ORIGENS` em `wrangler.jsonc`.
@@ -100,12 +68,10 @@ A conta fica no servidor da pasta [`servidor`](servidor), um Worker da Cloudflar
 6. No GitHub, em **Settings > Secrets and variables > Actions > Variables**, crie `VITE_LOGIN_GOOGLE` com o valor `sim`, `VITE_SUPABASE_URL` com o endereço do servidor, `VITE_SUPABASE_PUBLISHABLE_KEY` com o valor `publica`, `VITE_RESPONSAVEL` e `VITE_CONTATO_PRIVACIDADE`. Envie um novo commit para `main`, mesmo vazio, porque repetir a publicação do mesmo commit não gera outro APK.
 7. Entre com uma conta Google no navegador e no APK. Confira o aceite da política, um registro nos dois lugares, a saída e a exclusão da conta.
 
-O servidor não tem cadastro por e-mail e senha. A versão completa, com eles, continua usando o Supabase.
+### Antes de abrir para clientes
 
-### 4. Antes de abrir para clientes
-
-- **Backup do servidor.** Na Cloudflare, cada banco guarda [os últimos 30 dias](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api), mas o projeto ainda não tem como restaurá-los nem uma cópia fora dela. No Supabase, programe e teste a recuperação do banco e das fotos separadamente. Os [backups do banco](https://supabase.com/docs/guides/platform/backups) não incluem os arquivos do Storage. No [plano gratuito](https://supabase.com/kb/faqs/platform/free-plan-backups), mantenha cópias externas próprias.
-- **Privacidade.** A política é um rascunho. Revise com um profissional a base legal, o atendimento ao titular, o acesso administrativo, a retenção e o [contrato de tratamento de dados](https://supabase.com/legal/customer-resources/data-processing-addendum). Consulte [Organization Settings > Legal Documents](https://supabase.com/docs/guides/security/soc-2-compliance). A cada mudança no texto, atualize `VERSAO_DOS_TERMOS` em `src/dados/conta.ts`.
+- **Backup do servidor.** Na Cloudflare, cada banco guarda [os últimos 30 dias](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api), mas o projeto ainda não tem como restaurá-los nem uma cópia fora dela.
+- **Privacidade.** A política é um rascunho. Revise com um profissional a base legal, o atendimento ao titular, o acesso administrativo e a retenção. A cada mudança no texto, atualize `VERSAO_DOS_TERMOS` em `src/dados/conta.ts`.
 - **Planos.** Os limites provisórios são uma fazenda e cinco talhões no Básico, três fazendas e 30 talhões no Produtor e uso sem esses limites no Profissional. Durante os testes, o Básico do servidor da Cloudflare está sem limite. Os preços ainda serão definidos. Não há cobrança real nem integração com meios de pagamento.
 
 O produtor não consegue mudar o próprio plano. Na Cloudflare, os planos e as contas mudam com `wrangler d1 execute milhogestor --remote --command "..."`.
@@ -114,19 +80,11 @@ O produtor não consegue mudar o próprio plano. Na Cloudflare, os planos e as c
 -- Encerra os testes: o Básico volta a uma fazenda e cinco talhões
 update planos set max_fazendas = 1, max_talhoes = 5 where id = 'basico';
 
--- Plano de um produtor
-update contas set plano_id = 'produtor', situacao = 'ativa', vence_em = '2027-12-31' where email = 'produtor@exemplo.com';
-```
-
-No Supabase, mudam no SQL Editor.
-
-```sql
 -- Preço e limites de um plano
 update planos set preco_mensal = 49.90, max_fazendas = 3, max_talhoes = 30 where id = 'produtor';
 
 -- Plano de um produtor. Planos: basico, produtor, profissional. Situações: teste, ativa, atrasada, cancelada.
-update assinaturas set plano_id = 'produtor', situacao = 'ativa', vence_em = '2027-12-31'
-where id = (select id from auth.users where email = 'produtor@exemplo.com');
+update contas set plano_id = 'produtor', situacao = 'ativa', vence_em = '2027-12-31' where email = 'produtor@exemplo.com';
 ```
 
 Vencido ou cancelado, o plano volta aos limites do Básico. Nada do que já foi cadastrado some.
@@ -146,14 +104,13 @@ Na pasta do projeto, execute as verificações.
 npm run typecheck
 npm run lint
 npm test
-npm run build
 npx --no-install vite build --mode teste --outDir dist-local
 python -X utf8 testes/e2e/rodar.py
 npm run demonstracao
 python -X utf8 testes/e2e/demonstracao.py
 ```
 
-`npm test` confere os cálculos, as regras do banco e o servidor da Cloudflare. Antes de publicar uma mudança em `servidor`, repita com `MINIFLARE` apontando para a pasta `node_modules/miniflare` de uma instalação do Wrangler, para usar o motor da Cloudflare: ele recusa coisas que o Node aceita. A suíte de navegador usa bases temporárias em memória, independentes da demonstração. Ela exercita o Chromium com toque, vários tamanhos de tela, letra ampliada e cenários com e sem internet.
+`npm test` confere os cálculos e o servidor da Cloudflare. Antes de publicar uma mudança em `servidor`, repita com `MINIFLARE` apontando para a pasta `node_modules/miniflare` de uma instalação do Wrangler, para usar o motor da Cloudflare: ele recusa coisas que o Node aceita. A suíte de navegador sobe esse mesmo servidor no computador, com dados temporários em memória. Ela exercita o Chromium com toque, vários tamanhos de tela, letra ampliada e cenários com e sem internet.
 
 ## Onde fica cada coisa
 
@@ -164,9 +121,8 @@ python -X utf8 testes/e2e/demonstracao.py
 | `src/telas` | As telas |
 | `src/components` | Peças usadas em várias telas |
 | `servidor` | Conta do Google e registros na nuvem, na Cloudflare. Usado pelo APK e pelo site de demonstração |
-| `supabase/migrations` | Tabelas, permissões e limites dos planos da versão completa |
-| `scripts` | Servidores de teste para este computador. Não servem para atender produtores |
-| `testes` | Contas, banco e telas |
+| `scripts` | Servidor de teste para este computador e geração do APK |
+| `testes` | Cálculos, servidor e telas |
 
 ### Como funciona sem internet
 
@@ -178,6 +134,6 @@ A imagem da mão segurando o celular no milharal foi gerada por IA. O visor most
 
 As três fotografias abaixo são do Departamento de Agricultura dos Estados Unidos (USDA), em domínio público, via Wikimedia Commons.
 
-- "Feed Corn Harvest at John N Mills & Sons (20130920-OC-LSC-0584)" aparece nas dúvidas, na entrada por e-mail e na recuperação de senha.
-- "Century Farmstead in Dane County, Wisconsin (NRCSWI00118)", de Bob Nichols, USDA NRCS, aparece no cadastro.
+- "Feed Corn Harvest at John N Mills & Sons (20130920-OC-LSC-0584)" aparece nas dúvidas e na tela de entrar de novo.
+- "Century Farmstead in Dane County, Wisconsin (NRCSWI00118)", de Bob Nichols, USDA NRCS, aparece no aceite da política.
 - "Planting in Indiana (20230504-NRCS-JT-0003)" aparece nos primeiros passos e no topo do Início no celular.

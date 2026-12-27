@@ -1,8 +1,8 @@
 """Caminhos do produtor, do primeiro cadastro à colheita e aos relatórios por fazenda."""
 from pathlib import Path
 
-from base import (aparelho, cadastrar, campo, entrar, enviado, executar, expect, fazenda_pronta,
-                  gravar, ir, linhas, preencher, salvar, texto, tocar, ver)
+from base import (aceitar, aparelho, cadastrar, campo, entrar, enviado, executar, expect, fazenda_pronta,
+                  gravar, ir, linhas, novo_email, pelo_google, preencher, salvar, texto, tocar, ver)
 from fluxo import conferir, tela
 from offline import escolher_foto
 from relatorios import baixar, escolher, junto
@@ -16,8 +16,8 @@ def foto(p, nome):
 
 def TST_E2E_70(p):
     """Abertura, marca, fotos e os quatro passos levam um produtor novo até o painel com dados."""
-    p.goto("/entrar")
-    expect(p).to_have_title("Entrar - MilhoGestor")
+    p.goto("/")
+    expect(p).to_have_title("MilhoGestor - Caderno de campo para milho")
     ver(p, "Planeje • Controle • Produza Mais.")
     foto(p, "colheitadeira")
     manifesto = p.request.get("/manifest.webmanifest").json()
@@ -31,12 +31,13 @@ def TST_E2E_70(p):
       })
     }""")
     assert cores == ["#075b25", "#159447", "#ffc928", "#ffffff", "#f3f5f3"], cores
-    p.locator('a[href="/cadastro"]').tap()
-    expect(p).to_have_title("Criar conta - MilhoGestor")
-    foto(p, "fazenda")
     p.set_viewport_size(dict(width=375, height=812))
-    expect(p.get_by_role("button", name="Criar conta")).to_be_in_viewport(ratio=1)
-    cadastrar(p)
+    pelo_google(p, novo_email())
+    expect(p).to_have_title("Falta só o seu aceite - MilhoGestor")
+    ver(p, "Planeje • Controle • Produza Mais.")
+    foto(p, "fazenda")
+    expect(p.get_by_role("button", name="Continuar", exact=True)).to_be_in_viewport(ratio=1)
+    aceitar(p)
     foto(p, "plantio")
     for i, (passo, dados) in enumerate([
         ("Cadastre a fazenda", dict(nome="Cedro", municipio="Crato", uf="CE", area_total_ha=18)),
@@ -202,6 +203,10 @@ def TST_E2E_75(p):
 
 def TST_E2E_76(p):
     """O vencimento troca os limites, mantém os registros e mostra o histórico de pagamentos."""
+    # O servidor ainda não registra pagamentos. A tela já sabe mostrá-los.
+    p.route("**/rest/v1/pagamentos*", lambda r: r.fulfill(json=[
+        dict(id=f"00000000-0000-4000-8000-00000000000{i}", plano_id="profissional", valor=45.9, vencimento=dia, situacao=situacao)
+        for i, (dia, situacao) in enumerate([("2024-10-05", "pago"), ("2024-11-05", "pendente")])]))
     cadastrar(p, "vencido@exemplo.com")
     ver(p, "Seu plano venceu")
     p.get_by_text("Seu plano venceu").tap()

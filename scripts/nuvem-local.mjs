@@ -1,25 +1,24 @@
-// Roda o servidor da Cloudflare (servidor/) neste computador, com um Google de mentira. Serve para os testes.
+// Roda o servidor da Cloudflare (servidor/) neste computador, com um Google de mentira. Serve para os testes e para "npm run local".
+// Os dados ficam só na memória e somem quando ele para.
 //
-//   MEMORIA=1 PORTA=5000 DIST=pasta node scripts/nuvem-local.mjs    entrega também o app pronto
-//   MINIFLARE=pasta/do/miniflare ...                                 usa o motor da Cloudflare no lugar do node:sqlite
+//   PORTA=5000 DIST=pasta node scripts/nuvem-local.mjs    outra porta e outra cópia do app pronto
+//   MINIFLARE=pasta/do/miniflare ...                      usa o motor da Cloudflare no lugar do node:sqlite
 import { readFile } from "node:fs/promises"
 import http from "node:http"
-import { extname, join } from "node:path"
+import { extname, join, resolve, sep } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import servidor, { Conta } from "../servidor/src/index.js"
 
 const PASTA = new URL("../servidor/", import.meta.url)
+const DIST = resolve(process.env.DIST ?? fileURLToPath(new URL("../dist-local", import.meta.url)))
+const PORTA = Number(process.env.PORTA ?? 4173)
+const LOCAL = `http://localhost:${PORTA}`
 export const SERVIDOR = "https://milho.supabase.co"
 export const VOLTA = "br.com.camsaudiovisual.milhogestor://entrar"
 export const SEGREDO = "segredo-somente-dos-testes-0123456789"
 const ESQUEMA = await readFile(new URL("migracoes/0001_inicial.sql", PASTA), "utf8")
-const VARIAVEIS = { SEGREDO, GOOGLE_CLIENT_ID: "cliente", GOOGLE_CLIENT_SECRET: "chave", RETORNOS: [VOLTA, "https://site.exemplo/app/"], ORIGENS: ["https://site.exemplo"] }
-if (process.env.PORTA) {
-  VARIAVEIS.ORIGENS.push(`http://localhost:${process.env.PORTA}`)
-  VARIAVEIS.RETORNOS.push(`http://localhost:${process.env.PORTA}/milhogestor/`)
-}
-
+const VARIAVEIS = { SEGREDO, GOOGLE_CLIENT_ID: "cliente", GOOGLE_CLIENT_SECRET: "chave", RETORNOS: [VOLTA, "https://site.exemplo/app/", `${LOCAL}/`, `${LOCAL}/milhogestor/`], ORIGENS: ["https://site.exemplo", LOCAL] }
 const b64 = (x) => Buffer.from(JSON.stringify(x)).toString("base64url")
 
 /** O código do Google de mentira já leva a pessoa dentro dele. */
@@ -133,8 +132,8 @@ async function login(nuvem, url) {
     if (ida.status !== 302) return ida
     const google = new URL(ida.headers.get("location")).searchParams
     const campos = { state: google.get("state"), nonce: google.get("nonce"), biscoito: ida.headers.get("set-cookie").split(";")[0], code_challenge: q.get("code_challenge") }
-    return new Response(`<!doctype html><title>Google de teste</title><form action="google-de-teste">${Object.entries(campos).map(([k, v]) => `<input type="hidden" name="${k}" value="${escapar(v)}">`).join("")}
-<input name="nome" value="Maria do Teste"><input name="email" value="maria.google@exemplo.com"><button name="acao" value="entrar">Continuar</button><button name="acao" value="cancelar">Cancelar</button></form>`, { headers: { "content-type": TIPOS[".html"] } })
+    return new Response(`<!doctype html><html lang="pt-BR"><title>Google de teste</title><h1>Google de teste</h1><p>Nenhuma conta de verdade é usada.</p><form action="google-de-teste">${Object.entries(campos).map(([k, v]) => `<input type="hidden" name="${k}" value="${escapar(v)}">`).join("")}
+<label>Nome <input name="nome" value="Maria do Teste"></label> <label>E-mail <input name="email" value="maria.google@exemplo.com"></label> <button name="acao" value="entrar">Continuar</button><button name="acao" value="cancelar">Cancelar</button></form>`, { headers: { "content-type": TIPOS[".html"] } })
   }
   const codigo = codigoDoGoogle({ sub: q.get("email"), email: q.get("email"), name: q.get("nome"), nonce: q.get("nonce") })
   const volta = new URLSearchParams({ state: q.get("state"), ...(q.get("acao") === "entrar" ? { code: codigo } : { error: "access_denied" }) })
@@ -143,12 +142,13 @@ async function login(nuvem, url) {
 
 async function entregar(url) {
   const tipo = TIPOS[extname(url.pathname)] // sem extensão conhecida, é uma tela do app
-  const dados = await readFile(join(process.env.DIST, tipo ? decodeURIComponent(url.pathname) : url.pathname.startsWith("/milhogestor/") ? "milhogestor/index.html" : "index.html")).catch(() => null)
-  return dados ? new Response(dados, { headers: { "content-type": tipo ?? TIPOS[".html"] } }) : new Response("", { status: 404 })
+  const arquivo = join(DIST, tipo ? decodeURIComponent(url.pathname) : url.pathname.startsWith("/milhogestor/") ? "milhogestor/index.html" : "index.html")
+  const dados = arquivo.startsWith(DIST + sep) ? await readFile(arquivo).catch(() => null) : null
+  return dados ? new Response(dados, { headers: { "content-type": tipo ?? TIPOS[".html"], "cache-control": "no-cache" } }) : new Response("", { status: 404 })
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const nuvem = await abrirNuvem()
+/** Entrega o app pronto e o servidor no mesmo endereço, só para este computador. */
+export function iniciarServidor(nuvem) {
   http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`)
     const partes = []
@@ -165,5 +165,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       console.error(e)
       res.writeHead(500).end()
     }
-  }).listen(Number(process.env.PORTA), "127.0.0.1", () => console.log("MilhoGestor local na nuvem de teste"))
+  }).listen(PORTA, "127.0.0.1", () => console.log(`MilhoGestor local: ${LOCAL}`))
 }
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) iniciarServidor(await abrirNuvem())

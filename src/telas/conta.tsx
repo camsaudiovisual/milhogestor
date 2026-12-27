@@ -36,7 +36,7 @@ import { NOVIDADES, VERSAO } from "@/dominio/novidades"
 import { baixarArquivo } from "@/lib/arquivos"
 import { useInstalacao } from "@/lib/instalar"
 import { Link } from "@/lib/rotas"
-import { ANDROID, SEM_CONTA } from "@/lib/android"
+import { ANDROID } from "@/lib/android"
 import { ListaDeAlertas } from "./painel"
 
 // Menu "Mais" (celular) ------------------------------------------------------------
@@ -272,8 +272,13 @@ function BotaoDeSair() {
     </Button>
   )
 
+  // Com sinal fraco, avisar o servidor demora. O botão mostra que a saída está em andamento.
+  function confirmar() {
+    setSaindo(true)
+    return sair().finally(() => setSaindo(false))
+  }
   async function pedir() {
-    if (!fila) return sair()
+    if (!fila) return confirmar()
     setSaindo(true)
     await sincronizar()
     setSaindo(false)
@@ -297,7 +302,7 @@ function BotaoDeSair() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Continuar no app</AlertDialogCancel>
-            <AlertDialogAction variant={fila ? "destructive" : "default"} onClick={() => void sair()}>
+            <AlertDialogAction variant={fila ? "destructive" : "default"} onClick={() => void confirmar()}>
               {fila ? "Sair e perder" : "Sair"}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -594,7 +599,7 @@ function TempoEVoz() {
 
 export function Privacidade() {
   const local = import.meta.env.MODE === "teste"
-  if (SEM_CONTA && !comGoogle) return (
+  if (!comGoogle) return (
     <main className="mx-auto max-w-2xl px-5 py-8 leading-relaxed">
       <Marca className="text-2xl" />
       <h1 className="mt-6 text-2xl font-bold">Política de privacidade</h1>
@@ -628,7 +633,7 @@ export function Privacidade() {
       </Topico>
       <Topico titulo="Quais dados guardamos">
         <p>Guardamos seu nome, e-mail, celular opcional e a data de aceite desta política. Também guardamos as fazendas, os talhões, os plantios, o diário, as fotos, os insumos, as despesas e as colheitas que você registra.</p>
-        {comGoogle && <p>Se você entrar com o Google, recebemos dele seu nome e seu e-mail. Não recebemos sua senha nem guardamos sua foto de perfil.</p>}
+        <p>Se você entrar com o Google, recebemos dele seu nome e seu e-mail. Não recebemos sua senha nem guardamos sua foto de perfil.</p>
         <p>As fotos são reduzidas no aparelho antes do envio, e a localização gravada pela câmera é removida.</p>
       </Topico>
       <Topico titulo="Para que usamos">
@@ -642,14 +647,12 @@ export function Privacidade() {
       <Topico titulo="Onde ficam">
         <p>O {ANDROID ? "aplicativo" : "navegador"} guarda uma cópia no aparelho para você trabalhar sem internet. {local
           ? "Nesta demonstração, os registros e as fotos vão para o computador que está rodando o MilhoGestor."
-          : `${SEM_CONTA ? "A Cloudflare hospeda as contas, os registros e as fotos." : "O Supabase hospeda o banco de dados e as fotos."} Eles podem ficar em servidores fora do Brasil.`}</p>
+          : "A Cloudflare hospeda as contas, os registros e as fotos. Eles podem ficar em servidores fora do Brasil."}</p>
       </Topico>
-      {SEM_CONTA && (
-        <Topico titulo="Uso sem conta">
-          <p>A fazenda de exemplo e o perfil Meus registros ficam só no aparelho. Se você entrar em uma conta e tocar em Levar para a conta, o app envia para ela uma cópia de Meus registros, com as fotos. Quem tiver acesso ao app pode abrir os dois. {ANDROID ? "Desinstalar o app" : "Limpar os dados do navegador"} apaga esses perfis.</p>
-          <p>{ANDROID ? "O app consulta o GitHub para buscar atualizações." : "O GitHub hospeda este site."} O GitHub recebe o endereço IP da conexão, e nenhum registro da lavoura vai para ele.</p>
-        </Topico>
-      )}
+      <Topico titulo="Uso sem conta">
+        <p>A fazenda de exemplo e o perfil Meus registros ficam só no aparelho. Se você entrar em uma conta e tocar em Levar para a conta, o app envia para ela uma cópia de Meus registros, com as fotos. Quem tiver acesso ao app pode abrir os dois. {ANDROID ? "Desinstalar o app" : "Limpar os dados do navegador"} apaga esses perfis.</p>
+        <p>{ANDROID ? "O app consulta o GitHub para buscar atualizações." : "O GitHub hospeda este site."} O GitHub recebe o endereço IP da conexão, e nenhum registro da lavoura vai para ele.</p>
+      </Topico>
       <Topico titulo="Por quanto tempo">
         <p>Os registros ficam no servidor enquanto a conta existir. A exclusão remove a conta, os registros e as fotos. Cópias de segurança, arquivos baixados e outros aparelhos podem conservar dados após a exclusão.</p>
       </Topico>

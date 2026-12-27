@@ -157,7 +157,7 @@ def TST_E2E_33(p):
         linha = next(x for x in linhas(p, tabela) if x[nome] == comprido(200))
         assert linha["observacoes"] == comprido(4000)
         p.get_by_text(inicio[:9]).first.wait_for()
-        assert p.evaluate("document.documentElement.scrollWidth <= innerWidth && !window.executou"), tabela
+        assert p.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth && !window.executou"), tabela
         ir(p, endereco(tabela, linha))
         assert campo(p, nome).input_value() == comprido(200) and campo(p, "observacoes").input_value() == comprido(4000)
 

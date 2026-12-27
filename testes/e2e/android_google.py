@@ -4,7 +4,7 @@ VITE_RESPONSAVEL=Teste VITE_CONTATO_PRIVACIDADE=teste@exemplo.com npm run androi
 from urllib.parse import urlsplit
 
 from android import guardados, inicio, trocar
-from base import RAIZ, enviado, executar, expect, ir, linhas, novo_email, salvar, sessao, tocar, ver
+from base import RAIZ, aceitar, enviado, executar, expect, ir, linhas, novo_email, salvar, sessao, tocar, ver
 from fotos import no_servidor
 from offline import escolher_foto
 
@@ -50,13 +50,6 @@ def voltar(p, volta):
     p.evaluate("v => { sessionStorage.volta = v; dispatchEvent(new Event('milho-entrar')) }", volta)
 
 
-def aceitar(p):
-    ver(p, "Falta só o seu aceite")
-    p.get_by_role("checkbox").click()
-    tocar(p, "Continuar")
-    enviado(p)
-
-
 def TST_E2E_93(p):
     """Entrar com o Google sincroniza a conta, e sair dela não toca nos registros locais, que nunca são enviados."""
     preparar(p)
@@ -89,7 +82,12 @@ def TST_E2E_93(p):
     ir(p, "/fazendas")
     ver(p, "Só no celular")
     assert not guardados(p)["fila"]
-    assert [f["nome"] for f in linhas(p, "fazendas", conta)] == ["Na nuvem"]
+    # Sair encerra o acesso no servidor. Para conferir o que ficou lá, a pessoa entra de novo.
+    trocar(p)
+    tocar(p, "Continuar com o Google")
+    voltar(p, navegador(p, email))
+    enviado(p)
+    assert [f["nome"] for f in linhas(p, "fazendas")] == ["Na nuvem"]
 
 
 def TST_E2E_94(p):

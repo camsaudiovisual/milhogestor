@@ -20,7 +20,6 @@ from playwright.sync_api import expect, sync_playwright
 
 RAIZ = Path(__file__).resolve().parents[2]
 DIST = Path(os.environ.get("DIST", RAIZ / "dist-local"))
-SENHA = "Milho-Teste-32"
 CELULAR = dict(viewport=dict(width=390, height=844), is_mobile=True, has_touch=True)
 CEPEA = "https://www.cepea.org.br/**"
 CONAB = "https://raw.githubusercontent.com/camsaudiovisual/milhogestor/precos/milho-por-estado.json"
@@ -34,18 +33,18 @@ expect.set_options(timeout=6000)
 # Servidor e aparelhos ---------------------------------------------------------------
 
 @contextmanager
-def servidor(app=DIST, script=RAIZ / "scripts/servidor-local.mjs"):
-    """Entrega o endereço e a fila de linhas que o servidor imprime, onde sai o link de recuperar senha."""
+def servidor(app=DIST, script=RAIZ / "scripts/nuvem-local.mjs"):
+    """Sobe o servidor da Cloudflare neste computador e entrega o endereço."""
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         porta = s.getsockname()[1]
     proc = subprocess.Popen(["node", script], stdout=subprocess.PIPE, encoding="utf8",
-                            env=dict(os.environ, MEMORIA="1", PORTA=str(porta), DIST=str(app)))
+                            env=dict(os.environ, PORTA=str(porta), DIST=str(app)))
     impressas = Queue()
     Thread(target=lambda: [impressas.put(linha.strip()) for linha in proc.stdout], daemon=True).start()
     try:
         assert "MilhoGestor local" in impressas.get(timeout=60)
-        yield f"http://localhost:{porta}", impressas
+        yield f"http://localhost:{porta}"
     finally:
         proc.terminate()
         proc.wait()
@@ -77,13 +76,12 @@ def executar(casos, **opcoes_servidor):
     pedidos = sys.argv[1:]
     nomes = [n for n in casos if n.startswith("TST_E2E_") and (not pedidos or n.removeprefix("TST_E2E_") in pedidos)]
     falhas = []
-    with servidor(**opcoes_servidor) as (base, impressas), sync_playwright() as pw:
+    with servidor(**opcoes_servidor) as base, sync_playwright() as pw:
         # NAVEGADOR=webkit usa o motor do Safari. Os casos 18 e 46 medem recursos que só o Chrome mostra.
         navegador = getattr(pw, os.environ.get("NAVEGADOR", "chromium")).launch()
         for nome in nomes:
             inicio = time.monotonic()
             p = abrir(navegador, base)
-            p.impressas = impressas
             try:
                 casos[nome](p)
                 assert not p.falhas, p.falhas
@@ -164,32 +162,45 @@ def novo_email():
     return f"produtor.{uuid4().hex[:12]}@exemplo.com"
 
 
-def cadastrar(p, email=None, nome="Lia do Vale", senha=SENHA):
-    p.email = email or novo_email()
-    p.goto("/cadastro")
-    p.fill("#nome", nome)
-    p.fill("#email", p.email)
-    p.fill("#senha", senha)
+def pelo_google(p, email, acao="Continuar", nome="Maria do Teste"):
+    """Entra pela tela que faz o papel do Google. Na primeira vez, a conta é criada."""
+    tocar(p, "Continuar com o Google")
+    p.get_by_role("heading", name="Google de teste").wait_for()
+    p.get_by_label("Nome").fill(nome)
+    p.get_by_label("E-mail").fill(email)
+    tocar(p, acao)
+
+
+def aceitar(p):
+    ver(p, "Falta só o seu aceite")
     p.get_by_role("checkbox").click()
-    tocar(p, "Criar conta")
-    p.wait_for_url("**/")
+    tocar(p, "Continuar")
     enviado(p)
+
+
+def cadastrar(p, email=None, nome="Lia do Vale"):
+    p.email = email or novo_email()
+    p.goto("/")
+    pelo_google(p, p.email, nome=nome)
+    aceitar(p)
     return sessao(p)
 
 
-def entrar(p, email, senha=SENHA, abrir_tela=True):
+def entrar(p, email, abrir_tela=True):
     if abrir_tela:
-        p.goto("/entrar")
-    p.fill("#email", email)
-    p.fill("#senha", senha)
-    tocar(p, "Entrar")
+        p.goto("/")
+    pelo_google(p, email)
+
+
+def na_entrada(p):
+    p.get_by_role("button", name="Continuar com o Google", exact=True).wait_for()
 
 
 def sair(p):
     p.goto("/mais")
     enviado(p)
     tocar(p, "Sair da conta")
-    p.wait_for_selector("#email")
+    na_entrada(p)
 
 
 def sessao(p):
