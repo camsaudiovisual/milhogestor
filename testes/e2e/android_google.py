@@ -1,4 +1,4 @@
-"""Conta do Google dentro do APK. Só o Android e o endereço do Supabase são simulados. Antes, gere o pacote com:
+"""Conta do Google dentro do APK. O servidor é o de verdade, da pasta servidor/. São simulados o Android, o Google e o endereço. Antes, gere o pacote com:
 VITE_LOGIN_GOOGLE=sim VITE_SUPABASE_URL=https://milho.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=local
 VITE_RESPONSAVEL=Teste VITE_CONTATO_PRIVACIDADE=teste@exemplo.com npm run android:web -- --outDir node_modules/.apk-google"""
 from urllib.parse import urlsplit
@@ -9,19 +9,22 @@ from fotos import no_servidor
 from offline import escolher_foto
 
 SUPABASE = "https://milho.supabase.co"
-CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"}
+LEVADOS = ("authorization", "content-type", "prefer", "access-control-request-headers")
+
+
+def preparar_rede(p):
+    """Leva o endereço do servidor ao servidor local, com as respostas dele por inteiro."""
+    def levar(r):
+        q = r.request
+        resposta = p.request.fetch(q.url.replace(SUPABASE, p.base), method=q.method, data=q.post_data_buffer,
+                                   headers={k: v for k, v in q.headers.items() if k in LEVADOS} | {"origin": p.base}, max_redirects=0)
+        r.fulfill(status=resposta.status, body=resposta.body(), headers=resposta.headers)
+    p.context.route(SUPABASE + "/**", levar)
 
 
 def preparar(p):
-    """Leva o endereço do Supabase ao servidor local e põe no lugar a ponte que o MainActivity.java oferece."""
-    def levar(r):
-        if r.request.method == "OPTIONS":
-            return r.fulfill(status=204, headers=CORS)
-        q = r.request
-        resposta = p.request.fetch(q.url.replace(SUPABASE, p.base), method=q.method, data=q.post_data_buffer,
-                                   headers={k: v for k, v in q.headers.items() if k in ("authorization", "content-type", "prefer")})
-        r.fulfill(status=resposta.status, body=resposta.body(), headers=CORS | {"content-type": resposta.headers.get("content-type", "")})
-    p.context.route(SUPABASE + "/**", levar)
+    """Põe no lugar a ponte que o MainActivity.java oferece."""
+    preparar_rede(p)
     p.add_init_script("""window.MilhoGestor = {
       versao: () => '0.1.0', verificar() {}, limparHistorico() {}, salvar() {}, tema() {}, ocupado() {},
       entrar(url) { window.aberto = url },
@@ -198,4 +201,4 @@ def TST_E2E_99(p):
 
 
 if __name__ == "__main__":
-    executar(globals(), app=RAIZ / "node_modules/.apk-google")
+    executar(globals(), app=RAIZ / "node_modules/.apk-google", script=RAIZ / "scripts/nuvem-local.mjs")

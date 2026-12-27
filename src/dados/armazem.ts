@@ -449,7 +449,7 @@ async function enviarFotos(a: Aberto) {
     if (!agora || agora.espera) continue
     const { foto, usada } = agora
     const subir = usada && foto.situacao === "enviar"
-    if (subir && !(await aceita((await pasta.upload(caminho, fotoJpeg(foto.blob!), { contentType: "image/jpeg", upsert: true })).error))) continue
+    if (subir && !(await aceita((await pasta.upload(caminho, await fotoJpeg(foto.blob!).arrayBuffer(), { contentType: "image/jpeg", upsert: true })).error))) continue
     if (!usada && !(await aceita((await pasta.remove([caminho])).error))) continue
     const concluir = async (guardar: boolean) => {
       const tx = a.db.transaction(LOJAS_DAS_FOTOS, "readwrite")

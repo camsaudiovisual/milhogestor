@@ -90,7 +90,12 @@ export function iniciarConta() {
   if (volta.has("error")) {
     definir({ falha: falhaNaVolta(volta) })
     history.replaceState(history.state, "", location.pathname)
-  }
+  } else if (SEM_CONTA && volta.has("code"))
+    // O supabase-js troca o código sozinho ao abrir, mas não avisa quando ele já não vale.
+    void supabase.auth.getSession().then(({ data }) => {
+      history.replaceState(history.state, "", location.pathname)
+      if (!data.session) definir({ falha: falhaNaVolta(volta) })
+    })
 }
 
 export function abrirPerfilLocal(exemplo: boolean) {

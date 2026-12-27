@@ -240,10 +240,8 @@ async function fotos(req, url, corpo, bruto) {
     if (!rows.length) throw new Erro(404, "not_found")
     return Buffer.from((await db.query("select conteudo from local.arquivos where nome = $1", [arquivo])).rows[0].conteudo)
   }
-  const formulario = await new Response(bruto, { headers: { "content-type": req.headers["content-type"] } }).formData()
-  const conteudo = [...formulario.values()].find((v) => typeof v !== "string")
   await comoUsuario(db, id, (tx) => tx.query("insert into storage.objects (bucket_id, name) values ('fotos', $1) on conflict (bucket_id, name) do update set name = excluded.name", [arquivo])).catch(recusar)
-  await db.query("insert into local.arquivos values ($1, $2) on conflict (nome) do update set conteudo = excluded.conteudo", [arquivo, new Uint8Array(await conteudo.arrayBuffer())])
+  await db.query("insert into local.arquivos values ($1, $2) on conflict (nome) do update set conteudo = excluded.conteudo", [arquivo, new Uint8Array(bruto)])
   return { Key: `fotos/${arquivo}`, path: arquivo }
 }
 

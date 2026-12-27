@@ -1,0 +1,16 @@
+{
+  "name": "milhogestor",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // SEGREDO, GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET são secrets da Cloudflare e nunca entram neste arquivo.
+  "vars": {
+    "RETORNOS": ["br.com.camsaudiovisual.milhogestor://entrar", "https://camsaudiovisual.github.io/milhogestor/"],
+    "ORIGENS": ["https://appassets.androidplatform.net", "https://camsaudiovisual.github.io"]
+  },
+  "durable_objects": { "bindings": [{ "name": "CONTAS", "class_name": "Conta" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Conta"] }],
+  "d1_databases": [{ "binding": "DB", "database_name": "milhogestor", "database_id": "a30e5c86-7b56-4425-bc17-b7464f7f2b8b", "migrations_dir": "migracoes" }],
+  "ratelimits": [{ "name": "TENTATIVAS", "namespace_id": "2601", "simple": { "limit": 30, "period": 60 } }]
+}

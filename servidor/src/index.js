@@ -1,0 +1,219 @@
+// Porta de entrada: login com o Google e conferência do acesso. Os dados ficam em conta.js, um banco por produtor.
+import { agora, Conta, emJson, Erro, json, lerJson, resumo, UUID } from "./conta.js"
+
+export { Conta }
+
+const VALIDADE = 3600
+const BASE64 = { alphabet: "base64url", omitPadding: true }
+const CABECALHO = new TextEncoder().encode('{"alg":"HS256","typ":"JWT"}').toBase64(BASE64)
+const BISCOITO = "__Host-milhogestor"
+
+// Assinatura --------------------------------------------------------------------
+
+const chave = (env) => {
+  if (!(env.SEGREDO?.length >= 32)) throw new Error("Falta o SEGREDO")
+  return crypto.subtle.importKey("raw", new TextEncoder().encode(env.SEGREDO), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"])
+}
+
+/** O tipo entra na assinatura, para um código de renovação nunca servir no lugar de outro. Com o CABECALHO, o resultado é um JWT. */
+async function selar(env, tipo, dados) {
+  const corpo = new TextEncoder().encode(JSON.stringify(dados)).toBase64(BASE64)
+  const firma = await crypto.subtle.sign("HMAC", await chave(env), new TextEncoder().encode(`${tipo}.${corpo}`))
+  return `${corpo}.${new Uint8Array(firma).toBase64(BASE64)}`
+}
+
+/** Devolve os dados, ou null se o selo não for deste servidor. */
+async function abrir(env, tipo, selo) {
+  const [corpo, firma, sobra] = String(selo ?? "").split(".")
+  const k = await chave(env)
+  let assinatura
+  try {
+    assinatura = Uint8Array.fromBase64(firma ?? "", { alphabet: "base64url" })
+  } catch {
+    return null
+  }
+  if (sobra !== undefined || !(await crypto.subtle.verify("HMAC", k, assinatura, new TextEncoder().encode(`${tipo}.${corpo}`)))) return null
+  return lerParte(corpo)
+}
+
+const lerParte = (corpo) => JSON.parse(new TextDecoder().decode(Uint8Array.fromBase64(corpo, { alphabet: "base64url" })))
+
+async function lerAcesso(req, env) {
+  const [, cabecalho, selo] = /^Bearer ([^.]+)\.(.+)$/.exec(req.headers.get("authorization")) ?? []
+  const acesso = cabecalho === CABECALHO ? await abrir(env, CABECALHO, selo) : null
+  if (!acesso) throw new Erro(401, "PGRST301", "JWT invalid")
+  if (acesso.exp < agora()) throw new Erro(401, "PGRST303", "JWT expired")
+  return acesso
+}
+
+// Conta -------------------------------------------------------------------------
+
+const banco = (env, id) => env.CONTAS.get(env.CONTAS.idFromName(id))
+
+async function interno(env, id, acao, corpo) {
+  const r = await banco(env, id).fetch(`https://conta/interno/v1/${acao}`, { method: "POST", body: JSON.stringify(corpo) })
+  if (!r.ok) throw new Error(`Conta respondeu ${r.status} em ${acao}`)
+  return r.json()
+}
+
+const lerConta = (env, id) => env.DB.prepare("select id, email, criado_em from contas where id = ?").bind(id).first()
+
+async function responderSessao(env, conta, { sessao, n }) {
+  if (!sessao) throw new Erro(400, "refresh_token_not_found", "Acesso vencido")
+  const expires_at = agora() + VALIDADE
+  const acesso = { sub: conta.id, email: conta.email, aud: "authenticated", role: "authenticated", session_id: sessao, exp: expires_at }
+  return json({
+    access_token: `${CABECALHO}.${await selar(env, CABECALHO, acesso)}`,
+    refresh_token: await selar(env, "renovar", { id: conta.id, sessao, n }),
+    token_type: "bearer", expires_in: VALIDADE, expires_at,
+    user: {
+      id: conta.id, aud: "authenticated", role: "authenticated", email: conta.email,
+      user_metadata: {}, app_metadata: { provider: "google" }, identities: [], created_at: conta.criado_em,
+    },
+  })
+}
+
+// Login -------------------------------------------------------------------------
+
+/** Aparece no navegador só quando não há como devolver a pessoa ao app. */
+const pagina = (status) =>
+  new Response(
+    `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>MilhoGestor</title>
+<body style="font:18px system-ui;max-width:26rem;margin:3rem auto;padding:0 1rem"><h1 style="font-size:1.4rem">A entrada não foi concluída</h1><p>${
+      status === 429 ? "Muitas tentativas seguidas. Espere um minuto, volte ao MilhoGestor e tente de novo." : "Volte ao MilhoGestor e toque de novo em Continuar com o Google."
+    }</p>`,
+    { status, headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'", "cache-control": "no-store" } }
+  )
+
+const redirecionar = (destino, biscoito, duracao) =>
+  new Response(null, {
+    status: 302,
+    headers: {
+      location: destino, "cache-control": "no-store", "referrer-policy": "no-referrer",
+      // Lax, e não Strict: este cookie precisa voltar quando o Google devolve a pessoa.
+      "set-cookie": `${BISCOITO}=${biscoito}; Path=/; Max-Age=${duracao}; HttpOnly; Secure; SameSite=Lax`,
+    },
+  })
+
+const enderecoDeVolta = (url) => `${url.origin}/auth/v1/callback`
+
+async function authorize(req, env, url) {
+  const q = url.searchParams
+  const volta = q.get("redirect_to")
+  const desafio = q.get("code_challenge") ?? ""
+  if (q.get("provider") !== "google" || !env.RETORNOS.includes(volta)) return pagina(400)
+  if (q.get("code_challenge_method")?.toLowerCase() !== "s256" || !/^[\w-]{43}$/.test(desafio)) return pagina(400)
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new Error("Falta a chave do Google")
+  // O cookie prova que quem volta do Google é o navegador que saiu daqui. O Google só vê o resumo dele.
+  const biscoito = crypto.getRandomValues(new Uint8Array(32)).toHex()
+  const nonce = await resumo(biscoito)
+  return redirecionar("https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({
+    client_id: env.GOOGLE_CLIENT_ID, redirect_uri: enderecoDeVolta(url), response_type: "code", scope: "openid email profile",
+    prompt: "select_account", nonce, state: await selar(env, "estado", { nonce, volta, desafio, vence: agora() + 600 }),
+  }), biscoito, 600)
+}
+
+async function callback(req, env, url) {
+  const q = url.searchParams
+  const estado = await abrir(env, "estado", q.get("state"))
+  if (!estado) return pagina(400)
+  const voltar = (dados) => redirecionar(`${estado.volta}?${new URLSearchParams(dados)}`, "", 0)
+  const biscoito = (req.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(`${BISCOITO}=`))?.slice(BISCOITO.length + 1)
+  if (estado.vence < agora() || !biscoito || (await resumo(biscoito)) !== estado.nonce) return voltar({ error: "access_denied", error_code: "bad_oauth_state" })
+  if (!q.get("code")) return voltar({ error: "access_denied" })
+  try {
+    const r = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      body: new URLSearchParams({
+        code: q.get("code"), client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: enderecoDeVolta(url), grant_type: "authorization_code",
+      }),
+    })
+    if (!r.ok) throw new Error(`Google respondeu ${r.status}`)
+    // O token vem direto do Google por HTTPS, então dispensa conferir a assinatura (OpenID Connect Core, 3.1.3.7).
+    const g = lerParte((await r.json()).id_token.split(".")[1])
+    if (!["https://accounts.google.com", "accounts.google.com"].includes(g.iss) || g.aud !== env.GOOGLE_CLIENT_ID || !(g.exp > agora()) || g.nonce !== estado.nonce)
+      throw new Error("Token do Google não confere")
+    if (!g.sub || !g.email || g.email_verified !== true) return voltar({ error: "access_denied", error_code: "email_not_confirmed" })
+    const data = new Date().toISOString()
+    const { id } = await env.DB.prepare(
+      `insert into contas (id, google, email, criado_em, atualizado_em) values (?, ?, ?, ?, ?)
+       on conflict (google) do update set email = excluded.email returning id`
+    ).bind(crypto.randomUUID(), g.sub, g.email, data, data).first()
+    const { codigo } = await interno(env, id, "entrar", { id, nome: g.name, desafio: estado.desafio })
+    return voltar({ code: `${id}.${codigo}` })
+  } catch (e) {
+    console.error("callback:", e.message)
+    return voltar({ error: "server_error" })
+  }
+}
+
+async function token(req, env, url) {
+  const corpo = await lerJson(req)
+  if (url.searchParams.get("grant_type") === "pkce") {
+    const [id, codigo] = String(corpo.auth_code ?? "").split(".")
+    const conta = UUID.test(id) && codigo ? await lerConta(env, id) : null
+    if (!conta) throw new Erro(400, "flow_state_not_found", "Código inválido")
+    return responderSessao(env, conta, await interno(env, id, "trocar", { codigo, verificador: String(corpo.code_verifier ?? "") }))
+  }
+  if (url.searchParams.get("grant_type") !== "refresh_token") throw new Erro(400, "unsupported_grant_type")
+  const pedido = await abrir(env, "renovar", corpo.refresh_token)
+  const conta = pedido && (await lerConta(env, pedido.id))
+  return responderSessao(env, conta, conta ? await interno(env, pedido.id, "renovar", pedido) : {})
+}
+
+async function logout(req, env) {
+  const { sub, session_id } = await lerAcesso(req, env)
+  await interno(env, sub, "sair", { sessao: session_id })
+  return new Response(null, { status: 204 })
+}
+
+const LOGIN = { "GET authorize": authorize, "GET callback": callback, "POST token": token, "POST logout": logout }
+
+async function atender(req, env, url) {
+  if (Number(req.headers.get("content-length")) > 6 * 1024 * 1024) throw new Erro(413, "muito_grande")
+  if (url.pathname.startsWith("/auth/v1/")) {
+    const nome = `${req.method} ${url.pathname.slice(9)}`
+    const rota = Object.hasOwn(LOGIN, nome) ? LOGIN[nome] : null
+    if (!rota) throw new Erro(404, "rota_desconhecida")
+    const naTela = req.method === "GET"
+    // A renovação fica fora do limite: ela já exige um código assinado, e uma recusa tiraria a pessoa da conta.
+    if (naTela || url.searchParams.get("grant_type") === "pkce") {
+      const { success } = await env.TENTATIVAS.limit({ key: req.headers.get("cf-connecting-ip") ?? "" })
+      if (!success) {
+        if (naTela) return pagina(429)
+        throw new Erro(429, "over_request_rate_limit", "Muitos pedidos seguidos")
+      }
+    }
+    return rota(req, env, url)
+  }
+  if (!/^\/(rest\/v1|storage\/v1\/object)\/./.test(url.pathname)) throw new Erro(404, "rota_desconhecida")
+  return banco(env, (await lerAcesso(req, env)).sub).fetch(req)
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url)
+    const origem = req.headers.get("origin")
+    let resposta
+    if (req.method === "OPTIONS") resposta = new Response(null, { status: 204 })
+    else
+      try {
+        resposta = await atender(req, env, url)
+      } catch (e) {
+        // Falha nossa responde 503: o app guarda a fila e a sessão e tenta depois. Um 4xx aqui descartaria as duas.
+        if (!(e instanceof Erro)) console.error(req.method, url.pathname.split("/").slice(0, 4).join("/"), e?.message)
+        resposta = e instanceof Erro ? emJson(e) : url.pathname.startsWith("/auth/v1/") && req.method === "GET" ? pagina(503) : emJson(new Erro(503, "indisponivel", "Tente de novo em instantes"))
+      }
+    if (!env.ORIGENS.includes(origem)) return resposta
+    resposta = new Response(resposta.body, resposta)
+    resposta.headers.set("access-control-allow-origin", origem)
+    resposta.headers.append("vary", "Origin")
+    if (req.method === "OPTIONS") {
+      resposta.headers.set("access-control-allow-methods", "GET, POST, PATCH, DELETE")
+      resposta.headers.set("access-control-allow-headers", req.headers.get("access-control-request-headers") ?? "")
+      resposta.headers.set("access-control-max-age", "86400")
+    }
+    return resposta
+  },
+}

@@ -194,7 +194,7 @@ def sessao(p):
 
 def enviado(p):
     """Espera o topo da tela dizer que não falta enviar nem receber nada."""
-    p.locator('header a[href="/envio"][aria-label="Tudo enviado"]').wait_for(timeout=40_000)
+    p.locator('header a[href$="/envio"][aria-label="Tudo enviado"]').wait_for(timeout=40_000)
 
 
 def api(p, tabela, metodo="GET", dados=None, conta=None):

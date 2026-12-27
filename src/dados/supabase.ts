@@ -10,7 +10,7 @@ const chave: string | undefined = local ? "local" : import.meta.env.VITE_SUPABAS
 export const comGoogle = local || (Boolean(url && chave) && import.meta.env.VITE_LOGIN_GOOGLE === "sim")
 
 export const configurado = SEM_CONTA || Boolean(url && chave)
-// No Android, o login volta por um endereço que outro aplicativo poderia capturar. Com PKCE, o código só vale neste aparelho.
+// Com PKCE, o código que volta do login só vale no aparelho que o pediu, mesmo que outro aplicativo capture o endereço.
 export const supabase = (SEM_CONTA ? comGoogle : configurado)
-  ? createClient(url!, chave!, ANDROID ? { auth: { flowType: "pkce", detectSessionInUrl: false } } : undefined)
+  ? createClient(url!, chave!, SEM_CONTA ? { auth: { flowType: "pkce", detectSessionInUrl: !ANDROID } } : undefined)
   : null!

@@ -1,0 +1,433 @@
+// O servidor da Cloudflare visto por fora, pelas mesmas rotas que o app usa.
+// Com MINIFLARE=pasta/do/miniflare, roda no motor da Cloudflare em vez do node:sqlite.
+import assert from "node:assert/strict"
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto"
+import { readFile } from "node:fs/promises"
+import { after, before, test } from "node:test"
+import { Conta } from "../servidor/src/conta.js"
+import { abrirNuvem, codigoDoGoogle, SEGREDO, SERVIDOR, VOLTA } from "../scripts/nuvem-local.mjs"
+
+let nuvem, ana, beto, dadosDaAna
+const DO_PRODUTOR = ["fazendas", "talhoes", "safras", "plantios", "insumos", "diario", "despesas", "acompanhamentos", "colheitas"]
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(5000)])
+
+const desafioDe = (v) => createHash("sha256").update(v).digest("base64url")
+const authorize = (extra = {}) =>
+  nuvem.pedir(`/auth/v1/authorize?${new URLSearchParams({ provider: "google", redirect_to: VOLTA, code_challenge: desafioDe("v".repeat(50)), code_challenge_method: "s256", ...extra })}`)
+
+/** Ida ao Google e volta. Devolve o que chega ao app no endereço de retorno. */
+async function passarPeloGoogle(pessoa, { cookie, verificador = "v".repeat(50), ...extra } = {}) {
+  const ida = await authorize({ code_challenge: desafioDe(verificador) })
+  assert.equal(ida.status, 302)
+  const google = new URL(ida.headers.get("location"))
+  assert.equal(google.origin, "https://accounts.google.com")
+  assert.equal(google.searchParams.get("redirect_uri"), `${SERVIDOR}/auth/v1/callback`)
+  const volta = new URLSearchParams({ state: google.searchParams.get("state"), code: codigoDoGoogle({ sub: pessoa.email, name: "Produtor de teste", nonce: google.searchParams.get("nonce"), ...pessoa }), ...extra })
+  const r = await nuvem.pedir(`/auth/v1/callback?${volta}`, { headers: { cookie: cookie ?? ida.headers.get("set-cookie").split(";")[0] } })
+  assert.equal(r.status, 302)
+  const destino = r.headers.get("location")
+  assert.ok(destino.startsWith(`${VOLTA}?`), destino)
+  return new URLSearchParams(destino.split("?")[1])
+}
+
+const token = async (tipo, corpo) => {
+  const r = await nuvem.pedir(`/auth/v1/token?grant_type=${tipo}`, { method: "POST", body: JSON.stringify(corpo) })
+  return { status: r.status, ...(await r.json()) }
+}
+const renovar = (refresh_token) => token("refresh_token", { refresh_token })
+
+async function entrar(email, { nome = "Produtor de teste", aceitar = true } = {}) {
+  const volta = await passarPeloGoogle({ email, name: nome })
+  const s = await token("pkce", { auth_code: volta.get("code"), code_verifier: "v".repeat(50) })
+  assert.equal(s.status, 200, s.message)
+  const conta = { ...s, id: s.user.id }
+  if (aceitar) assert.equal((await mudar(conta, "perfis", conta.id, { termos_versao: "v1" })).status, 200)
+  return conta
+}
+
+async function chamar(conta, metodo, caminho, corpo, cabecalhos = {}) {
+  const r = await nuvem.pedir(caminho, {
+    method: metodo,
+    headers: { ...(conta && { authorization: `Bearer ${conta.access_token}` }), ...cabecalhos },
+    body: Buffer.isBuffer(corpo) ? corpo : corpo && JSON.stringify(corpo),
+  })
+  const texto = await r.text()
+  return { status: r.status, corpo: texto && JSON.parse(texto) }
+}
+const ler = async (conta, tabela, busca = "") => {
+  const r = await chamar(conta, "GET", `/rest/v1/${tabela}?select=*&order=id.asc${busca}`)
+  assert.equal(r.status, 200, `${tabela}: ${JSON.stringify(r.corpo)}`)
+  return r.corpo
+}
+const gravar = (conta, tabela, linha, prefer = "resolution=merge-duplicates") =>
+  chamar(conta, "POST", `/rest/v1/${tabela}`, tabela === "perfis" ? linha : { user_id: conta.id, ...linha }, { prefer })
+const mudar = (conta, tabela, id, campos) => chamar(conta, "PATCH", `/rest/v1/${tabela}?id=eq.${id}&select=id`, campos)
+const apagar = (conta, tabela, id) => chamar(conta, "DELETE", `/rest/v1/${tabela}?id=eq.${id}`)
+const inserir = async (conta, tabela, linha) => {
+  const r = await gravar(conta, tabela, { id: randomUUID(), ...linha })
+  assert.equal(r.status, 200, `${tabela}: ${JSON.stringify(r.corpo)}`)
+  return r.corpo[0].id
+}
+const recusar = async (resposta, status, codigo, motivo) => {
+  const { status: s, corpo } = await resposta
+  assert.deepEqual([s, corpo.code], [status, codigo], motivo)
+}
+
+const fazenda = (id = randomUUID()) => ({ id, nome: "Santa Rita", municipio: "Sorriso", uf: "MT", area_total_ha: 100 })
+const talhao = (fazenda_id, id = randomUUID()) => ({ id, fazenda_id, nome: "Talhão 1", area_ha: 10 })
+const enviarFoto = (conta, caminho, dados = JPEG) =>
+  chamar(conta, "POST", `/storage/v1/object/fotos/${caminho}`, dados, { "x-upsert": "true", "content-type": "image/jpeg" })
+const listarFotos = (conta, prefix = conta.id) => chamar(conta, "POST", "/storage/v1/object/list/fotos", { prefix, limit: 100 })
+const excluir = (conta, conta_confirmada = conta.id) => chamar(conta, "POST", "/rest/v1/rpc/excluir_minha_conta", { conta_confirmada })
+const forjar = (dados, segredo = SEGREDO) => {
+  const corpo = [{ alg: "HS256", typ: "JWT" }, dados].map((x) => Buffer.from(JSON.stringify(x)).toString("base64url")).join(".")
+  return { access_token: `${corpo}.${createHmac("sha256", segredo).update(corpo).digest("base64url")}` }
+}
+
+/** Cria uma linha em cada tabela do produtor. */
+async function preencher(conta) {
+  const f = await inserir(conta, "fazendas", fazenda())
+  const t = await inserir(conta, "talhoes", talhao(f))
+  const s = await inserir(conta, "safras", { epoca: "verao", ano_agricola: "2026/2027" })
+  const p = await inserir(conta, "plantios", { safra_id: s, talhao_id: t, area_plantada_ha: 10, data_plantio: "2026-10-01", cultivar: "Híbrido A" })
+  const i = await inserir(conta, "insumos", { nome: "Ureia", categoria: "fertilizante", unidade: "kg" })
+  await inserir(conta, "diario", { tipo: "adubacao", data: "2026-10-20", talhao_id: t, safra_id: s, descricao: "Cobertura", insumo_id: i, quantidade: 5 })
+  await inserir(conta, "despesas", { data: "2026-10-01", categoria: "adubacao", descricao: "Ureia", valor: 100, fazenda_id: f, safra_id: s, talhao_id: t, insumo_id: i, quantidade: 50 })
+  await inserir(conta, "acompanhamentos", { plantio_id: p, estagio: "emergencia", data: "2026-10-08" })
+  await inserir(conta, "colheitas", { safra_id: s, talhao_id: t, data: "2027-02-10", area_colhida_ha: 10, quantidade_kg: 90000 })
+  assert.equal((await enviarFoto(conta, `${conta.id}/${randomUUID()}.jpg`)).status, 200)
+  return { fazenda: f, talhao: t, safra: s, plantio: p, insumo: i }
+}
+
+before(async () => {
+  nuvem = await abrirNuvem()
+  ana = await entrar("ana@exemplo.com", { nome: "Ana" })
+  beto = await entrar("beto@exemplo.com")
+  dadosDaAna = await preencher(ana)
+})
+after(() => nuvem.fechar())
+
+test("TST-SRV-01 conta nova traz o nome do Google, o plano Básico sem limite e nenhum pagamento", async () => {
+  const [perfil] = await ler(ana, "perfis")
+  assert.deepEqual([perfil.id, perfil.nome, perfil.telefone, perfil.peso_saca_kg], [ana.id, "Ana", null, 60])
+  const [assinatura] = await ler(ana, "assinaturas")
+  assert.deepEqual([assinatura.id, assinatura.plano_id, assinatura.situacao], [ana.id, "basico", "ativa"])
+  assert.deepEqual((await ler(ana, "planos")).map((p) => [p.id, p.max_fazendas, p.max_talhoes]), [["basico", null, null], ["produtor", 3, 30], ["profissional", null, null]])
+  assert.deepEqual(await ler(ana, "pagamentos"), [])
+  assert.equal((await ler(await entrar("sem-nome@exemplo.com", { nome: "   " }), "perfis"))[0].nome, "Produtor")
+  assert.equal((await entrar("ana@exemplo.com")).id, ana.id)
+  assert.equal((await ler(ana, "perfis"))[0].nome, "Ana", "entrar de novo não troca o nome")
+})
+
+test("TST-SRV-02 um produtor não alcança registros nem fotos de outro", async () => {
+  for (const tabela of DO_PRODUTOR) {
+    assert.deepEqual(await ler(beto, tabela), [], tabela)
+    const [linha] = await ler(ana, tabela)
+    assert.equal(linha.user_id, ana.id)
+    assert.deepEqual((await mudar(beto, tabela, linha.id, {})).corpo, [], tabela)
+    await apagar(beto, tabela, linha.id)
+    assert.equal((await ler(ana, tabela)).length, 1, tabela)
+  }
+  await recusar(gravar(beto, "fazendas", { ...fazenda(), user_id: ana.id }), 403, "42501")
+  await recusar(gravar(beto, "talhoes", talhao(dadosDaAna.fazenda)), 409, "23503")
+  await recusar(gravar(beto, "perfis", { id: ana.id, nome: "Invasão" }), 403, "42501")
+  await recusar(mudar(beto, "perfis", ana.id, { nome: "Invasão" }), 403, "42501")
+
+  const [foto] = (await listarFotos(ana)).corpo
+  const caminho = `${ana.id}/${foto.name}`
+  assert.deepEqual((await listarFotos(beto, ana.id)).corpo, [])
+  assert.deepEqual((await chamar(beto, "DELETE", "/storage/v1/object/fotos", { prefixes: [caminho] })).corpo, [])
+  assert.equal((await chamar(beto, "GET", `/storage/v1/object/fotos/${caminho}`)).status, 404)
+  await recusar(enviarFoto(beto, caminho), 403, "42501")
+  const baixada = await nuvem.pedir(`/storage/v1/object/fotos/${caminho}`, { headers: { authorization: `Bearer ${ana.access_token}` } })
+  assert.deepEqual(Buffer.from(await baixada.arrayBuffer()), JPEG)
+})
+
+test("TST-SRV-03 plano, assinatura e pagamento são só para leitura", async () => {
+  for (const tabela of ["planos", "assinaturas", "pagamentos"]) {
+    await recusar(gravar(beto, tabela, { id: beto.id, plano_id: "profissional" }), 403, "42501", tabela)
+    await recusar(mudar(beto, tabela, beto.id, { plano_id: "profissional" }), 403, "42501", tabela)
+    await recusar(apagar(beto, tabela, beto.id), 403, "42501", tabela)
+  }
+  await recusar(apagar(beto, "perfis", beto.id), 403, "42501")
+  for (const tabela of ["contas", "sessoes", "codigos", "esquema", "sqlite_master", "fazendas;drop"]) assert.equal((await chamar(beto, "GET", `/rest/v1/${tabela}`)).status, 404, tabela)
+})
+
+test("TST-SRV-04 limite do plano barra cadastro novo, mas não edição", async () => {
+  const carla = await entrar("carla@exemplo.com")
+  const contratar = (plano, situacao, vence) =>
+    nuvem.DB.prepare("update contas set plano_id = ?, situacao = ?, vence_em = ? where id = ?").bind(plano, situacao, vence, carla.id).run()
+  await nuvem.DB.prepare("update planos set max_fazendas = 1, max_talhoes = 5 where id = 'basico'").run()
+  try {
+    const primeira = fazenda()
+    await inserir(carla, "fazendas", primeira)
+    const recusada = async (motivo) => {
+      const r = await gravar(carla, "fazendas", fazenda())
+      assert.ok(r.status === 400 && r.corpo.message.includes("limite_do_plano"), motivo)
+    }
+    await recusada("Básico")
+    assert.equal((await gravar(carla, "fazendas", { ...primeira, nome: "Novo nome" })).status, 200, "edição enviada como cadastro")
+    assert.deepEqual((await ler(carla, "fazendas")).map((f) => f.nome), ["Novo nome"])
+    await contratar("produtor", "ativa", "2000-01-01")
+    await recusada("plano vencido")
+    await contratar("produtor", "cancelada", null)
+    await recusada("plano cancelado")
+    await contratar("produtor", "ativa", "2999-01-01")
+    await inserir(carla, "fazendas", fazenda())
+    await contratar("basico", "ativa", null)
+    for (let n = 0; n < 5; n++) await inserir(carla, "talhoes", talhao(primeira.id))
+    assert.match((await gravar(carla, "talhoes", talhao(primeira.id))).corpo.message, /limite_do_plano/)
+    assert.equal((await ler(carla, "talhoes")).length, 5)
+  } finally {
+    await nuvem.DB.prepare("update planos set max_fazendas = null, max_talhoes = null where id = 'basico'").run()
+  }
+})
+
+test("TST-SRV-05 sem acesso válido, nada responde", async () => {
+  const vencido = forjar({ sub: ana.id, session_id: "x", exp: 1 })
+  const outro = forjar({ sub: ana.id, session_id: "x", exp: 9e9 }, "outro-segredo-0123456789-0123456789")
+  const inexistente = forjar({ sub: randomUUID(), session_id: "x", exp: 9e9 })
+  for (const conta of [null, { access_token: "chave-publica" }, { access_token: "a.b.c" }, { access_token: ana.refresh_token }, vencido, outro, inexistente]) {
+    for (const caminho of ["/rest/v1/fazendas", "/rest/v1/planos", `/storage/v1/object/fotos/${ana.id}/${randomUUID()}.jpg`])
+      assert.equal((await chamar(conta, "GET", caminho)).status, 401, caminho)
+    assert.equal((await excluir({ ...conta, id: ana.id })).status, 401)
+  }
+  assert.equal((await chamar(ana, "POST", "/interno/v1/entrar", { id: ana.id })).status, 404)
+  assert.equal((await chamar(ana, "POST", "/rest/v1/../../interno/v1/entrar", { id: ana.id })).status, 404)
+})
+
+test("TST-SRV-06 fotos ficam só na pasta do dono, em JPEG e dentro do tamanho", async () => {
+  const foto = `${randomUUID()}.jpg`
+  for (const nome of [`${ana.id}/${foto}`, foto, `${beto.id}/outra/${foto}`, `${beto.id}/pagina.html`]) await recusar(enviarFoto(beto, nome), 403, "42501", nome)
+  assert.equal((await enviarFoto(beto, `${beto.id}/${foto}`, Buffer.from("<html>"))).status, 415)
+  const pesada = Buffer.concat([JPEG, Buffer.alloc(5 * 1024 * 1024)])
+  assert.equal((await enviarFoto(beto, `${beto.id}/${foto}`, pesada)).status, 413)
+  assert.deepEqual((await listarFotos(beto)).corpo, [])
+  const maior = pesada.subarray(0, 5 * 1024 * 1024)
+  for (const dados of [JPEG, maior]) assert.equal((await enviarFoto(beto, `${beto.id}/${foto}`, dados)).status, 200)
+  assert.deepEqual((await listarFotos(beto)).corpo.map((f) => f.name), [foto])
+  const r = await nuvem.pedir(`/storage/v1/object/authenticated/fotos/${beto.id}/${foto}`, { headers: { authorization: `Bearer ${beto.access_token}` } })
+  assert.equal(r.headers.get("content-type"), "image/jpeg")
+  assert.ok(Buffer.from(await r.arrayBuffer()).equals(maior))
+  assert.equal((await chamar(beto, "DELETE", "/storage/v1/object/fotos", { prefixes: [`${beto.id}/${foto}`] })).corpo.length, 1)
+})
+
+test("TST-SRV-07 valores impossíveis são recusados", async () => {
+  const { safra, talhao: t, fazenda: f } = dadosDaAna
+  const plantio = { safra_id: safra, talhao_id: t, area_plantada_ha: 1, data_plantio: "2026-10-01", cultivar: "A" }
+  const casos = [
+    ["fazendas", { ...fazenda(), area_total_ha: -1 }], ["fazendas", { ...fazenda(), area_total_ha: "10" }], ["fazendas", { ...fazenda(), area_total_ha: 1e10 }],
+    ["fazendas", { ...fazenda(), area_total_ha: 0.001 }], ["fazendas", { ...fazenda(), uf: "XX" }], ["fazendas", { ...fazenda(), nome: "  " }],
+    ["fazendas", { ...fazenda(), nome: "a".repeat(201) }], ["fazendas", { ...fazenda(), observacoes: "a".repeat(4001) }], ["fazendas", { ...fazenda(), nome: null }],
+    ["fazendas", { ...fazenda(), nome: 5 }], ["fazendas", { ...fazenda(), coluna: 1 }], ["fazendas", { ...fazenda(), id: "1" }], ["fazendas", { id: randomUUID(), nome: "Só nome" }],
+    ["safras", { epoca: "verao", ano_agricola: "2026/2030" }], ["safras", { epoca: "outono", ano_agricola: "2026/2027" }], ["safras", { epoca: "verao", ano_agricola: "26/27" }],
+    ["plantios", { ...plantio, previsao_colheita: "2026-09-01" }], ["plantios", { ...plantio, data_plantio: "2026-02-30" }], ["plantios", { ...plantio, data_plantio: "now" }],
+    ["plantios", { ...plantio, sementes_por_ha: 1.5 }], ["plantios", { ...plantio, populacao_ha: 3e9 }],
+    ["colheitas", { safra_id: safra, talhao_id: t, data: "2027-02-10", area_colhida_ha: 1, quantidade_kg: -1 }],
+    ["colheitas", { safra_id: safra, talhao_id: t, data: "2027-02-10", area_colhida_ha: 1, quantidade_kg: 1, encerrada: 1 }],
+    ["diario", { tipo: "chuva", data: "2026-10-20", talhao_id: t, descricao: "X", fotos: Array(7).fill("a") }],
+    ["diario", { tipo: "chuva", data: "2026-10-20", talhao_id: t, descricao: "X", fotos: "a" }],
+    ["despesas", { data: "2026-10-01", categoria: "outras", descricao: "X", valor: 0, fazenda_id: f, safra_id: safra }],
+  ]
+  for (const [tabela, linha] of casos) {
+    const r = await gravar(ana, tabela, { id: randomUUID(), ...linha })
+    assert.equal(r.status, 400, `${tabela} ${JSON.stringify(linha).slice(0, 200)}`)
+  }
+  for (const tabela of DO_PRODUTOR) assert.equal((await ler(ana, tabela)).length, 1, `${tabela} ficou com sobra`)
+  for (const corpo of ["[]", "{", "null"]) assert.equal((await nuvem.pedir("/rest/v1/fazendas", { method: "POST", body: corpo, headers: { authorization: `Bearer ${ana.access_token}` } })).status, 400)
+})
+
+test("TST-SRV-08 excluir a conta apaga tudo do produtor, nada dos outros, e derruba os acessos dele", async () => {
+  const davi = await entrar("davi@exemplo.com")
+  await preencher(davi)
+  assert.match((await excluir(davi, ana.id)).corpo.message, /conta_mudou/)
+  assert.match((await excluir(davi, null)).corpo.message, /conta_mudou/)
+  assert.match((await excluir(davi)).corpo.message, /fotos_restantes/)
+  const fotos = (await listarFotos(davi)).corpo.map((f) => `${davi.id}/${f.name}`)
+  await chamar(davi, "DELETE", "/storage/v1/object/fotos", { prefixes: fotos })
+  assert.equal((await excluir(davi)).status, 204)
+  assert.equal((await chamar(davi, "GET", "/rest/v1/perfis")).status, 401)
+  assert.equal((await enviarFoto(davi, `${davi.id}/${randomUUID()}.jpg`)).status, 401)
+  assert.equal((await renovar(davi.refresh_token)).status, 400)
+  assert.equal(await nuvem.DB.prepare("select 1 from contas where id = ?").bind(davi.id).first(), null)
+  for (const tabela of DO_PRODUTOR) assert.equal((await ler(ana, tabela)).length, 1, tabela)
+  const denovo = await entrar("davi@exemplo.com", { aceitar: false })
+  assert.notEqual(denovo.id, davi.id)
+  assert.deepEqual(await ler(denovo, "fazendas"), [])
+})
+
+test("TST-SRV-09 o aceite dos termos vale uma vez, com a data do servidor, e libera a gravação", async () => {
+  const ivo = await entrar("ivo@exemplo.com", { aceitar: false })
+  const perfil = async () => (await ler(ivo, "perfis"))[0]
+  const novo = await perfil()
+  assert.deepEqual([novo.termos_versao, novo.termos_aceitos_em], [null, null])
+  for (const tabela of DO_PRODUTOR) await recusar(gravar(ivo, tabela, { id: randomUUID() }), 403, "42501", tabela)
+  await recusar(enviarFoto(ivo, `${ivo.id}/${randomUUID()}.jpg`), 403, "42501")
+  for (const campos of [{ termos_aceitos_em: "2001-01-01" }, { termos_versao: " ", termos_aceitos_em: "2001-01-01" }]) {
+    await mudar(ivo, "perfis", ivo.id, campos)
+    assert.equal((await perfil()).termos_aceitos_em, null)
+  }
+  await mudar(ivo, "perfis", ivo.id, { termos_versao: "v1", termos_aceitos_em: "2001-01-01", criado_em: "2001-01-01" })
+  const aceito = await perfil()
+  assert.equal(aceito.termos_versao, "v1")
+  assert.ok(Math.abs(Date.now() - Date.parse(aceito.termos_aceitos_em)) < 60_000)
+  assert.equal(aceito.criado_em, novo.criado_em)
+  await gravar(ivo, "perfis", { ...aceito, nome: "Ivo", termos_versao: "v2", termos_aceitos_em: null })
+  assert.deepEqual({ ...(await perfil()), atualizado_em: 0 }, { ...aceito, nome: "Ivo", atualizado_em: 0 })
+  await preencher(ivo)
+})
+
+test("TST-SRV-10 a despesa de um talhão é sempre da fazenda dele, e quem tem dependente não sai", async () => {
+  const eva = await entrar("eva@exemplo.com")
+  const { talhao: t, safra, fazenda: f } = await preencher(eva)
+  const outra = await inserir(eva, "fazendas", fazenda())
+  const despesa = { data: "2026-10-01", categoria: "outras", descricao: "Frete", valor: 1, safra_id: safra }
+  await recusar(gravar(eva, "despesas", { ...despesa, fazenda_id: outra, talhao_id: t }), 409, "23503")
+  await inserir(eva, "despesas", { ...despesa, fazenda_id: outra })
+  await recusar(mudar(eva, "talhoes", t, { fazenda_id: outra }), 409, "23503")
+  await recusar(apagar(eva, "fazendas", f), 409, "23503")
+  assert.equal((await ler(eva, "fazendas")).length, 2)
+})
+
+test("TST-SRV-11 nenhuma ligação aponta para registro de outra conta", async () => {
+  const dora = await entrar("dora@exemplo.com")
+  const dela = await preencher(dora)
+  const novas = {
+    talhoes: talhao(dela.fazenda),
+    plantios: { safra_id: dela.safra, talhao_id: dela.talhao, area_plantada_ha: 1, data_plantio: "2026-10-01", cultivar: "X" },
+    diario: { tipo: "adubacao", data: "2026-10-20", talhao_id: dela.talhao, safra_id: dela.safra, descricao: "X", insumo_id: dela.insumo },
+    despesas: { data: "2026-10-01", categoria: "adubacao", descricao: "X", valor: 1, fazenda_id: dela.fazenda, safra_id: dela.safra, insumo_id: dela.insumo },
+    acompanhamentos: { plantio_id: dela.plantio, estagio: "vegetativo", data: "2026-10-20" },
+    colheitas: { safra_id: dela.safra, talhao_id: dela.talhao, data: "2027-02-10", area_colhida_ha: 1, quantidade_kg: 0, encerrada: true },
+  }
+  for (const [tabela, linha] of Object.entries(novas)) {
+    await inserir(dora, tabela, linha)
+    for (const coluna of Object.keys(linha).filter((c) => c.endsWith("_id")))
+      await recusar(gravar(dora, tabela, { ...linha, id: randomUUID(), [coluna]: dadosDaAna[coluna.replace("_id", "")] }), 409, "23503", `${tabela}.${coluna}`)
+  }
+  assert.ok((await ler(dora, "colheitas")).some((c) => c.encerrada === true && c.quantidade_kg === 0))
+})
+
+test("TST-SRV-12 reenvio não duplica nem desfaz correção, e as páginas trazem tudo", async () => {
+  const lia = await entrar("lia@exemplo.com")
+  const f = { ...fazenda(), area_total_ha: 1.005 }
+  const ignorar = "resolution=ignore-duplicates,return=representation"
+  assert.deepEqual((await gravar(lia, "fazendas", f, ignorar)).corpo, [{ id: f.id }])
+  const [criada] = await ler(lia, "fazendas")
+  assert.equal(criada.area_total_ha, 1.01)
+  assert.deepEqual((await mudar(lia, "fazendas", f.id, { nome: "Corrigida", observacoes: null })).corpo, [{ id: f.id }])
+  assert.deepEqual((await gravar(lia, "fazendas", f, ignorar)).corpo, [])
+  const [depois] = await ler(lia, "fazendas")
+  assert.deepEqual([depois.nome, depois.criado_em], ["Corrigida", criada.criado_em])
+  assert.deepEqual((await mudar(lia, "fazendas", randomUUID(), { nome: "X" })).corpo, [])
+  for (let i = 0; i < 4; i++) await inserir(lia, "fazendas", fazenda())
+  const paginas = [...(await ler(lia, "fazendas", "&offset=0&limit=3")), ...(await ler(lia, "fazendas", "&offset=3&limit=3"))]
+  assert.equal(new Set(paginas.map((x) => x.id)).size, 5)
+  assert.equal((await apagar(lia, "fazendas", f.id)).status, 204)
+  assert.equal((await ler(lia, "fazendas")).length, 4)
+  const foto = `${lia.id}/${randomUUID()}.jpg`
+  const t = await inserir(lia, "talhoes", talhao(paginas.find((x) => x.id !== f.id).id))
+  await inserir(lia, "diario", { tipo: "chuva", data: "2026-10-20", talhao_id: t, descricao: "Chuva", fotos: [foto] })
+  assert.deepEqual((await ler(lia, "diario"))[0].fotos, [foto])
+})
+
+test("TST-SRV-13 o acesso se renova, sobrevive a uma resposta perdida e cai quando é copiado", async () => {
+  const leo = await entrar("leo@exemplo.com")
+  const segundo = await renovar(leo.refresh_token)
+  assert.equal(segundo.status, 200)
+  assert.notEqual(segundo.refresh_token, leo.refresh_token)
+  // A resposta se perdeu: o app repete o código antigo e recebe o mesmo de novo.
+  assert.equal((await renovar(leo.refresh_token)).refresh_token, segundo.refresh_token)
+  const terceiro = await renovar(segundo.refresh_token)
+  assert.equal((await ler(terceiro, "perfis")).length, 1)
+  assert.equal((await renovar(leo.refresh_token)).status, 400)
+  assert.equal((await renovar(terceiro.refresh_token)).status, 400, "a sessão copiada foi encerrada")
+  assert.equal((await renovar(leo.access_token)).status, 400)
+  assert.equal((await renovar(undefined)).status, 400)
+
+  const outra = await entrar("leo@exemplo.com")
+  const vizinha = await entrar("leo@exemplo.com")
+  assert.equal((await chamar(outra, "POST", "/auth/v1/logout?scope=local")).status, 204)
+  assert.equal((await renovar(outra.refresh_token)).status, 400)
+  assert.equal((await renovar(vizinha.refresh_token)).status, 200, "sair de um aparelho não derruba o outro")
+})
+
+test("TST-SRV-14 o login só volta para o app e só vale para quem começou", async () => {
+  for (const extra of [{ redirect_to: "https://golpe.exemplo/" }, { redirect_to: `${VOLTA}.golpe` }, { redirect_to: "https://site.exemplo/app/outra" }, { provider: "github" }, { code_challenge: "" }, { code_challenge_method: "plain" }])
+    assert.equal((await authorize(extra)).status, 400, JSON.stringify(extra))
+  const pessoa = { email: "gil@exemplo.com" }
+  const erro = async (p, extra) => assert.ok((await passarPeloGoogle({ ...pessoa, ...p }, extra)).get("error"), JSON.stringify([p, extra]))
+  await erro({}, { cookie: "" })
+  await erro({}, { cookie: "__Host-milhogestor=outro" })
+  await erro({}, { code: "" })
+  await erro({ aud: "outro app" })
+  await erro({ iss: "https://golpe.exemplo" })
+  await erro({ exp: 1 })
+  await erro({ nonce: "outro" })
+  await erro({ email_verified: false })
+  assert.equal((await nuvem.pedir("/auth/v1/callback?code=x&state=a.b")).status, 400)
+  assert.equal(await nuvem.DB.prepare("select 1 from contas where email = 'gil@exemplo.com'").first(), null)
+
+  const volta = await passarPeloGoogle(pessoa, { verificador: "w".repeat(50) })
+  const trocar = (code, code_verifier) => token("pkce", { auth_code: code, code_verifier })
+  assert.equal((await trocar(volta.get("code"), "v".repeat(50))).status, 400, "outro aparelho")
+  assert.equal((await trocar(volta.get("code"), "w".repeat(50))).status, 400, "código já gasto")
+  for (const codigo of ["falso", `${randomUUID()}.x`, "", null]) assert.equal((await trocar(codigo, "x")).status, 400)
+  const boa = await passarPeloGoogle(pessoa, { verificador: "w".repeat(50) })
+  assert.equal((await trocar(boa.get("code"), "w".repeat(50))).status, 200)
+  assert.equal((await trocar(boa.get("code"), "w".repeat(50))).status, 400, "uma vez só")
+})
+
+test("TST-SRV-15 só o app e o site leem as respostas pelo navegador, até as de erro", async () => {
+  const pedir = (origin, method = "GET") => nuvem.pedir("/rest/v1/fazendas", { method, headers: { origin, "access-control-request-headers": "authorization,prefer" } })
+  const previa = await pedir("https://site.exemplo", "OPTIONS")
+  assert.deepEqual([previa.status, previa.headers.get("access-control-allow-origin"), previa.headers.get("access-control-allow-headers")], [204, "https://site.exemplo", "authorization,prefer"])
+  const erro = await pedir("https://site.exemplo")
+  assert.deepEqual([erro.status, erro.headers.get("access-control-allow-origin")], [401, "https://site.exemplo"])
+  assert.equal((await pedir("https://golpe.exemplo", "OPTIONS")).headers.get("access-control-allow-origin"), null)
+})
+
+test("TST-SRV-17 a fazenda de exemplo, com tudo o que o app grava, vai e volta igual", async () => {
+  const nina = await entrar("nina@exemplo.com")
+  const exemplo = JSON.parse(await readFile(new URL("../src/dados/exemplo.json", import.meta.url), "utf8"))
+  assert.deepEqual(Object.keys(exemplo).sort(), [...DO_PRODUTOR].sort())
+  for (const tabela of DO_PRODUTOR) {
+    for (const linha of exemplo[tabela]) assert.equal((await gravar(nina, tabela, linha, "resolution=ignore-duplicates,return=representation")).status, 200, `${tabela} ${JSON.stringify(linha)}`)
+    const voltou = (await ler(nina, tabela)).map(({ criado_em, atualizado_em, user_id, ...linha }) => {
+      assert.ok(Date.parse(criado_em) && Date.parse(atualizado_em) && user_id === nina.id)
+      return linha
+    })
+    assert.deepEqual(voltou, exemplo[tabela].toSorted((a, b) => (a.id < b.id ? -1 : 1)), tabela)
+  }
+})
+
+test("TST-SRV-18 se apagar os dados falhar no meio, a pessoa ainda consegue repetir a exclusão", async () => {
+  // Direto na classe, porque de fora não há como quebrar o armazenamento.
+  let falhar = true
+  const consulta = { bind: () => consulta, run: async () => ({}) }
+  const storage = {
+    sql: { exec: (sql) => ({ toArray: () => (/from fotos/.test(sql) ? [] : [{ id: "eu", versao: 99 }]) }) },
+    deleteAll: async () => { if (falhar) throw new Error("falhou") },
+  }
+  const conta = new Conta({ storage }, { DB: { prepare: () => consulta } })
+  const pedir = () => conta.fetch(new Request("https://conta/rest/v1/rpc/excluir_minha_conta", { method: "POST", body: '{"conta_confirmada":"eu"}' }))
+  await assert.rejects(pedir(), /falhou/)
+  falhar = false
+  assert.equal((await pedir()).status, 204)
+  assert.equal((await pedir()).status, 401)
+})
+
+// Por último: quebra a lista central.
+test("TST-SRV-16 falha do servidor responde 503, e nem a sessão nem a conta se perdem", async () => {
+  await nuvem.DB.prepare("alter table contas rename to contas_fora").run()
+  const r = await renovar(ana.refresh_token)
+  assert.equal(r.status, 503)
+  assert.equal((await gravar(ana, "fazendas", fazenda())).status, 503)
+  const fotos = (await listarFotos(ana)).corpo.map((f) => `${ana.id}/${f.name}`)
+  await chamar(ana, "DELETE", "/storage/v1/object/fotos", { prefixes: fotos })
+  assert.equal((await excluir(ana)).status, 503)
+  assert.ok((await passarPeloGoogle({ email: "ana@exemplo.com" })).get("error"))
+  await nuvem.DB.prepare("alter table contas_fora rename to contas").run()
+  assert.equal((await ler(ana, "fazendas")).length, 1)
+  assert.equal((await renovar(ana.refresh_token)).status, 200)
+})

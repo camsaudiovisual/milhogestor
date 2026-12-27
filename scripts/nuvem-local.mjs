@@ -1,0 +1,169 @@
+// Roda o servidor da Cloudflare (servidor/) neste computador, com um Google de mentira. Serve para os testes.
+//
+//   MEMORIA=1 PORTA=5000 DIST=pasta node scripts/nuvem-local.mjs    entrega também o app pronto
+//   MINIFLARE=pasta/do/miniflare ...                                 usa o motor da Cloudflare no lugar do node:sqlite
+import { readFile } from "node:fs/promises"
+import http from "node:http"
+import { extname, join } from "node:path"
+import { DatabaseSync } from "node:sqlite"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import servidor, { Conta } from "../servidor/src/index.js"
+
+const PASTA = new URL("../servidor/", import.meta.url)
+export const SERVIDOR = "https://milho.supabase.co"
+export const VOLTA = "br.com.camsaudiovisual.milhogestor://entrar"
+export const SEGREDO = "segredo-somente-dos-testes-0123456789"
+const ESQUEMA = await readFile(new URL("migracoes/0001_inicial.sql", PASTA), "utf8")
+const VARIAVEIS = { SEGREDO, GOOGLE_CLIENT_ID: "cliente", GOOGLE_CLIENT_SECRET: "chave", RETORNOS: [VOLTA, "https://site.exemplo/app/"], ORIGENS: ["https://site.exemplo"] }
+if (process.env.PORTA) {
+  VARIAVEIS.ORIGENS.push(`http://localhost:${process.env.PORTA}`)
+  VARIAVEIS.RETORNOS.push(`http://localhost:${process.env.PORTA}/milhogestor/`)
+}
+
+const b64 = (x) => Buffer.from(JSON.stringify(x)).toString("base64url")
+
+/** O código do Google de mentira já leva a pessoa dentro dele. */
+export const codigoDoGoogle = (pessoa) => b64(pessoa)
+async function googleDeMentira(req) {
+  if (req.url !== "https://oauth2.googleapis.com/token") return new Response("fora do teste", { status: 500 })
+  const q = new URLSearchParams(await req.text())
+  if (q.get("client_secret") !== "chave" || q.get("redirect_uri") !== `${SERVIDOR}/auth/v1/callback`) return new Response("{}", { status: 400 })
+  const pessoa = JSON.parse(Buffer.from(q.get("code"), "base64url"))
+  const token = { iss: "https://accounts.google.com", aud: "cliente", exp: Date.now() / 1000 + 60, email_verified: true, ...pessoa }
+  return Response.json({ id_token: `${b64({})}.${b64(token)}.x` })
+}
+
+// Imitação, em node:sqlite, do que o servidor usa da Cloudflare ------------------------
+
+function d1(db) {
+  const preparar = (sql, valores = []) => ({
+    bind: (...v) => preparar(sql, v),
+    all: async () => ({ results: db.prepare(sql).all(...valores) }),
+    first: async () => db.prepare(sql).get(...valores) ?? null,
+    run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...valores).changes) } }),
+  })
+  return { prepare: preparar, exec: async (sql) => void db.exec(sql) }
+}
+
+function armazenamento() {
+  let db = new DatabaseSync(":memory:")
+  let nivel = 0
+  return {
+    sql: {
+      databaseSize: 0,
+      exec(sql, ...valores) {
+        if (!valores.length && /;\s*\S/.test(sql)) return db.exec(sql), { toArray: () => [] }
+        const linhas = db.prepare(sql).all(...valores)
+        return { toArray: () => linhas }
+      },
+    },
+    transactionSync(acao) {
+      const ponto = `p${nivel++}`
+      db.exec(`savepoint ${ponto}`)
+      try {
+        const r = acao()
+        db.exec(`release ${ponto}`)
+        return r
+      } catch (e) {
+        db.exec(`rollback to ${ponto}; release ${ponto}`)
+        throw e
+      } finally {
+        nivel--
+      }
+    },
+    async deleteAll() {
+      db = new DatabaseSync(":memory:")
+    },
+  }
+}
+
+function comNode() {
+  const original = globalThis.fetch
+  globalThis.fetch = (url, opcoes) => {
+    const req = new Request(url, opcoes)
+    return new URL(req.url).hostname.endsWith("googleapis.com") ? googleDeMentira(req) : original(req)
+  }
+  const central = new DatabaseSync(":memory:")
+  const contas = new Map()
+  const env = {
+    ...VARIAVEIS,
+    DB: d1(central),
+    TENTATIVAS: { limit: async () => ({ success: true }) },
+    CONTAS: {
+      idFromName: (nome) => nome,
+      get(nome) {
+        if (!contas.has(nome)) contas.set(nome, new Conta({ storage: armazenamento() }, env))
+        return { fetch: (r, o) => contas.get(nome).fetch(new Request(r, o)) }
+      },
+    },
+  }
+  return { env, DB: env.DB, pedir: (caminho, opcoes) => servidor.fetch(new Request(SERVIDOR + caminho, opcoes), env), fechar() {} }
+}
+
+async function comMiniflare(pasta) {
+  const { Miniflare, convertV4MiniflareOptions } = await import(pathToFileURL(join(pasta, "dist/src/index.js")))
+  const mf = new Miniflare(convertV4MiniflareOptions({
+    modules: await Promise.all(["index.js", "conta.js"].map(async (nome) => ({ type: "ESModule", path: nome, contents: await readFile(new URL(`src/${nome}`, PASTA), "utf8") }))),
+    compatibilityDate: "2026-12-01",
+    bindings: VARIAVEIS,
+    durableObjects: { CONTAS: { className: "Conta", useSQLite: true } },
+    d1Databases: ["DB"],
+    ratelimits: { TENTATIVAS: { namespace_id: "1", simple: { limit: 100_000, period: 60 } } },
+    outboundService: googleDeMentira,
+  }))
+  return { DB: await mf.getD1Database("DB"), pedir: (caminho, opcoes) => mf.dispatchFetch(SERVIDOR + caminho, { redirect: "manual", ...opcoes }), fechar: () => mf.dispose() }
+}
+
+export async function abrirNuvem() {
+  const nuvem = await (process.env.MINIFLARE ? comMiniflare(process.env.MINIFLARE) : comNode())
+  for (const comando of ESQUEMA.replace(/--.*$/gm, "").split(";").map((c) => c.trim()).filter(Boolean)) await nuvem.DB.prepare(comando).run()
+  return nuvem
+}
+
+// Servidor para os testes de navegador --------------------------------------------------
+
+const escapar = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" }
+
+/** Põe a tela do Google de mentira entre a ida e a volta do login, que são as de verdade. */
+async function login(nuvem, url) {
+  const q = url.searchParams
+  if (url.pathname.endsWith("/authorize")) {
+    const ida = await nuvem.pedir(url.pathname + url.search)
+    if (ida.status !== 302) return ida
+    const google = new URL(ida.headers.get("location")).searchParams
+    const campos = { state: google.get("state"), nonce: google.get("nonce"), biscoito: ida.headers.get("set-cookie").split(";")[0], code_challenge: q.get("code_challenge") }
+    return new Response(`<!doctype html><title>Google de teste</title><form action="google-de-teste">${Object.entries(campos).map(([k, v]) => `<input type="hidden" name="${k}" value="${escapar(v)}">`).join("")}
+<input name="nome" value="Maria do Teste"><input name="email" value="maria.google@exemplo.com"><button name="acao" value="entrar">Continuar</button><button name="acao" value="cancelar">Cancelar</button></form>`, { headers: { "content-type": TIPOS[".html"] } })
+  }
+  const codigo = codigoDoGoogle({ sub: q.get("email"), email: q.get("email"), name: q.get("nome"), nonce: q.get("nonce") })
+  const volta = new URLSearchParams({ state: q.get("state"), ...(q.get("acao") === "entrar" ? { code: codigo } : { error: "access_denied" }) })
+  return nuvem.pedir(`/auth/v1/callback?${volta}`, { headers: { cookie: q.get("biscoito") } })
+}
+
+async function entregar(url) {
+  const tipo = TIPOS[extname(url.pathname)] // sem extensão conhecida, é uma tela do app
+  const dados = await readFile(join(process.env.DIST, tipo ? decodeURIComponent(url.pathname) : url.pathname.startsWith("/milhogestor/") ? "milhogestor/index.html" : "index.html")).catch(() => null)
+  return dados ? new Response(dados, { headers: { "content-type": tipo ?? TIPOS[".html"] } }) : new Response("", { status: 404 })
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const nuvem = await abrirNuvem()
+  http.createServer(async (req, res) => {
+    const url = new URL(req.url, `http://${req.headers.host}`)
+    const partes = []
+    for await (const p of req) partes.push(p)
+    try {
+      const r = /^\/auth\/v1\/(authorize|google-de-teste)$/.test(url.pathname) ? await login(nuvem, url)
+        : /^\/(auth|rest|storage)\/v1\//.test(url.pathname) ? await nuvem.pedir(url.pathname + url.search, {
+            method: req.method, body: partes.length ? Buffer.concat(partes) : undefined,
+            headers: Object.fromEntries(Object.entries(req.headers).filter(([k]) => ["authorization", "content-type", "prefer", "origin", "access-control-request-headers"].includes(k))),
+          })
+        : await entregar(url)
+      res.writeHead(r.status, Object.fromEntries(r.headers)).end(Buffer.from(await r.arrayBuffer()))
+    } catch (e) {
+      console.error(e)
+      res.writeHead(500).end()
+    }
+  }).listen(Number(process.env.PORTA), "127.0.0.1", () => console.log("MilhoGestor local na nuvem de teste"))
+}

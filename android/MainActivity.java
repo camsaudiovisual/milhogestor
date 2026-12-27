@@ -122,7 +122,7 @@ public final class MainActivity extends Activity {
         web.loadUrl(ORIGEM);
     }
 
-    /** Endereço do Supabase gravado na compilação. Vazio quando o APK só tem perfis locais. */
+    /** Endereço do servidor gravado na compilação. Vazio quando o APK só tem perfis locais. */
     private String lerServidor() {
         try (BufferedReader leitor = new BufferedReader(new InputStreamReader(getAssets().open("servidor.txt")))) {
             String linha = leitor.readLine();
@@ -149,7 +149,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    /** Guarda a volta do login até a página pedir. Qualquer site pode chamar este endereço, e quem confere o código é o Supabase. */
+    /** Guarda a volta do login até a página pedir. Qualquer site pode chamar este endereço, e quem confere o código é o servidor. */
     private void receberLogin(Intent chamada) {
         Uri uri = chamada == null ? null : chamada.getData();
         if (servidor.isEmpty() || uri == null || !getPackageName().equals(uri.getScheme()) || !"entrar".equals(uri.getHost())) return;

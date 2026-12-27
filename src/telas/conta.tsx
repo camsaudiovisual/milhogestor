@@ -549,7 +549,7 @@ export function Privacidade() {
       </Topico>
       <Topico titulo="Quais dados guardamos">
         <p>Guardamos seu nome, e-mail, celular opcional e a data de aceite desta política. Também guardamos as fazendas, os talhões, os plantios, o diário, as fotos, os insumos, as despesas e as colheitas que você registra.</p>
-        {comGoogle && <p>Se você entrar com o Google, recebemos dele seu nome, seu e-mail e o endereço da sua foto de perfil. Não recebemos sua senha.</p>}
+        {comGoogle && <p>Se você entrar com o Google, recebemos dele seu nome e seu e-mail. Não recebemos sua senha nem guardamos sua foto de perfil.</p>}
         <p>As fotos são reduzidas no aparelho antes do envio, e a localização gravada pela câmera é removida.</p>
       </Topico>
       <Topico titulo="Para que usamos">
@@ -562,7 +562,7 @@ export function Privacidade() {
       <Topico titulo="Onde ficam">
         <p>O {ANDROID ? "aplicativo" : "navegador"} guarda uma cópia no aparelho para você trabalhar sem internet. {local
           ? "Nesta demonstração, os registros e as fotos vão para o computador que está rodando o MilhoGestor."
-          : "O Supabase hospeda o banco de dados e as fotos. Parte do tratamento pode ocorrer fora do Brasil."}</p>
+          : `${SEM_CONTA ? "A Cloudflare hospeda as contas, os registros e as fotos." : "O Supabase hospeda o banco de dados e as fotos."} Eles podem ficar em servidores fora do Brasil.`}</p>
       </Topico>
       {SEM_CONTA && (
         <Topico titulo="Uso sem conta">
