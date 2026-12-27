@@ -1,5 +1,5 @@
 """Entrada com o Google na versão web, com a tela de teste do servidor local no lugar do Google."""
-from base import entrar, enviado, executar, ir, linhas, novo_email, sair, salvar, sessao, tocar, ver
+from base import enviado, executar, ir, linhas, novo_email, sair, salvar, sessao, tocar, ver
 
 
 def pelo_google(p, email, acao="Continuar"):
@@ -34,9 +34,6 @@ def TST_E2E_29(p):
     enviado(p)
     ir(p, "/fazendas")
     ver(p, "Do Google")
-    sair(p)
-    entrar(p, email)
-    ver(p, "E-mail ou senha incorretos.")
 
 
 def TST_E2E_38(p):

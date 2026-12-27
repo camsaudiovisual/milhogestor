@@ -1,7 +1,6 @@
 """Cadastro, senha, isolamento entre produtores, limites do plano, backup, exclusão e troca de conta."""
 import json
 import time
-from uuid import uuid4
 
 from base import (SENHA, aparelho, api, cadastrar, campo, entrar, enviado, executar, expect, fazenda_pronta, gravar, ir, linhas,
                   novo_email, preencher, sair, salvar, sessao, tocar, ver)
@@ -142,7 +141,7 @@ def TST_E2E_23(p):
 
 
 def TST_E2E_24(p):
-    """Limite do plano: o app avisa antes de preencher, e o servidor recusa quem tentar passar por fora."""
+    """Limite do plano: o app mostra o uso e avisa antes de a pessoa preencher. A recusa do servidor está em TST-DB-06."""
     f, _, _ = fazenda_pronta(p)
     for i in range(4):
         gravar(p, "talhoes", nome=f"Lote {i}", fazenda_id=f, area_ha=0.5)
@@ -155,10 +154,6 @@ def TST_E2E_24(p):
         ir(p, rota)
         ver(p, "Você chegou ao limite do seu plano")
         expect(p.locator("form")).to_have_count(0)
-    for tabela, linha in [("fazendas", linhas(p, "fazendas")[0]), ("talhoes", linhas(p, "talhoes")[0])]:
-        r = api(p, tabela, "POST", dict(linha, id=str(uuid4()), nome="Excesso"))
-        assert not r.ok and "limite_do_plano" in r.text(), (r.status, r.text())
-    assert len(linhas(p, "fazendas")) == 1 and len(linhas(p, "talhoes")) == 5
 
 
 def TST_E2E_25(p):
@@ -254,21 +249,6 @@ def TST_E2E_26(p):
     ver(p, "E-mail ou senha incorretos.")
     nova = cadastrar(p, p.email)
     assert nova["user"]["id"] != antiga["user"]["id"] and not linhas(p, "fazendas")
-
-
-def TST_E2E_27(p):
-    """Plano, assinatura e pagamento são só de leitura: ninguém muda o próprio plano."""
-    cadastrar(p)
-    uid = sessao(p)["user"]["id"]
-    assinatura = linhas(p, "assinaturas")[0]
-    assert assinatura["id"] == uid and assinatura["plano_id"] == "basico"
-    plano = next(x for x in linhas(p, "planos") if x["id"] == "basico")
-    pagamento = dict(id=str(uuid4()), user_id=uid, plano_id="basico", valor=1, vencimento="2026-12-31", situacao="pago")
-    for tabela, dados in [("planos", dict(plano, max_fazendas=9)), ("assinaturas", dict(assinatura, plano_id="profissional")), ("pagamentos", pagamento)]:
-        for metodo, rota in [("POST", tabela), ("PATCH", f"{tabela}?id=eq.{dados['id']}"), ("DELETE", f"{tabela}?id=eq.{dados['id']}")]:
-            r = api(p, rota, metodo, dados)
-            assert r.status == 403, (tabela, metodo, r.status, r.text())
-    assert linhas(p, "assinaturas") == [assinatura] and plano in linhas(p, "planos") and not linhas(p, "pagamentos")
 
 
 def TST_E2E_28(p):

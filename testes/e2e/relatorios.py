@@ -59,15 +59,20 @@ def TST_E2E_50(p):
         "custos": ["R$ 2.682,86"],
         "resultado": ["R$ 251.880,00"],
     }
+    # A largura muda a tela, não o PDF: baixa uma vez e compara com o que o celular e o computador mostram.
+    baixados = {}
     for tela in (p.viewport_size, COMPUTADOR["viewport"]):
         p.set_viewport_size(tela)
         for tipo, nome in NOMES.items():
             escolher(p, "Relatório", tipo)
             for safra in ("Safrinha 2025/2026", "Verão 2026/2027", "Todas as safras"):
                 escolher(p, "Safra", safra)
-                arquivo, conteudo, pdf = baixar(p)
-                assert arquivo == f"{nome} - {safra}.pdf".replace("/", "-"), arquivo
-                assert pdf.metadata.title == f"{nome} - MilhoGestor"
+                if (tipo, safra) not in baixados:
+                    arquivo, conteudo, pdf = baixar(p)
+                    assert arquivo == f"{nome} - {safra}.pdf".replace("/", "-"), arquivo
+                    assert pdf.metadata.title == f"{nome} - MilhoGestor"
+                    baixados[tipo, safra] = conteudo
+                conteudo = baixados[tipo, safra]
                 for parte in [nome, safra, "Lia do Vale", *na_tela(p)]:
                     assert junto(parte) in conteudo, (tipo, safra, parte, conteudo[:1500])
                 if safra.startswith("Safrinha"):
