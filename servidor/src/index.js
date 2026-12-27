@@ -188,7 +188,11 @@ async function atender(req, env, url) {
     return rota(req, env, url)
   }
   if (!/^\/(rest\/v1|storage\/v1\/object)\/./.test(url.pathname)) throw new Erro(404, "rota_desconhecida")
-  return banco(env, (await lerAcesso(req, env)).sub).fetch(req)
+  const { sub, session_id } = await lerAcesso(req, env)
+  // A conta confere a sessão: sem isso, o acesso ainda valeria até uma hora depois de sair.
+  const pedido = new Request(req)
+  pedido.headers.set("x-sessao", session_id)
+  return banco(env, sub).fetch(pedido)
 }
 
 export default {

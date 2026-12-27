@@ -36,7 +36,7 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | REQ-11.1 | Sete relatórios em PDF | `/relatorios` | TST-DOM-17, 20 a 22, TST-E2E-50, 52, 53 |
 | REQ-11.2 | Filtro por período, fazenda, safra e talhão | `/relatorios` | TST-DOM-18, 19, TST-E2E-51, 71 |
 | REQ-12.1 | Celular, tablet e computador | Todas as telas | TST-E2E-40 a 48 |
-| REQ-12.2 | Login, permissões por produtor e fotos privadas | `servidor`, `supabase/migrations`, `src/dados` | TST-DB-01 a 15, TST-SRV-01 a 18, TST-E2E-79, TST-E2E-13, 21, 84, 86 |
+| REQ-12.2 | Login, permissões por produtor e fotos privadas | `servidor`, `supabase/migrations`, `src/dados` | TST-DB-01 a 15, 20, TST-SRV-01 a 18, 23 a 25, TST-E2E-79, TST-E2E-13, 21, 84, 86 |
 | REQ-12.3 | Backup e restauração com confirmação | `/perfil` exporta os registros em JSON, ou em ZIP com as fotos. O servidor precisa de cópias próprias | TST-DOM-36, TST-E2E-25, 64, 102, 116 |
 | REQ-12.4 | Instalação no aparelho | Botão "Instalar no aparelho" em Mais e Meu perfil, se disponível | TST-E2E-45, 46, 77 |
 | REQ-12.5 | Uso sem internet, com envio depois | Todas as telas, `/envio` | TST-E2E-10 a 19, 23, 28, 60 a 65, 80 a 88 |

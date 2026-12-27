@@ -511,6 +511,45 @@ test("TST-SRV-22 contas a pagar, vendas e ocorrências extras vão e voltam igua
   assert.deepEqual([depois.descricao, depois.pago, depois.vencimento, depois.fotos], ["Y", false, "2027-03-30", [foto]])
 })
 
+test("TST-SRV-23 depois de sair, o acesso já emitido não abre mais nada, e o outro aparelho continua", async () => {
+  const celular = await entrar("leo@exemplo.com")
+  const outro = await entrar("leo@exemplo.com")
+  assert.equal((await chamar(celular, "POST", "/auth/v1/logout")).status, 204)
+  await recusar(chamar(celular, "GET", "/rest/v1/perfis"), 401, "PGRST301")
+  await recusar(chamar({ access_token: celular.access_token }, "GET", "/rest/v1/perfis", undefined, { "x-sessao": "outra" }), 401, "PGRST301")
+  await recusar(listarFotos(celular), 401, "PGRST301")
+  assert.equal((await ler(outro, "perfis")).length, 1)
+})
+
+test("TST-SRV-24 conta sem espaço recusa registro e foto, mas ainda lê e apaga", async () => {
+  const storage = armazenamento()
+  const conta = new Conta({ storage }, { DB: { prepare: () => ({ bind: () => ({ first: async () => ({ limite: null }) }) }) } })
+  const id = randomUUID()
+  const { codigo } = await conta.entrar({ id, nome: "Cheia", desafio: desafioDe("v") })
+  const { sessao } = await conta.trocar({ codigo, verificador: "v" })
+  const pedir = async (method, caminho, corpo) =>
+    (await conta.fetch(new Request(`https://conta${caminho}`, { method, headers: { "x-sessao": sessao }, body: Buffer.isBuffer(corpo) ? corpo : corpo && JSON.stringify(corpo) }))).status
+  const f = fazenda()
+  assert.equal(await pedir("PATCH", `/rest/v1/perfis?id=eq.${id}`, { termos_versao: "v1" }), 200)
+  assert.equal(await pedir("POST", "/rest/v1/fazendas", f), 200)
+  storage.sql.databaseSize = 501 * 1024 * 1024
+  assert.equal(await pedir("POST", "/rest/v1/fazendas", fazenda()), 413)
+  assert.equal(await pedir("PATCH", `/rest/v1/fazendas?id=eq.${f.id}`, { nome: "Outra" }), 413)
+  assert.equal(await pedir("POST", `/storage/v1/object/fotos/${id}/${randomUUID()}.jpg`, JPEG), 413)
+  assert.equal(await pedir("GET", "/rest/v1/fazendas"), 200)
+  assert.equal(await pedir("DELETE", `/rest/v1/fazendas?id=eq.${f.id}`), 204)
+})
+
+test("TST-SRV-25 a lista de fotos só aceita endereço de foto", async () => {
+  const eva = await entrar("eva@exemplo.com")
+  const { talhao: talhao_id } = await preencher(eva)
+  const linha = (fotos) => ({ id: randomUUID(), tipo: "chuva", data: "2026-10-01", talhao_id, descricao: "Chuva", fotos })
+  const boa = `${eva.id}/${randomUUID()}.jpg`
+  for (const ruim of ["qualquer coisa", "", `../${boa}`, `${boa}/x`, boa.replace(".jpg", ".svg"), boa.replace("/", "-")])
+    await recusar(gravar(eva, "diario", linha([boa, ruim])), 400, "22P02", ruim)
+  assert.equal((await gravar(eva, "diario", linha([boa]))).status, 200)
+})
+
 // Por último: quebra a lista central.
 test("TST-SRV-16 falha do servidor responde 503, e nem a sessão nem a conta se perdem", async () => {
   await nuvem.DB.prepare("alter table contas rename to contas_fora").run()

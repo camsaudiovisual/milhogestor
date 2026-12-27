@@ -333,6 +333,7 @@ type Falha = { message: string; code?: string } | null
 
 function mensagemDaRecusa(erro: NonNullable<Falha>, acao?: Pendente["acao"]) {
   if (erro.message.includes("limite_do_plano")) return "Passou do limite do seu plano. Veja em Meu plano."
+  if (erro.message.includes("conta_cheia")) return "O espaço da sua conta acabou. Apague registros ou fotos antigas para enviar este."
   if (erro.code === "23503" && acao === "apagar") return "Outro registro ainda depende deste. Apague o outro primeiro."
   if (erro.code === "23503") return "Depende de outro registro que ainda não foi enviado ou já foi apagado."
   if (erro.code === "42501") return "Este registro pertence a outra conta."

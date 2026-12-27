@@ -105,6 +105,8 @@ const LOGIN = {
       { headers: { "content-type": "text/html; charset=utf-8" } })
   },
   async "GET google-de-teste"(req, url) {
+    // Aqui basta digitar um e-mail para entrar. Pela rede, qualquer pessoa no Wi-Fi abriria a conta de outra.
+    if (req.socket.localAddress !== "127.0.0.1") throw new Erro(403, "so_neste_computador")
     const destino = retornoValido(req, url)
     const q = url.searchParams
     const voltar = (dados, separador = "?") => new Response(null, { status: 302, headers: { location: `${destino}${separador}${new URLSearchParams(dados)}` } })

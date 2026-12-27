@@ -294,3 +294,10 @@ test("TST-DB-19 conta a pagar, venda e ocorrências extras seguem as mesmas regr
   const { rows } = await db.query("select pago from despesas where user_id = $1", [ana])
   assert.ok(rows.every((l) => l.pago === true), "despesa antiga continua paga")
 })
+
+test("TST-DB-20 a lista de fotos cabe seis endereços e recusa texto grande", async () => {
+  const base = { tipo: "chuva", data: "2026-10-01", talhao_id: dadosDaAna.talhao, descricao: "Chuva" }
+  const seis = Array.from({ length: 6 }, () => `${ana}/${randomUUID()}.jpg`)
+  await comoUsuario(db, ana, (tx) => inserir(tx, "diario", { ...base, fotos: seis }))
+  await assert.rejects(comoUsuario(db, ana, (tx) => inserir(tx, "diario", { ...base, fotos: ["x".repeat(1000)] })), /check constraint/)
+})

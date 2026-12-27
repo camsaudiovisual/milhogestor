@@ -266,6 +266,7 @@ function paraGuardar(coluna, valor) {
   if (LISTAS.includes(coluna)) {
     if (!Array.isArray(valor) || valor.some((f) => typeof f !== "string" || f.length > 200)) throw recusar()
     if (coluna === "outras_ocorrencias" && valor.some((o) => !OCORRENCIAS.includes(o))) throw recusar()
+    if (coluna === "fotos" && !valor.every((f) => f[36] === "/" && UUID.test(f.slice(0, 36)) && UUID.test(f.slice(37, -4)) && f.endsWith(".jpg"))) throw recusar()
     return JSON.stringify(valor)
   }
   if (typeof valor !== "string" || valor.includes("\0")) throw recusar()
@@ -323,6 +324,7 @@ export class Conta {
       // O endereço /interno só existe entre o Worker e a conta. O Worker não repassa pedido de fora para ele.
       if (area === "interno") return json(await this.interno(alvo, await lerJson(req)))
       this.conferirPronta()
+      if (!this.sql("select 1 from sessoes where id = ?", req.headers.get("x-sessao") ?? "").length) throw new Erro(401, "PGRST301", "Sessão encerrada")
       if (area === "storage") return await this.fotos(req, resto)
       const resposta = alvo === "rpc" ? await this.funcao(resto[0], req) : await this.tabela(req, alvo, searchParams)
       return resposta ? json(resposta) : new Response(null, { status: 204 })
@@ -426,6 +428,7 @@ export class Conta {
     if (metodo !== "POST" && !UUID.test(alvo)) throw new Erro(400, "22P02", "Falta o id")
     if (metodo === "DELETE") return void this.sql(`delete from ${tabela} where id = ?`, alvo)
 
+    if (this.banco.sql.databaseSize > CONTA_MAXIMA) throw new Erro(413, "conta_cheia")
     const corpo = await lerJson(req)
     const limite = metodo === "POST" ? await this.limite(tabela) : null
     return this.banco.transactionSync(() => {

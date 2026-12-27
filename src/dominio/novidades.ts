@@ -5,6 +5,12 @@ export type Versao = { versao: string; data: string; novo?: string[]; melhor?: s
 
 export const NOVIDADES: Versao[] = [
   {
+    versao: "0.1.23",
+    data: "2026-12-27",
+    melhor: ["Ao sair da conta, o acesso deste aparelho é encerrado na hora no servidor", "O limite de espaço da conta vale também para os registros, com aviso quando acabar"],
+    corrigido: ["O servidor recusa endereço de foto inválido"],
+  },
+  {
     versao: "0.1.20",
     data: "2026-12-27",
     novo: ["O app pergunta se pode usar sua localização na previsão do tempo"],
