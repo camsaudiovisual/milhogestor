@@ -22,7 +22,7 @@ import { CATEGORIAS_DESPESA, ESTAGIOS } from "@/dominio/listas"
 import type { TipoDiario } from "@/dominio/tipos"
 import { useTelaLarga } from "@/lib/hooks"
 import { enderecoDe, Link } from "@/lib/rotas"
-import { CartaoDoTempo } from "./tempo"
+import { CartaoDoTempo, PedirLocalizacao } from "./tempo"
 import { FaltaParaEstimar, receitaPrevista, Resultado, Valor } from "./financeiro"
 
 function Secao({ titulo, rota, verTudo, className, children }: { titulo: string; rota?: string; verTudo?: string; className?: string; children: ReactNode }) {
@@ -312,6 +312,7 @@ export function Painel() {
   return (
     <Pagina titulo={fazenda?.nome ?? "Início"} comRecorte foto={comecando ? undefined : enderecoDe("/fotos/plantio.webp")}>
       <div className={coluna}>
+        <PedirLocalizacao />
         <LevarRegistros adiavel />
         {comecando && <PrimeirosPassos />}
         {larga ? (

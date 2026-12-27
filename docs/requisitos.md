@@ -66,7 +66,7 @@ O Modo Equipe ficou de fora por decisão do pedido.
 | REQ-15.7 | Um lançamento para vários talhões, por hectare ou no total | `/diario/novo` | TST-DOM-39, TST-E2E-107 |
 | REQ-15.8 | Lembretes do ciclo e várias ocorrências na mesma vistoria | `/plantios/novo`, `/lavoura/novo` | TST-DOM-32, TST-E2E-108 |
 | REQ-15.9 | Registrar por voz. Preenche o formulário, e a pessoa salva | `/registrar` | TST-DOM-33, TST-E2E-123, 124 |
-| REQ-15.10 | Previsão de dez dias e condição para pulverizar. Usa o município da fazenda, e a localização do aparelho é opcional | `/`, `/tempo`, `/diario/novo` | TST-DOM-32, 37, TST-E2E-119 a 122 |
+| REQ-15.10 | Previsão de dez dias e condição para pulverizar. Usa o município da fazenda, e o painel pergunta uma vez se pode usar a localização do aparelho. Atualiza sozinha com o app aberto | `/`, `/tempo`, `/diario/novo` | TST-DOM-32, 37, TST-E2E-119 a 122, 125, 126 |
 | REQ-15.11 | Avisos com o app fechado, no Android | Mais, no APK | TST-DOM-38, TST-E2E-124. Falta conferir em aparelho, veja BKL-22 |
 | REQ-15.12 | Desfazer, semana com atrasos, foto em tela cheia e aparência Sol forte | `/diario`, fotos, Mais | TST-E2E-109 a 111 |
 | REQ-15.13 | Trilha do ciclo que se toca e página do talhão | `/lavoura`, `/talhoes/:id` | TST-DOM-39, TST-E2E-112, 113 |

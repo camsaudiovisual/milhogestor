@@ -3,14 +3,16 @@ import { hoje } from "@/dominio/formato"
 import { acharMunicipio, arredondar, enderecoDaBusca, enderecoDaPrevisao, lerPrevisao, semAcento } from "@/dominio/tempo"
 import type { Lugar, Previsao } from "@/dominio/tempo"
 import type { Fazenda } from "@/dominio/tipos"
+import { EXEMPLO } from "./android"
 import { useConta } from "./conta"
 
 // A previsão é uma ajuda: nenhuma falha daqui atrapalha um registro. A última fica no aparelho, para valer sem internet.
 
-type Guardado = { lugares: Record<string, Lugar>; previsoes: Record<string, Previsao>; /** Só existe se a pessoa tocou em "Usar minha localização". */ aqui: Lugar | null }
+type Guardado = { lugares: Record<string, Lugar>; previsoes: Record<string, Previsao>; /** Só existe se a pessoa tocou em "Usar minha localização". */ aqui: Lugar | null; /** A pessoa já respondeu se quer usar a localização. */ perguntou?: boolean }
 type Falha = "sem_internet" | "nao_encontrado" | "falha"
 
 const MEIA_HORA = 1_800_000
+const CINCO_MINUTOS = 300_000
 const AQUI = "aqui"
 const VAZIO: Guardado = { lugares: {}, previsoes: {}, aqui: null }
 
@@ -108,17 +110,23 @@ export async function usarMinhaLocalizacao(fazenda: Pick<Fazenda, "municipio" | 
     if (!navigator.geolocation) return erro(new Error("Sem localização"))
     navigator.geolocation.getCurrentPosition(ok, erro, { timeout: 20_000 })
   }).catch((e: { code?: number }) => {
+    if (dono === userId) dispensarLocalizacao()
     throw new Error(e.code === 1 ? "A localização não foi liberada. A previsão continua pelo município da fazenda." : "O aparelho não achou sua localização. A previsão continua pelo município da fazenda.")
   })
   if (dono !== userId) return
   const { [AQUI]: _velha, ...previsoes } = guardado.previsoes
-  guardar({ aqui: arredondar({ lat: posicao.coords.latitude, lon: posicao.coords.longitude }), previsoes })
+  guardar({ aqui: arredondar({ lat: posicao.coords.latitude, lon: posicao.coords.longitude }), previsoes, perguntou: true })
   await buscar(AQUI, fazenda, true)
+}
+
+export function dispensarLocalizacao() {
+  guardar({ perguntou: true })
+  avisar()
 }
 
 export function usarMunicipio() {
   const { [AQUI]: _apagada, ...previsoes } = guardado.previsoes
-  guardar({ aqui: null, previsoes })
+  guardar({ aqui: null, previsoes, perguntou: true })
   avisar()
 }
 
@@ -135,9 +143,12 @@ export function usePrevisao(fazenda: Fazenda | null | undefined, soDaFazenda = f
     if (!municipio || !uf || !chave) return
     const atualizar = () => void (document.visibilityState === "visible" && buscar(chave, { municipio, uf }))
     atualizar()
+    // Com a tela aberta, tenta de novo depois de uma falha e troca a previsão que passou de meia hora.
+    const relogio = setInterval(atualizar, CINCO_MINUTOS)
     window.addEventListener("online", atualizar)
     document.addEventListener("visibilitychange", atualizar)
     return () => {
+      clearInterval(relogio)
       window.removeEventListener("online", atualizar)
       document.removeEventListener("visibilitychange", atualizar)
     }
@@ -151,6 +162,7 @@ export function usePrevisao(fazenda: Fazenda | null | undefined, soDaFazenda = f
     buscando: buscando.has(chave),
     local: aqui ? "Sua localização" : fazenda ? `${fazenda.municipio}, ${fazenda.uf}` : "",
     pelaLocalizacao: aqui,
+    perguntarLocalizacao: !!fazenda && usuario?.id !== EXEMPLO.id && !guardado.aqui && !guardado.perguntou && "geolocation" in navigator,
     atualizar: () => municipio && uf && void buscar(chave, { municipio, uf }, true),
   }
 }

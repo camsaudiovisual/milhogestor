@@ -63,6 +63,9 @@ def abrir(navegador, base, **opcoes):
     for preco in (CEPEA, CONAB, TEMPO, MUNICIPIOS):
         c.route(preco, lambda r: r.abort())
     p = c.new_page()
+    # A pergunta da localização aparece no painel de toda conta nova. Quem testa a pergunta tira este atalho.
+    p.pergunta = p.get_by_role("alertdialog", name="Usar sua localização na previsão do tempo?")
+    p.add_locator_handler(p.pergunta, lambda d: d.get_by_role("button", name="Agora não").click())
     p.base = base
     p.falhas = []
     p.on("pageerror", lambda e: p.falhas.append(str(e)))

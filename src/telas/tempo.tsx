@@ -10,6 +10,9 @@ import { cn } from "cn"
 import { BotaoLink } from "@/components/botao-link"
 import { Vazio } from "@/components/lista"
 import { Pagina } from "@/components/pagina"
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -17,7 +20,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { useDados } from "@/dados/armazem"
 import { useRecorte } from "@/dados/recorte"
-import { ehAtual, usarMinhaLocalizacao, usarMunicipio, usePrevisao } from "@/dados/tempo"
+import { dispensarLocalizacao, ehAtual, usarMinhaLocalizacao, usarMunicipio, usePrevisao } from "@/dados/tempo"
 import { condicaoDePulverizacao } from "@/dominio/campo"
 import { DIAS_DA_SEMANA, dataBR, hoje, numero, semanaDe } from "@/dominio/formato"
 import { condicaoDoCeu, fraseDaSemana } from "@/dominio/tempo"
@@ -54,6 +57,46 @@ const nomeDoDia = (data: string) => (data === hoje() ? "Hoje" : DIAS_DA_SEMANA[s
 function useFazendaDoTempo() {
   const { fazendas } = useDados()
   return useRecorte().fazenda ?? fazendas[0] ?? null
+}
+
+function useLocalizar(fazenda: Fazenda | null) {
+  const [localizando, setLocalizando] = useState(false)
+  async function localizar() {
+    setLocalizando(true)
+    try {
+      await usarMinhaLocalizacao(fazenda!)
+    } catch (e) {
+      toast.add({ type: "warning", title: (e as Error).message })
+    }
+    setLocalizando(false)
+  }
+  return { localizando, localizar }
+}
+
+/** Pergunta uma vez, no painel. A permissão do aparelho só aparece depois do toque em Usar minha localização. */
+export function PedirLocalizacao() {
+  const fazenda = useFazendaDoTempo()
+  const { perguntarLocalizacao } = usePrevisao(fazenda)
+  const { localizando, localizar } = useLocalizar(fazenda)
+  return (
+    <AlertDialog open={perguntarLocalizacao} onOpenChange={(aberto) => !aberto && dispensarLocalizacao()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Usar sua localização na previsão do tempo?</AlertDialogTitle>
+          <AlertDialogDescription>
+            O app busca o clima de onde você está agora, com precisão de cerca de 1 km. Se preferir, a previsão continua pelo município da fazenda{fazenda && `: ${fazenda.municipio}, ${fazenda.uf}`}.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Agora não</AlertDialogCancel>
+          <AlertDialogAction disabled={localizando} onClick={() => void localizar()}>
+            {localizando && <Spinner data-icon="inline-start" />}
+            Usar minha localização
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
 }
 
 /** Tempo de agora, no painel. Tocar abre os próximos dias. */
@@ -158,7 +201,7 @@ function LinhaDoDia({ dia, menor, maior, agora }: { dia: Dia; menor: number; mai
 export function TempoDaFazenda() {
   const fazenda = useFazendaDoTempo()
   const { previsao, falha, buscando, local, pelaLocalizacao, atualizar } = usePrevisao(fazenda)
-  const [localizando, setLocalizando] = useState(false)
+  const { localizando, localizar } = useLocalizar(fazenda)
   if (!fazenda)
     return (
       <Pagina titulo="Previsão do tempo" voltarPara="/" estreita>
@@ -167,15 +210,6 @@ export function TempoDaFazenda() {
         </Vazio>
       </Pagina>
     )
-  async function localizar() {
-    setLocalizando(true)
-    try {
-      await usarMinhaLocalizacao(fazenda!)
-    } catch (e) {
-      toast.add({ type: "warning", title: (e as Error).message })
-    }
-    setLocalizando(false)
-  }
   const lugar = (
     <div className="flex flex-wrap gap-2">
       {pelaLocalizacao ? (

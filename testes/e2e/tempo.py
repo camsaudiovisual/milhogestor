@@ -131,6 +131,71 @@ def TST_E2E_122(p):
     ver(p, "Evite pulverizar agora")
 
 
+def TST_E2E_125(p):
+    """O painel pergunta uma vez se pode usar a localização. A permissão só é pedida no toque, e negar mantém o município."""
+    p.remove_locator_handler(p.pergunta)
+    pedidos = responder(p)
+    p.add_init_script("""(() => {
+      const pedir = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation)
+      window.vezes = 0
+      navigator.geolocation.getCurrentPosition = (...a) => { window.vezes++; pedir(...a) }
+    })()""")
+    fazenda_pronta(p)
+    p.set_viewport_size(dict(width=320, height=568))
+    p.reload()
+    expect(p.pergunta).to_contain_text("Vale, CE")
+    assert p.evaluate("document.documentElement.scrollWidth") <= 320
+    assert p.evaluate("window.vezes") == 0
+    p.pergunta.get_by_role("button", name="Usar minha localização").click()
+    ver(p, "A localização não foi liberada.")
+    expect(p.pergunta).to_have_count(0)
+    ver(p, "Vale, CE")
+    p.reload()
+    ver(p, "Vale, CE")
+    expect(p.pergunta).to_have_count(0)
+
+    esquecer = """() => {
+      const k = Object.keys(localStorage).find(k => k.startsWith('milhogestor-tempo-')), g = JSON.parse(localStorage[k])
+      delete g.perguntou
+      localStorage[k] = JSON.stringify(g)
+    }"""
+    p.evaluate(esquecer)
+    p.context.grant_permissions(["geolocation"], origin=p.base)
+    p.context.set_geolocation(dict(latitude=-11.98765, longitude=-55.54321))
+    p.reload()
+    p.pergunta.get_by_role("button", name="Usar minha localização").click()
+    ver(p, "Sua localização")
+    expect(p.pergunta).to_have_count(0)
+    assert "latitude=-11.99&longitude=-55.54&" in pedidos[-1], pedidos[-1]
+    ir(p, "/tempo")
+    tocar(p, "Usar o município da fazenda")
+    ir(p, "/")
+    ver(p, "Vale, CE")
+    expect(p.pergunta).to_have_count(0)
+
+    p.evaluate(esquecer)
+    p.reload()
+    p.pergunta.get_by_role("button", name="Agora não").click()
+    p.reload()
+    ver(p, "Vale, CE")
+    expect(p.pergunta).to_have_count(0)
+
+
+def TST_E2E_126(p):
+    """Com o painel aberto, a previsão tenta de novo depois de uma falha e se atualiza sozinha após meia hora."""
+    p.clock.install()
+    fazenda_pronta(p)
+    ver(p, "A previsão do tempo aparece quando houver internet")
+    pedidos = responder(p)
+    p.clock.run_for(5 * 60_000)
+    ver(p, "Sensação térmica: 33°")
+    quantos = len(pedidos)
+    p.clock.run_for(20 * 60_000)
+    assert len(pedidos) == quantos, "não busca de novo em menos de meia hora"
+    with p.expect_request(TEMPO):
+        p.clock.run_for(15 * 60_000)
+
+
 VOZ = """window.SpeechRecognition = class {
   start() { const f = window.fala; setTimeout(() => { f.erro ? this.onerror({ error: f.erro }) : this.onresult({ results: [[{ transcript: f }]] }); this.onend() }, 50) }
   abort() {}
