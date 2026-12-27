@@ -3,6 +3,7 @@ import type { ComponentProps, FormEvent, ReactNode } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons"
 import { Marca } from "@/components/marca"
+import { Paisagem } from "@/components/paisagem"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { BotaoLink } from "@/components/botao-link"
@@ -18,29 +19,8 @@ import { ANDROID, SEM_CONTA } from "@/lib/android"
 import { useTelaLivre } from "@/lib/versao"
 import { enderecoDe, Link, navegar } from "@/lib/rotas"
 import { cn } from "cn"
-
-/** O que o app faz, com pedaços das telas dele. As imagens saem da fazenda de exemplo. */
-const VITRINE = [
-  { imagem: "resultado", largura: 716, altura: 816, titulo: "Acompanhe o resultado da safra", texto: "Gastos, área colhida e produção estimada na mesma tela.", cartao: "bg-mata text-white" },
-  { imagem: "diario", largura: 764, altura: 804, titulo: "Anote o dia no campo", texto: "Chuva, adubação e defensivos, com fotos. Sem internet, o registro fica no aparelho.", cartao: "bg-secondary text-titulo" },
-  { imagem: "gastos", largura: 716, altura: 700, titulo: "Veja para onde foi o dinheiro", texto: "Gastos por categoria e custo por talhão.", cartao: "bg-milho text-tinta" },
-]
-
-function Vitrine() {
-  return (
-    <section id="vitrine" aria-label="O que o MilhoGestor faz" className="vitrine grid -scroll-mt-28 gap-3 @5xl/app:scroll-mt-4 px-4 pt-6 pb-10 @5xl/app:grid-cols-3 @5xl/app:gap-5 @5xl/app:px-5 @5xl/app:pt-0 @5xl/app:pb-5">
-      {VITRINE.map(({ imagem, largura, altura, titulo, texto, cartao }) => (
-        <div key={imagem} className={cn("flex flex-col overflow-hidden rounded-[1.75rem] px-6 pt-7 @5xl/app:rounded-[2rem] @5xl/app:px-8 @5xl/app:pt-8", cartao)}>
-          <div>
-            <h2 className="text-2xl leading-tight font-bold tracking-tight text-balance">{titulo}</h2>
-            <p className="mt-2 max-w-md text-pretty">{texto}</p>
-          </div>
-          <img src={enderecoDe(`/fotos/app-${imagem}.webp`)} alt="" width={largura} height={altura} loading="lazy" className="mx-auto mt-auto h-auto w-full max-w-[26rem] translate-y-6 rounded-[2rem] object-cover object-top @5xl/app:aspect-square shadow-xl" />
-        </div>
-      ))}
-    </section>
-  )
-}
+import { Apresentacao, Simulador } from "./apresentacao"
+import { Vitrine } from "./vitrine"
 
 function Moldura({ titulo, texto, foto = "colheitadeira", proposta = false, children }: { titulo: string; texto?: string; foto?: "colheitadeira" | "fazenda"; proposta?: boolean; children: ReactNode }) {
   useEffect(() => {
@@ -55,11 +35,11 @@ function Moldura({ titulo, texto, foto = "colheitadeira", proposta = false, chil
         )}>
           <img src={enderecoDe(`/fotos/${foto}.webp`)} alt="" className="absolute inset-0 -z-10 size-full object-cover object-[50%_35%] @5xl/app:object-center" />
           <div className={cn("absolute inset-0 -z-10 bg-linear-to-t from-mata from-10% to-transparent @5xl/app:via-mata/45 @5xl/app:via-40%", proposta ? "via-mata/85 via-65%" : "via-mata/75 via-43%")} />
-          <Marca fundo="escuro" className={cn("-ml-1", proposta ? "text-2xl @5xl/app:text-3xl" : "text-[clamp(min(1.6rem,10vw),8vw,2.4rem)] @5xl/app:text-5xl")} />
+          <Marca fundo="escuro" className={cn("-ml-1", proposta ? "text-[min(1.5rem,10vw)] @5xl/app:text-3xl" : "text-[clamp(min(1.6rem,10vw),8vw,2.4rem)] @5xl/app:text-5xl")} />
           <p className={cn("mt-1 font-medium text-white", !proposta && "@5xl/app:mt-3 @5xl/app:text-xl")}>Planeje • Controle • Produza Mais.</p>
           {proposta && (
             <>
-              <p className="mt-5 max-w-lg text-[clamp(min(1.75rem,9vw),8.6vw,2.5rem)] leading-[1.08] font-bold tracking-tight text-balance @5xl/app:mt-8 @5xl/app:text-6xl">Saiba quanto custa cada saca</p>
+              <p className="mt-5 max-w-lg text-[clamp(min(1.75rem,9vw),8.6vw,2.5rem)] leading-[1.08] font-bold tracking-tight text-balance @5xl/app:mt-8 @5xl/app:text-6xl">Saiba quanto custa <em className="destaque-editorial">cada saca</em></p>
               <p className="mt-3 max-w-md leading-snug @5xl/app:mt-5 @5xl/app:text-xl">Anote o plantio, os gastos e a colheita, mesmo sem sinal.</p>
               <button
                 type="button"
@@ -77,7 +57,12 @@ function Moldura({ titulo, texto, foto = "colheitadeira", proposta = false, chil
           <div className="mt-6">{children}</div>
         </div>
       </div>
-      {proposta && <Vitrine />}
+      {proposta && (
+        <>
+          <Vitrine />
+          <Simulador />
+        </>
+      )}
     </main>
   )
 }
@@ -126,20 +111,48 @@ export function InicioSemConta() {
     navegar("/", true)
     abrirPerfilLocal(exemplo)
   }
+  const titulo = comGoogle ? "Entre na sua conta" : "Por onde quer começar?"
+  useEffect(() => {
+    document.title = ANDROID ? `${titulo} - MilhoGestor` : "MilhoGestor - Caderno de campo para milho"
+  }, [titulo])
+
+  const exemplo = <Button size="lg" variant={comGoogle ? "secondary" : "default"} onClick={() => abrir(true)}>Explorar fazenda de exemplo</Button>
+  const registros = <Button size="lg" variant={comGoogle ? "secondary" : "outline"} onClick={() => abrir(false)}>Meus registros</Button>
+  if (!ANDROID) return (
+    <Apresentacao google={comGoogle}>
+      <div className="opcoes-entrada">
+        <BotaoGoogle />
+        {exemplo}
+        {!comGoogle && registros}
+      </div>
+      {comGoogle && (
+        <div className="perfil-local">
+          <span>Salve só neste navegador em</span>
+          {registros}
+        </div>
+      )}
+      {!comGoogle && <p className="mt-3 text-sm">Os registros ficam só neste navegador.</p>}
+    </Apresentacao>
+  )
   return (
-    <Moldura
-      titulo={comGoogle ? "Entre na sua conta" : "Por onde quer começar?"}
-      proposta
-      texto={comGoogle
-        ? "Seus registros ficam salvos na conta e abrem em outro celular. Na primeira vez, a conta é criada na hora."
-        : "Explore uma safra de milho pronta ou registre sua lavoura em um perfil separado."}
-    >
-      <div className="flex flex-col gap-3">
+    <main className="acesso boas-vindas">
+      <div className="ceu flex flex-col items-center overflow-hidden pt-[calc(1.5rem+env(safe-area-inset-top))]">
+        <Marca className="text-[min(9vw,2rem)]" />
+        <p className="mt-2 px-5 text-center text-lg font-semibold text-titulo">Sua safra de milho, talhão por talhão.</p>
+        <Paisagem />
+      </div>
+      <div className="mx-auto grid max-w-md gap-3 px-5 py-6">
+        <h1 className="text-2xl leading-tight font-bold text-titulo">{titulo}</h1>
+        <p className="mb-1 text-muted-foreground">
+          {comGoogle
+            ? "Seus registros ficam salvos na conta e abrem em outro celular. Na primeira vez, a conta é criada na hora."
+            : "Explore uma safra de milho pronta ou registre sua lavoura em um perfil separado."}
+        </p>
         <BotaoGoogle />
         <Ou />
-        <Button size="lg" variant={comGoogle ? "secondary" : "default"} onClick={() => abrir(true)}>Explorar fazenda de exemplo</Button>
-        <Button size="lg" variant={comGoogle ? "secondary" : "outline"} onClick={() => abrir(false)}>Meus registros</Button>
-        <p className="mt-3 text-muted-foreground">
+        {exemplo}
+        {registros}
+        <p className="mt-2 text-muted-foreground">
           {comGoogle
             ? "Sem conta, os registros ficam só neste aparelho, e você pode levar para a conta depois."
             : "Os dados ficam só neste aparelho."}{" "}
@@ -147,7 +160,7 @@ export function InicioSemConta() {
         </p>
         <Link para="/privacidade" className="flex min-h-12 items-center font-semibold text-primary underline underline-offset-4">Política de privacidade</Link>
       </div>
-    </Moldura>
+    </main>
   )
 }
 

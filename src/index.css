@@ -217,15 +217,33 @@ body:has(.aviso-entrada) [data-slot="toast-viewport"] {
   }
 }
 
+/* Na busca, não deixar espaços reservados para as atividades ocultas. */
+.acoes-campo.filtradas {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+@container tela (width < 27rem) {
+  .destaques a {
+    padding-block: .625rem;
+  }
+  .destaques a > span {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  .acao-campo {
+    min-height: 3.5rem;
+    padding-block: .5rem;
+  }
+}
+
 .resumo-safra {
   container-type: inline-size;
 }
 
 .milharal {
   z-index: -1;
-  width: min(57%, 17rem);
+  width: min(52%, 17rem);
   height: 100%;
-  mask-image: linear-gradient(to right, transparent, black 54%);
+  mask-image: linear-gradient(to right, transparent 28%, black 68%);
 }
 
 .saldo {

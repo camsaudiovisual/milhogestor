@@ -46,6 +46,7 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | REQ-12.9 | Escolher entre modo claro e escuro. Pedido de 26/12/2026 | Botão no topo das telas principais. Abre claro, e a escolha fica no aparelho | TST-E2E-45, 54 |
 | REQ-12.10 | Visual inspirado nas cinco referências enviadas em 26/12/2026 | Barra flutuante, cartão de resultado, área colhida, faixa da semana no `/diario`, avisos e janelas | TST-DOM-10, TST-E2E-40 a 47, 55 |
 | REQ-12.11 | Atualização automática do site e do APK, sem interromper um registro. Pedido de 26/12/2026 | `src/lib/versao.ts`, `android/Atualizacoes.java` | TST-E2E-46. O APK foi conferido à mão no emulador, conforme o [guia](android.md) |
+| REQ-12.12 | Apresentar o app em movimento e explicar o custo por saca. Pedido de 27/12/2026 | [Apresentação](decisoes-design.md), ações com sombra, demonstração com pausa e ampliação, simulador sem perfil, custo no painel e busca em Registrar | TST-E2E-58, 59, 66 e 78 |
 | REQ-13 | Básico, Produtor e Profissional, limites, vencimento e pagamentos, sem cobrança real | `/plano`, tabelas `planos`, `assinaturas` e `pagamentos` | TST-DB-05, 06, TST-SRV-03, 04, TST-DOM-07, TST-E2E-24, 27, 76 |
 | REQ-14.1 | Tudo ligado ao banco, com contas automáticas, conferência dos campos e confirmação | Todas as telas | TST-DOM-09, 10, 14, TST-DB-09, TST-E2E-01 a 05, 25, 30 a 35, 65 |
 | REQ-14.2 | Simples para o produtor usar sozinho | Primeiros passos no início e botão Registrar | TST-E2E-01, 41, 44, 47, 48, 70, 73 |

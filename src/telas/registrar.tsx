@@ -1,12 +1,16 @@
+import { useRef, useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { ArrowRight01Icon, BarnsIcon } from "@hugeicons/core-free-icons"
+import { ArrowRight01Icon, BarnsIcon, Cancel01Icon, Search01Icon } from "@hugeicons/core-free-icons"
 import { Espiga } from "@/components/marca"
 import { ICONES_DIARIO } from "@/components/icones-diario"
 import { Vazio } from "@/components/lista"
 import { Pagina } from "@/components/pagina"
 import { BotaoLink } from "@/components/botao-link"
 import { useDados } from "@/dados/armazem"
-import { TIPOS_DIARIO } from "@/dominio/listas"
+import { useRecorte } from "@/dados/recorte"
+import { nomeDaSafra, TIPOS_DIARIO } from "@/dominio/listas"
 import type { TipoDiario } from "@/dominio/tipos"
 import { Link } from "@/lib/rotas"
 
@@ -48,14 +52,36 @@ function Atividade({ tipo }: { tipo: TipoDiario }) {
       para={`/diario/novo?tipo=${tipo}`}
       className="acao-campo flex min-h-16 items-center gap-2 bg-card px-3 py-3 text-[0.9375rem] leading-tight font-semibold wrap-anywhere hover:bg-secondary/60 focus-visible:-outline-offset-3 active:bg-secondary @min-[40rem]/app:gap-4 @min-[40rem]/app:px-5 @min-[40rem]/app:text-base @5xl/app:min-h-[4.5rem]"
     >
-      <HugeiconsIcon icon={ICONES_DIARIO[tipo]} strokeWidth={1.8} className="size-6 shrink-0 text-primary @min-[40rem]/app:size-7" aria-hidden="true" />
+      <HugeiconsIcon
+        icon={ICONES_DIARIO[tipo]}
+        strokeWidth={1.8}
+        className="size-6 shrink-0 text-primary @min-[40rem]/app:size-7"
+        aria-hidden="true"
+      />
       {TIPOS_DIARIO[tipo]}
-      <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} className="ml-auto hidden size-5 shrink-0 text-muted-foreground @min-[40rem]/app:block" aria-hidden="true" />
+      <HugeiconsIcon
+        icon={ArrowRight01Icon}
+        strokeWidth={2}
+        className="ml-auto hidden size-5 shrink-0 text-muted-foreground @min-[40rem]/app:block"
+        aria-hidden="true"
+      />
     </Link>
   )
 }
 
+function semAcentos(texto: string) {
+  return texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+}
+
 export function Registrar() {
+  const [busca, setBusca] = useState("")
+  const campo = useRef<HTMLInputElement>(null)
+  const termos = semAcentos(busca.trim()).split(/\s+/)
+  const inclui = (nome: string) => termos.every((termo) => semAcentos(nome).includes(termo))
+  const principais = destaques.filter(({ nome }) => inclui(nome))
+  const atividades = (Object.keys(ICONES_DIARIO) as TipoDiario[]).filter((tipo) => inclui(TIPOS_DIARIO[tipo]))
+  const quantidade = principais.length + atividades.length
+  const { fazenda, safra } = useRecorte()
   const { talhoes } = useDados()
   if (!talhoes.length)
     return (
@@ -67,25 +93,74 @@ export function Registrar() {
     )
   return (
     <Pagina titulo="O que você fez hoje?">
-      <h2 className="mb-3 text-lg font-bold @5xl/app:text-xl">Lavoura e dinheiro</h2>
-      <div className="destaques grid grid-cols-3 gap-1">
-        {destaques.map(({ rota, nome, arte }) => (
-          <Link
-            key={rota}
-            para={rota}
-            className="flex flex-col items-center gap-2 rounded-md bg-secondary px-2 py-4 text-center text-[0.9375rem] leading-tight font-bold text-titulo wrap-anywhere first:rounded-l-3xl last:rounded-r-3xl even:bg-milho-claro focus-visible:-outline-offset-3 @min-[40rem]/app:flex-row @min-[40rem]/app:gap-3 @min-[40rem]/app:px-4 @min-[40rem]/app:py-6 @min-[40rem]/app:text-left @min-[40rem]/app:text-lg"
+      {(fazenda || safra) && (
+        <p className="mb-2 text-sm font-semibold wrap-anywhere text-muted-foreground">
+          {[fazenda?.nome, safra && nomeDaSafra(safra)].filter(Boolean).join(" · ")}
+        </p>
+      )}
+      <div className="relative mb-4 max-w-lg">
+        <HugeiconsIcon
+          icon={Search01Icon}
+          className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <Input
+          ref={campo}
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="Buscar atividade"
+          aria-label="Buscar atividade"
+          className="rounded-full px-11"
+        />
+        {busca && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Limpar busca"
+            className="absolute top-1/2 right-0 -translate-y-1/2"
+            onClick={() => {
+              setBusca("")
+              campo.current?.focus()
+            }}
           >
-            <span className="block size-12 shrink-0 @min-[40rem]/app:size-14 [&_svg]:size-full">{arte}</span>
-            {nome}
-          </Link>
-        ))}
+            <HugeiconsIcon icon={Cancel01Icon} aria-hidden="true" />
+          </Button>
+        )}
       </div>
-      <h2 className="mt-6 mb-3 text-lg font-bold @5xl/app:text-xl">No campo</h2>
-      <div className="acoes-campo grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-border shadow-papel">
-        {(Object.keys(ICONES_DIARIO) as TipoDiario[]).map((t) => (
-          <Atividade key={t} tipo={t} />
-        ))}
-      </div>
+      <p role="status" className={quantidade ? "sr-only" : "text-muted-foreground"}>
+        {quantidade ? (quantidade === 1 ? "1 opção" : `${quantidade} opções`) : "Nenhuma atividade encontrada. Tente outro nome ou limpe a busca."}
+      </p>
+      {principais.length > 0 && (
+        <>
+          <h2 className="mb-3 text-lg font-bold @5xl/app:text-xl">Lavoura e dinheiro</h2>
+          <div
+            className={`destaques grid gap-1 ${principais.length === 3 ? "grid-cols-3" : principais.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}
+          >
+            {principais.map(({ rota, nome, arte }) => (
+              <Link
+                key={rota}
+                para={rota}
+                className="flex flex-col items-center gap-2 rounded-md bg-secondary px-2 py-4 text-center text-[0.9375rem] leading-tight font-bold wrap-anywhere text-titulo first:rounded-l-3xl last:rounded-r-3xl even:bg-milho-claro focus-visible:-outline-offset-3 @min-[40rem]/app:flex-row @min-[40rem]/app:gap-3 @min-[40rem]/app:px-4 @min-[40rem]/app:py-6 @min-[40rem]/app:text-left @min-[40rem]/app:text-lg"
+              >
+                <span className="block size-12 shrink-0 @min-[40rem]/app:size-14 [&_svg]:size-full">{arte}</span>
+                {nome}
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
+      {atividades.length > 0 && (
+        <>
+          <h2 className="mt-6 mb-3 text-lg font-bold @5xl/app:text-xl">No campo</h2>
+          <div
+            className={`acoes-campo grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-border shadow-papel ${busca.trim() ? "filtradas" : ""}`}
+          >
+            {atividades.map((t) => (
+              <Atividade key={t} tipo={t} />
+            ))}
+          </div>
+        </>
+      )}
     </Pagina>
   )
 }

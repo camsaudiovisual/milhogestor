@@ -165,29 +165,41 @@ export function Painel() {
     </nav>
   )
 
+  const fracaoColhida = r.areaPlantada > 0 ? r.areaColhida / r.areaPlantada : 0
+  const progresso = fracaoColhida > 0 && fracaoColhida < 0.01 ? "<1%" : fracaoColhida > 0.99 && fracaoColhida < 1 ? ">99%" : porcento(fracaoColhida)
+
   const resultado = safra && (
     <Card className="resumo-safra gap-0 rounded-[1.75rem] pt-0">
-      <CardContent className="saldo relative isolate overflow-hidden bg-mata py-5 text-white @5xl/app:py-6">
+      <CardContent className="saldo relative isolate overflow-hidden bg-mata py-4 text-white @5xl/app:py-6">
         <Milharal />
         <h2 className="text-[0.9375rem] leading-snug font-medium tracking-normal text-[#e1f0e6]">{r.resultadoEstimado != null ? "Resultado estimado da safra" : "Gastos acumulados na safra"}</h2>
         <p key={`${safra.id}-${fazenda?.id}`} className="valor-safra mt-1 leading-tight font-bold tracking-[-0.04em]">
           {r.resultadoEstimado != null ? <Resultado valor={r.resultadoEstimado} /> : <span className="tabular-nums"><Valor valor={r.gastos} /></span>}
         </p>
       </CardContent>
+      {r.custoPorSaca != null && (
+        <Link para="/financeiro" className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 bg-secondary px-(--card-spacing) py-2 text-primary hover:underline focus-visible:-outline-offset-3">
+          <span className="min-w-0 flex-1 basis-32 text-sm font-semibold">{r.aColher > 0 ? "Custo estimado por saca" : "Custo por saca"}</span>
+          <span className="flex min-w-0 items-center gap-1 text-lg font-bold tabular-nums">
+            <span className="wrap-anywhere">{dinheiro(r.custoPorSaca)}</span>
+            <HugeiconsIcon icon={ArrowRight01Icon} className="size-5 shrink-0" aria-hidden="true" />
+          </span>
+        </Link>
+      )}
       <CardContent className="pt-(--card-spacing)">
         {r.areaPlantada > 0 && (
-          <div className="mb-5">
+          <div className="mb-4">
             <p className="mb-2 flex flex-wrap justify-between gap-x-3 text-[0.9375rem] leading-tight">
-              <span className="text-muted-foreground">Área colhida</span>
+              <span className="text-muted-foreground">Área colhida <strong className="ml-1 text-primary tabular-nums">{progresso}</strong></span>
               <span className="font-bold tabular-nums">
                 {numero(r.areaColhida)} de {numero(r.areaPlantada)} ha
               </span>
             </p>
-            <Segmentos parte={r.areaColhida / r.areaPlantada} />
+            <Segmentos parte={fracaoColhida} />
           </div>
         )}
         <FaltaParaEstimar r={r} safraId={safra.id} />
-        <dl className="indicadores grid grid-cols-2 gap-x-3 gap-y-3.5 not-first:mt-4">
+        <dl className="indicadores grid grid-cols-2 gap-x-3 gap-y-2.5 not-first:mt-3">
           <Indicador nome="Área total" valor={numero(r.areaTotal)} unidade="ha" />
           <Indicador nome="Área plantada" valor={numero(r.areaPlantada)} unidade="ha" />
           <Indicador nome="Talhões" valor={String(r.talhoes)} complemento={r.talhoesPlantados < r.talhoes ? plural(r.talhoesPlantados, "plantado", "plantados") : undefined} />
@@ -199,9 +211,10 @@ export function Painel() {
     </Card>
   )
 
+  const limiteAlertas = larga ? 3 : Math.max(1, avisos.slice(0, 3).filter((a) => a.nivel === "grave").length)
   const cartaoDeAlertas = avisos.length > 0 && (
-    <Secao titulo="Alertas" rota={avisos.length > 3 ? "/alertas" : undefined} verTudo={`Ver os ${avisos.length}`}>
-      <ListaDeAlertas itens={avisos.slice(0, 3)} />
+    <Secao className="max-md:gap-1 max-md:pb-1" titulo="Alertas" rota={avisos.length > limiteAlertas ? "/alertas" : undefined} verTudo={`Ver os ${avisos.length}`}>
+      <ListaDeAlertas itens={avisos.slice(0, limiteAlertas)} />
     </Secao>
   )
 
@@ -300,8 +313,8 @@ export function Painel() {
         ) : (
           <>
             {urgente && cartaoDeAlertas}
-            {resultado}
             {atalhos}
+            {resultado}
             {proximas}
             {!urgente && cartaoDeAlertas}
             {estagios}
@@ -317,7 +330,7 @@ export function Painel() {
 function Atalho({ rota, nome, icone }: { rota: string; nome: string; icone: typeof Coins01Icon }) {
   return (
     <Link para={rota} className="atalho flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 text-sm font-semibold active:text-primary">
-      <span className="grid size-12 place-items-center rounded-full bg-card text-primary shadow-papel">
+      <span className="grid size-12 place-items-center rounded-2xl bg-secondary text-primary">
         <HugeiconsIcon icon={icone} strokeWidth={1.8} className="size-6" aria-hidden="true" />
       </span>
       {nome}

@@ -28,7 +28,7 @@ function Atalhos({ principal }: { principal: boolean }) {
     <div className="ml-auto flex items-center rounded-full bg-card shadow-papel">
       {/* No celular, as telas com a seta de voltar deixam o espaço para o título. */}
       <BotaoDeTema className={cn(NO_TOPO, !principal && "hidden @5xl/app:inline-flex")} />
-      <BotaoLink variant="ghost" size="icon" className={cn("relative", NO_TOPO)} para="/envio" aria-label={envio.texto}>
+      <BotaoLink variant="ghost" size="icon" className={cn("relative", NO_TOPO)} para="/envio" aria-label={envio.texto} title={envio.texto}>
         <IconeDoEnvio />
         {(envio.fila > 0 || envio.atencao) && <span className={CONTADOR}>{envio.fila || "!"}</span>}
       </BotaoLink>
@@ -121,7 +121,7 @@ export function Pagina({
               <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={2} className="size-6" aria-hidden="true" />
             </Button>
           ) : (
-            <Espiga className="-ml-1 size-9 @max-[22rem]:hidden @5xl/app:hidden" />
+            <Espiga className="-ml-1 size-9 @max-[26rem]:hidden @5xl/app:hidden" />
           )}
           <h1 ref={h1} tabIndex={-1} className="min-w-0 flex-1 text-[1.35rem] leading-tight font-bold tracking-[-0.035em] text-titulo outline-none @max-xs:order-last @max-xs:basis-full @5xl/app:text-[2rem]">
             {titulo}

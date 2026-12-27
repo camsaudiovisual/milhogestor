@@ -6,6 +6,8 @@ O MilhoGestor é um caderno de campo para quem planta milho. Registre plantios, 
 
 **[Abrir o MilhoGestor](https://camsaudiovisual.github.io/milhogestor/)**. Funciona no celular e no computador, sem instalar. Com **Continuar com o Google**, os registros ficam na sua conta e abrem em outro aparelho. Sem conta, eles ficam só no navegador usado. Limpar os dados do navegador apaga tudo, e o iPhone pode apagar sozinho os dados de um site que fica dias sem uso. Use dados fictícios e guarde um backup.
 
+Na apresentação, escolha **Ver como funciona** para acompanhar 15 segundos da Fazenda Santa Rita. É possível pausar, ampliar a tela ou escolher **Diário**, **Gastos** e **Resultado**. Com movimento reduzido, selecione as cenas manualmente. Para calcular o custo por saca, troque os valores do simulador. Ele não cria perfil nem salva os números.
+
 ## Testar no Android
 
 **[Baixar MilhoGestor.apk](https://github.com/camsaudiovisual/milhogestor/releases/latest/download/MilhoGestor.apk)** · [Histórico de versões](https://github.com/camsaudiovisual/milhogestor/releases)
@@ -172,8 +174,10 @@ Todo registro é gravado primeiro no aparelho e entra em uma fila de envio. Com 
 
 ## Fotos
 
-As três fotografias são do Departamento de Agricultura dos Estados Unidos (USDA), em domínio público, via Wikimedia Commons.
+A imagem da mão segurando o celular no milharal foi gerada por IA. O visor mostra capturas do próprio MilhoGestor com os dados fictícios da Fazenda Santa Rita. O [registro das decisões de design](docs/decisoes-design.md) explica a composição e como atualizar as telas.
 
-- "Feed Corn Harvest at John N Mills & Sons (20130920-OC-LSC-0584)" aparece na entrada e na recuperação de senha.
+As três fotografias abaixo são do Departamento de Agricultura dos Estados Unidos (USDA), em domínio público, via Wikimedia Commons.
+
+- "Feed Corn Harvest at John N Mills & Sons (20130920-OC-LSC-0584)" aparece nas dúvidas, na entrada por e-mail e na recuperação de senha.
 - "Century Farmstead in Dane County, Wisconsin (NRCSWI00118)", de Bob Nichols, USDA NRCS, aparece no cadastro.
 - "Planting in Indiana (20230504-NRCS-JT-0003)" aparece nos primeiros passos e no topo do Início no celular.

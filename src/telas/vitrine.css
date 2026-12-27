@@ -1,0 +1,507 @@
+.mostruario {
+  --duracao-cena: 5s;
+  isolation: isolate;
+  --reproducao: paused;
+  --cor-fundo: #083f2c;
+  color: #fcfaeb;
+  background: var(--cor-fundo);
+  padding: clamp(2.5rem, 4.5vw, 4rem) max(5%, (100% - 70rem) / 2);
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
+  gap: clamp(2.25rem, 5vw, 5rem);
+  border-radius: 0 0 clamp(1.75rem, 4.5vw, 5rem) clamp(1.75rem, 4.5vw, 5rem);
+  overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+.dark .mostruario {
+  --cor-fundo: #062f21;
+}
+.mostruario[data-rodando="true"] {
+  --reproducao: running;
+}
+
+.mostruario h2 {
+  font-size: clamp(2.5rem, 4.95vw, 4.8rem);
+}
+.mostruario h2 em {
+  display: block;
+  color: #ffd25b;
+}
+
+.escolha-tela {
+  margin: clamp(1rem, 3vw, 2.35rem) 0 1rem;
+}
+.escolha-tela button {
+  position: relative;
+  text-align: left;
+  display: grid;
+  align-items: center;
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 1rem;
+  row-gap: 0.2rem;
+  padding-block: 1rem;
+  min-height: 44px;
+  border-bottom: 1px solid #fff4;
+  color: #d0e4d7;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+.escolha-tela strong {
+  font-size: 1.35rem;
+  font-weight: 590;
+  letter-spacing: -0.025em;
+}
+.escolha-tela button span:first-child {
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+}
+.escolha-tela button span:last-of-type {
+  grid-column: 2;
+  text-wrap: pretty;
+}
+.escolha-tela button[aria-pressed="true"],
+.escolha-tela button:hover {
+  color: white;
+}
+.escolha-tela button[aria-pressed="true"] {
+  border-bottom-color: #e5b44177;
+}
+.escolha-tela button[aria-pressed="true"] :is(strong, span:first-child) {
+  color: #ffd25b;
+}
+.escolha-tela i {
+  position: absolute;
+  height: 3px;
+  inset: auto 0 -2px;
+  background: #ffd25b;
+  border-radius: 2px;
+  transform-origin: left;
+}
+.mostruario button:focus-visible {
+  outline-color: var(--milho);
+}
+.controle-demo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.4rem;
+}
+.controle-demo button {
+  font-weight: 600;
+}
+.controle-demo button:first-child:not(.proxima-tela) {
+  padding: 0.5rem 1.2rem;
+  border-radius: 2rem;
+  border: 1px solid #fff8;
+  min-width: min(100%, 9rem);
+}
+.controle-demo button svg {
+  flex: none;
+}
+
+.mostruario figure {
+  width: min(100%, 36rem);
+  justify-self: center;
+  position: relative;
+}
+.mostruario figcaption {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.625rem;
+  margin-top: 0.45rem;
+  color: #d4e4db;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+}
+.mostruario figcaption button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  min-height: 44px;
+  font-weight: 600;
+  color: white;
+  text-underline-offset: 0.2em;
+}
+.mostruario figcaption button:hover {
+  text-decoration: underline;
+}
+.etapa-resumo {
+  display: none;
+}
+
+/* Só o enquadramento externo varia. A foto, o vidro e a câmera compartilham a mesma escala. */
+.campo-demo {
+  position: relative;
+  aspect-ratio: 0.89;
+  overflow: clip;
+  border-radius: clamp(1.4rem, 3vw, 2.6rem);
+  background: #032c1f;
+  box-shadow: 0 24px 48px -28px #001a14a6;
+  isolation: isolate;
+}
+.fotografia {
+  position: absolute;
+  width: 100%;
+  aspect-ratio: 1122 / 1402;
+  left: 0;
+  top: -1.5%;
+  background: url("/fotos/celular-no-campo.webp") center / cover no-repeat;
+}
+/* O vidro vai de (366, 82) a (858, 1122) na imagem de 1122 × 1402 px. */
+.celular {
+  position: absolute;
+  left: 32.56%;
+  top: 5.85%;
+  width: 43.9%;
+  height: 74.24%;
+  border-radius: 13.4% / 6.3%;
+  overflow: clip;
+  color: #111;
+}
+/* Igualar o branco da foto ao fundo do app sem cobrir a lente nem o reflexo do vidro. */
+.celular::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#f4f7f3 95%, #ebeeeb);
+  mix-blend-mode: multiply;
+}
+.estado-aparelho {
+  display: block;
+  width: 100%;
+}
+.celular::after {
+  content: "";
+  position: absolute;
+  inset: auto 34% 1.17%;
+  height: 0.55%;
+  background: #111;
+  border-radius: 100px;
+}
+.cena {
+  position: absolute;
+  inset: 6.02% 0 2.9%;
+  background: #f3f6f2;
+  overflow: clip;
+}
+.cena img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* A ampliação preserva a cena e seu relógio. */
+.mostruario [data-ampliada="true"] {
+  .fotografia {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background-image: none;
+  }
+  .celular {
+    inset: 0;
+    margin: auto;
+    width: auto;
+    height: 100%;
+    aspect-ratio: 390 / 760;
+    border-radius: 0;
+  }
+  .cena {
+    inset: 0;
+  }
+  .estado-aparelho, .celular::before, .celular::after {
+    display: none;
+  }
+}
+
+.cena .feita, .toque, .barras, .lancamento, .circulo-custo {
+  position: absolute;
+  display: none;
+}
+
+@container app (width < 53rem) {
+  .mostruario {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 1.25rem;
+    padding-block: min(7vw, 2.5rem) 1.5rem;
+  }
+  .mostruario h2 {
+    font-size: clamp(2rem, 7.8vw, 3.25rem);
+    text-align: center;
+  }
+  .mostruario figure {
+    width: min(100%, 28rem);
+  }
+  .roteiro { width: min(100%, 30rem) }
+  .escolha-tela {
+    display: grid;
+    align-items: stretch;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: min(0.75rem, 12px) 0;
+  }
+  .escolha-tela button {
+    display: block;
+    padding-block: 0.6rem;
+    text-align: center;
+  }
+  .escolha-tela strong { font-size: 1.05rem }
+  .escolha-tela button span { display: none }
+  .etapa-resumo {
+    display: grid;
+    margin-bottom: min(0.625rem, 10px);
+    color: #e6f1e8;
+    font-size: 0.9375rem;
+    line-height: 1.35;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .controle-demo {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(100%, 18.5rem);
+    margin-inline: auto;
+    gap: min(1rem, 4vw);
+  }
+  .controle-demo button:first-child:not(.proxima-tela) {
+    min-width: 0;
+    padding-inline: 0.38rem;
+  }
+  .controle-demo .proxima-tela:only-child { grid-column: 1 / -1 }
+}
+.etapa-resumo span {
+  grid-area: 1 / 1;
+}
+.etapa-resumo [aria-hidden="true"] {
+  visibility: hidden;
+}
+@container app (width < 35rem) {
+  .campo-demo { aspect-ratio: 0.72 }
+  .fotografia {
+    width: 124%;
+    left: -17%;
+  }
+  .mostruario figcaption {
+    font-size: 0.875rem;
+  }
+}
+@container app (width < 24rem) {
+  .escolha-tela strong, .controle-demo { font-size: 0.9375rem }
+  .nome-fazenda { display: none }
+}
+@container app (width < 19.5rem) {
+  .mostruario { gap: 12px }
+  .mostruario h2 { font-size: 1.4rem }
+  .escolha-tela {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-block: 0.4rem;
+  }
+  .escolha-tela button { padding-block: 0.2rem }
+  .escolha-tela button:last-child { grid-column: 1 / -1 }
+  .etapa-resumo { display: none }
+  .controle-demo {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.3rem;
+  }
+  .controle-demo button:first-child:not(.proxima-tela) {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+  }
+  .controle-demo button > span { display: none }
+}
+@media (max-height: 760px) {
+  @container app (width < 35rem) {
+    .mostruario { gap: 12px; padding-block: 1.25rem }
+    .mostruario figure { width: min(100%, clamp(258px, 53svh, 370px)) }
+    .mostruario h2 { font-size: clamp(1.375rem, 7.5vw, 1.75rem) }
+    .mostruario h2 em { display: inline }
+    .escolha-tela { margin-block: 0.5rem }
+    .etapa-resumo { margin-bottom: 0.45rem }
+  }
+}
+@media (max-height: 680px) {
+  @container app (width < 35rem) {
+    .campo-demo { aspect-ratio: 0.87 }
+    .fotografia { width: 102%; left: -3% }
+  }
+}
+@media (max-height: 780px) {
+  @container app (width >= 35rem) {
+    .mostruario {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      column-gap: clamp(1.25rem, 4vw, 4rem);
+      padding-block: min(4svh, 3rem);
+    }
+    .mostruario figure { width: min(100%, 60svh) }
+    .mostruario h2 { font-size: clamp(1.8rem, min(5vw, 9svh), 3.9rem) }
+  }
+}
+@media (max-height: 580px) {
+  @container app (width >= 35rem) {
+    .mostruario {
+      padding: 0.8rem max(3%, (100% - 61rem) / 2);
+      column-gap: 1rem;
+    }
+    .mostruario h2 {
+      font-size: clamp(1.85rem, min(5.2vw, 10.5svh), 3rem);
+      text-align: center;
+    }
+    .escolha-tela {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin: 0.75rem 0;
+    }
+    .escolha-tela button {
+      display: block;
+      text-align: center;
+      padding: 0.25rem 0;
+    }
+    .escolha-tela strong { font-size: min(1rem, 2.5vw) }
+    .escolha-tela button span { display: none }
+    .etapa-resumo {
+      display: grid;
+      text-wrap: balance;
+      font-size: 0.94rem;
+      text-align: center;
+      line-height: 1.35;
+      margin-bottom: 0.75rem;
+    }
+    .controle-demo {
+      display: grid;
+      width: min(100%, 18rem);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-inline: auto;
+      gap: 0.8rem;
+      font-size: 0.9375rem;
+    }
+    .controle-demo button:first-child:not(.proxima-tela) {
+      min-width: 0;
+      padding-inline: 0.35rem;
+    }
+    .controle-demo .proxima-tela:only-child { grid-column: 1 / -1 }
+    .mostruario figure { width: min(100%, calc(100svh - 72px), 420px) }
+    .campo-demo { aspect-ratio: 1 }
+    .fotografia { top: -4% }
+    .mostruario figcaption {
+      font-size: 0.8125rem;
+      margin-top: 0;
+    }
+    .nome-fazenda { display: none }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mostruario[data-entrada-rolando] figure {
+    translate: 0 calc(1.5rem * var(--chegada));
+  }
+  .mostruario[data-entrada-rolando] .campo-demo {
+    clip-path: inset(0 calc(4% * var(--chegada)) 0 round 1.6rem);
+  }
+  .mostruario h2 {
+    translate: 0 calc(0.75rem * var(--chegada, 0));
+  }
+
+  /* Uma única duração coordena o progresso e a cena. Pausar conserva o quadro, inclusive fora da janela. */
+  .escolha-tela i {
+    animation: tempo-de-tela var(--duracao-cena) linear both var(--reproducao);
+  }
+  .cena {
+    animation: trocar-cena 340ms var(--entrada) var(--reproducao);
+  }
+  .cena .feita {
+    display: block;
+    inset: 0;
+    animation: tirar-pendencia var(--duracao-cena) both var(--reproducao);
+  }
+  .toque {
+    display: block;
+    width: 9%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #ffffff66;
+    border: 2px solid white;
+    box-shadow: 0 0 0 4px #075b254d, 0 3px 10px #073e2970;
+    left: 58%;
+    top: 63%;
+    animation: tocar-na-tela var(--duracao-cena) both var(--reproducao);
+  }
+  .lancamento {
+    display: block;
+    inset: 0;
+    animation: salvar-despesa var(--duracao-cena) both var(--reproducao);
+  }
+  .digitar {
+    position: absolute;
+    top: 30.6%;
+    height: 3.2%;
+    width: 12.4%;
+    left: 20.5%;
+    background: white;
+    border-left: 1px solid #143e28;
+    animation: digitar-valor var(--duracao-cena) steps(5) both var(--reproducao);
+  }
+  .lancamento .toque {
+    left: 71%;
+    top: 92.5%;
+  }
+  .barras {
+    display: grid;
+    inset: 29.25% 7.95% 30.5%;
+    grid-template-rows: repeat(6, 5.25%);
+    align-content: space-between;
+  }
+  .barras i {
+    background: #e9edea;
+    transform-origin: right;
+    border-radius: 1em;
+    animation: comparar-gastos var(--duracao-cena) both var(--reproducao);
+  }
+  .circulo-custo {
+    display: block;
+    width: 25%;
+    left: 63.35%;
+    top: 34.35%;
+    animation: marcar-custo var(--duracao-cena) both var(--reproducao);
+  }
+}
+@keyframes tempo-de-tela {
+  from { transform: scaleX(0) }
+  to { transform: scaleX(1) }
+}
+@keyframes trocar-cena {
+  from { opacity: 0.85 }
+}
+@keyframes tocar-na-tela {
+  0%, 21% { opacity: 0; transform: translate(54%, 84%) scale(1.35) }
+  31% { opacity: 1; transform: none }
+  36% { opacity: 1; transform: scale(0.76) }
+  44%, 100% { opacity: 0; transform: scale(1.45) }
+}
+@keyframes tirar-pendencia {
+  0%, 38% { opacity: 0 }
+  45%, 100% { opacity: 1 }
+}
+@keyframes digitar-valor {
+  0%, 7% { transform: translateX(0) }
+  29%, 32% { transform: translateX(100%); opacity: 1 }
+  33%, 100% { transform: translateX(100%); opacity: 0 }
+}
+@keyframes salvar-despesa {
+  0%, 40% { transform: none; opacity: 1 }
+  50%, 100% { transform: translateY(10%); opacity: 0 }
+}
+@keyframes comparar-gastos {
+  0%, 46% { transform: scaleX(1) }
+  69%, 100% { transform: scaleX(0) }
+}
+@keyframes marcar-custo {
+  0%, 22% { stroke-dasharray: 1; stroke-dashoffset: 1 }
+  39%, 100% { stroke-dasharray: 1; stroke-dashoffset: 0 }
+}
