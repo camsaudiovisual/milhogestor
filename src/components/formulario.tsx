@@ -32,7 +32,7 @@ import { lerEstado } from "@/dados/armazem"
 import { useConta } from "@/dados/conta"
 import { ConflitoDeRegistro } from "@/dados/local"
 import { lerNumero, paraCampo } from "@/dominio/formato"
-import { avisoDoCampo, lerCampos } from "@/dominio/formulario"
+import { avisoDoCampo, lerCampos, lerVarios } from "@/dominio/formulario"
 import type { Campo, Lido, Opcao, Valores } from "@/dominio/formulario"
 import { navegar, voltar } from "@/lib/rotas"
 
@@ -116,12 +116,33 @@ export function CampoDoFormulario({
             )}
           >
             {icones?.[o.valor]}
-            {o.rotulo}
+            {o.detalhe ? (
+              <span>
+                {o.rotulo}{" "}
+                <span className="block text-sm font-normal text-muted-foreground">{o.detalhe}</span>
+              </span>
+            ) : (
+              o.rotulo
+            )}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
     )
-  else if (c.tipo === "longo")
+  else if (c.tipo === "varios") {
+    const marcados = lerVarios(valor)
+    controle = (
+      <div role="group" id={id} aria-labelledby={`${id}-rotulo`} aria-describedby={descricoes} className="grid gap-x-4 @min-[40rem]/app:grid-cols-2">
+        {c.opcoes!.map((o) => (
+          <div key={o.valor} className="flex min-h-12 items-center gap-3">
+            <Checkbox id={`${id}-${o.valor}`} checked={marcados.includes(o.valor)} onCheckedChange={(v) => aoMudar((v ? [...marcados, o.valor] : marcados.filter((m) => m !== o.valor)).join(","))} />
+            <label htmlFor={`${id}-${o.valor}`} className="flex min-h-12 flex-1 items-center py-1.5 leading-snug">
+              {o.rotulo}
+            </label>
+          </div>
+        ))}
+      </div>
+    )
+  } else if (c.tipo === "longo")
     controle = <Textarea {...comum} maxLength={4000} value={valor} onChange={(e) => aoMudar(e.target.value)} />
   else
     controle = (
@@ -160,7 +181,7 @@ export function CampoDoFormulario({
 
   return (
     <Field data-invalid={erro ? true : undefined} className={cn(!c.meia && "@min-[40rem]/app:col-span-2")}>
-      <FieldLabel id={`${id}-rotulo`} htmlFor={c.tipo === "botoes" ? undefined : id}>
+      <FieldLabel id={`${id}-rotulo`} htmlFor={c.tipo === "botoes" || c.tipo === "varios" ? undefined : id}>
         {c.rotulo}
         {!c.obrigatorio && <span className="font-normal text-muted-foreground">(opcional)</span>}
       </FieldLabel>
@@ -204,10 +225,12 @@ export type PropsDoFormulario = {
   conferir?: (lido: Lido) => Record<string, string | undefined>
   /** Contas mostradas acima do botão de salvar. */
   contas?: (lido: Lido) => [rotulo: string, valor: string][]
-  gravar: (lido: Lido, fotos: { novas: FotoNova[]; removidas: string[] }) => Promise<void>
+  gravar: (lido: Lido, fotos: { novas: FotoNova[]; removidas: string[] }, soNaTela: string[]) => Promise<void>
   avisoDeSalvo: string
   fotos?: string[]
   icones?: Record<string, Record<string, ReactNode>>
+  /** Mostrado antes dos campos, conforme o que já foi preenchido. */
+  topo?: (v: Valores) => ReactNode
   apagar?: { nome: string; impedimento: string | null; confirmar: () => Promise<void>; irPara?: string }
   children?: ReactNode
 }
@@ -250,7 +273,8 @@ export function Formulario(p: PropsDoFormulario) {
   async function enviar(e: FormEvent) {
     e.preventDefault()
     if (salvando || preparandoFotos) return
-    const { lido, erros: porCampo } = lerCampos(p.campos(valores), valores)
+    const todos = p.campos(valores)
+    const { lido, erros: porCampo } = lerCampos(todos, valores)
     for (const [nome, erro] of Object.entries(p.conferir?.(lido) ?? {})) if (erro && !porCampo[nome]) porCampo[nome] = erro
     setErros(porCampo)
     const primeiro = campos.find((c) => porCampo[c.nome])
@@ -261,7 +285,7 @@ export function Formulario(p: PropsDoFormulario) {
     }
     setSalvando(true)
     try {
-      await p.gravar(lido, { novas, removidas: aoAbrir.filter((c) => !guardadas.includes(c)) })
+      await p.gravar(lido, { novas, removidas: aoAbrir.filter((c) => !guardadas.includes(c)) }, todos.filter((c) => c.soNaTela).map((c) => c.nome))
       localStorage.removeItem(chave)
       toast.add({
         id: AVISO,
@@ -314,6 +338,7 @@ export function Formulario(p: PropsDoFormulario) {
           </AlertDescription>
         </Alert>
       )}
+      {p.topo?.(valores)}
       <form ref={form} noValidate onFocusCapture={() => toast.close(AVISO)} onSubmit={(e) => void enviar(e)}>
         <Card>
           <CardContent>

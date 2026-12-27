@@ -22,6 +22,13 @@ export function situacaoDoEnvio(e: Estado) {
   return { icone: CloudCheckIcon, texto: "Tudo enviado", atencao: false, fila }
 }
 
+/** Verde quando está tudo no servidor, âmbar quando falta algo e neutro quando os dados são só do aparelho. */
+export function corDoEnvio(e: Estado) {
+  const { icone, atencao, fila } = situacaoDoEnvio(e)
+  if (atencao || fila || icone === CloudOffIcon) return "text-pendente"
+  return icone === CloudCheckIcon ? "text-folha" : undefined
+}
+
 export function IconeDoEnvio() {
   const { icone } = situacaoDoEnvio(useArmazem())
   return icone ? <HugeiconsIcon icon={icone} strokeWidth={2} aria-hidden="true" /> : <Spinner role={undefined} aria-label={undefined} aria-hidden="true" />

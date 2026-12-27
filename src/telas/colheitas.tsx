@@ -6,13 +6,15 @@ import { Lista, Vazio } from "@/components/lista"
 import { Pagina } from "@/components/pagina"
 import { TelaDeRegistro } from "@/components/registro"
 import { BotaoLink } from "@/components/botao-link"
+import { BotaoPlanilha } from "@/components/botao-planilha"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useDados } from "@/dados/armazem"
 import { useOpcoes } from "@/dados/opcoes"
 import { useRecorte } from "@/dados/recorte"
-import { dividir, filtrar, porSafraETalhao, produtividadePorSafra, receita, resumo, sacas } from "@/dominio/calculos"
-import { dataBR, dinheiro, hoje, numero, paraCampo } from "@/dominio/formato"
-import type { Lido, Valores } from "@/dominio/formulario"
+import { dividir, filtrar, porSafraETalhao, produtividadePorSafra, rankingDeCultivares, receita, resumo, sacas } from "@/dominio/calculos"
+import { descontarRomaneio, ROMANEIO_PADRAO } from "@/dominio/campo"
+import { dataBR, dinheiro, hoje, lerNumero, numero, paraCampo, plural } from "@/dominio/formato"
+import type { Campo, Lido, Valores } from "@/dominio/formulario"
 import { nomeDaSafra } from "@/dominio/listas"
 
 const sc = (n: number) => `${numero(n, 0)} sc`
@@ -27,6 +29,7 @@ export function Colheitas() {
   const porTalhao = porSafraETalhao(plantios, colheitas)
     .filter((g) => g.produtividade != null)
     .sort((a, b) => b.produtividade! - a.produtividade!)
+  const ranking = rankingDeCultivares(d, recorte)
   const porSafra = produtividadePorSafra(d, recorte.fazendaId)
   const nova = (
     <BotaoLink para="/colheitas/nova">
@@ -76,8 +79,36 @@ export function Colheitas() {
                 <CardContent>
                   <Barras
                     itens={porTalhao.map((g) => ({ chave: g.talhaoId, rotulo: talhao(g.talhaoId), valor: g.produtividade!, texto: scHa(g.produtividade!) }))}
-                    media={porTalhao.length > 1 ? { valor: r.produtividade!, texto: `Média da safra: ${scHa(r.produtividade!)}` } : undefined}
+                    referencias={[
+                      ...(porTalhao.length > 1 ? [{ valor: r.produtividade!, texto: `Média da safra: ${scHa(r.produtividade!)}` }] : []),
+                      ...(r.pontoDeEquilibrio != null ? [{ valor: r.pontoDeEquilibrio, texto: `Para pagar a safra: ${scHa(r.pontoDeEquilibrio)}`, tracejada: true }] : []),
+                    ]}
                   />
+                </CardContent>
+              </Card>
+            )}
+            {ranking.linhas.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Cultivares</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ol className="divide-y">
+                    {ranking.linhas.map((c) => (
+                      <li key={c.cultivar} className="py-3 leading-snug first:pt-0 last:pb-0">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 font-semibold">
+                          <span className="min-w-0 break-words">{c.cultivar}</span>
+                          <span className="ml-auto tabular-nums">{c.lucroPorHa == null ? scHa(c.produtividade) : `${dinheiro(Math.abs(c.lucroPorHa))} de ${c.lucroPorHa < 0 ? "prejuízo" : "lucro"} por ha`}</span>
+                        </div>
+                        <p className="text-muted-foreground">
+                          {c.lucroPorHa != null && `${scHa(c.produtividade)}, `}
+                          {c.custoPorHa != null && `custo de ${dinheiro(c.custoPorHa)} por ha, `}
+                          {c.talhoes.join(", ")}
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                  {ranking.misturados > 0 && <p className="mt-3 text-muted-foreground">{plural(ranking.misturados, "talhão com mais de uma cultivar ficou", "talhões com mais de uma cultivar ficaram")} fora desta conta.</p>}
                 </CardContent>
               </Card>
             )}
@@ -93,9 +124,29 @@ export function Colheitas() {
             )}
           </div>
         )}
+        {d.colheitas.length > 0 && <BotaoPlanilha tabela="colheitas" className="@5xl/app:self-start" />}
       </div>
     </Pagina>
   )
+}
+
+const DEFEITOS = [
+  { nome: "umidade", rotulo: "Umidade", aceito: ROMANEIO_PADRAO.umidadeAceita, comum: [10, 35] as [number, number] },
+  { nome: "impureza", rotulo: "Impureza", aceito: ROMANEIO_PADRAO.impurezaAceita, comum: [0, 10] as [number, number] },
+  { nome: "ardidos", rotulo: "Ardidos e avariados", aceito: ROMANEIO_PADRAO.ardidosAceitos, comum: [0, 20] as [number, number] },
+]
+
+/** Desconto do romaneio com o que está na tela, ou null se falta peso ou há número inválido. */
+function romaneio(v: Record<string, unknown>) {
+  const ler = (nome: string) => (typeof v[nome] === "number" ? (v[nome] as number) : (lerNumero(String(v[nome] ?? "")) ?? 0))
+  const lido = {
+    bruto: ler("rom_bruto"),
+    umidade: ler("rom_umidade"), umidadeAceita: ler("rom_umidade_aceita"),
+    impureza: ler("rom_impureza"), impurezaAceita: ler("rom_impureza_aceita"),
+    ardidos: ler("rom_ardidos"), ardidosAceitos: ler("rom_ardidos_aceita"),
+  }
+  const { bruto, ...partes } = lido
+  return bruto > 0 && Object.values(partes).every((p) => p >= 0 && p < 100) ? descontarRomaneio(lido) : null
 }
 
 const MEDIDAS = [
@@ -146,7 +197,9 @@ export function FormularioColheita({ id }: { id?: string }) {
       nome="colheita"
       genero="a"
       voltarPara="/colheitas"
+      comFotos
       padrao={{
+        ...Object.fromEntries(DEFEITOS.map((x) => [`rom_${x.nome}_aceita`, paraCampo(x.aceito)])),
         safra_id: safra?.id ?? "",
         talhao_id: inicial,
         data: hoje(),
@@ -159,7 +212,10 @@ export function FormularioColheita({ id }: { id?: string }) {
         // Abre em sacas quando a conta é exata; senão, em quilos, para não arredondar o que foi lançado.
         const emSacas = Math.round(sacas(c) * 100) / 100
         const exata = Math.abs(emSacas * c.peso_saca_kg - c.quantidade_kg) < 0.005
-        return exata ? { quantidade: paraCampo(emSacas), medida: "sacas" } : { quantidade: paraCampo(c.quantidade_kg), medida: "kg" }
+        return {
+          ...Object.fromEntries(DEFEITOS.map((x) => [`rom_${x.nome}_aceita`, paraCampo(x.aceito)])),
+          ...(exata ? { quantidade: paraCampo(emSacas), medida: "sacas" } : { quantidade: paraCampo(c.quantidade_kg), medida: "kg" }),
+        }
       }}
       campos={(v) => {
         const talhoes = comMilho(v.safra_id)
@@ -170,14 +226,24 @@ export function FormularioColheita({ id }: { id?: string }) {
           { nome: "data", rotulo: "Data da colheita", tipo: "data", obrigatorio: true, meia: true },
           { nome: "area_colhida_ha", rotulo: "Área colhida", tipo: "numero", obrigatorio: true, positivo: true, unidade: "ha", meia: true, ajuda: v.talhao_id ? `Falta colher neste talhão: ${numero(falta(v.talhao_id, v.safra_id))} ha.` : undefined },
           { nome: "encerrada", rotulo: "Terminei a colheita deste talhão", tipo: "marcar" },
-          { nome: "medida", rotulo: "Informar a produção em", tipo: "botoes", obrigatorio: true, opcoes: MEDIDAS, secao: "Produção" },
-          { nome: "quantidade", rotulo: "Quantidade colhida", tipo: "numero", casas: 3, obrigatorio: true, unidade: v.medida, ajuda: "Já com o desconto de umidade e impureza. Perdeu tudo? Digite 0." },
-          { nome: "preco_saca", rotulo: "Preço de venda da saca", tipo: "numero", positivo: true, maximo: 100_000, comum: [20, 200], unidade: "R$", meia: true, ajuda: "Deixe em branco se ainda não vendeu." },
+          { nome: "romaneio", rotulo: "Calcular o desconto do romaneio", tipo: "marcar", soNaTela: true, secao: "Produção" },
+          { nome: "rom_bruto", rotulo: "Peso da carga, sem o caminhão", tipo: "numero", obrigatorio: true, positivo: true, unidade: "kg", soNaTela: true, oculto: v.romaneio !== "sim" },
+          ...DEFEITOS.flatMap((x): Campo[] => [
+            { nome: `rom_${x.nome}`, rotulo: x.rotulo, tipo: "numero", maximo: 99, comum: x.comum, unidade: "%", meia: true, soNaTela: true, oculto: v.romaneio !== "sim" },
+            { nome: `rom_${x.nome}_aceita`, rotulo: `${x.rotulo}: aceito sem desconto`, tipo: "numero", obrigatorio: true, maximo: 99, unidade: "%", meia: true, soNaTela: true, oculto: v.romaneio !== "sim" },
+          ]),
+          { nome: "medida", rotulo: "Informar a produção em", tipo: "botoes", obrigatorio: true, opcoes: MEDIDAS, soNaTela: true },
+          { nome: "quantidade", rotulo: "Quantidade colhida", tipo: "numero", casas: 3, obrigatorio: true, unidade: v.medida, soNaTela: true, ajuda: v.romaneio === "sim" ? "Peso líquido calculado acima. Se o armazém usou outra tabela, corrija aqui." : "Já com o desconto de umidade e impureza. Perdeu tudo? Digite 0." },
+          { nome: "preco_saca", rotulo: "Preço de venda da saca", tipo: "numero", positivo: true, maximo: 100_000, comum: [20, 200], unidade: "R$", meia: true, ajuda: "Só se vendeu toda esta colheita. Para vender em partes, deixe em branco e lance em Vendas." },
           { nome: "peso_saca_kg", rotulo: "Peso da saca", tipo: "numero", obrigatorio: true, positivo: true, maximo: 1000, comum: [40, 70], unidade: "kg", meia: true },
           { nome: "observacoes", rotulo: "Observações", tipo: "longo" },
         ]
       }}
       aoMudar={(v, nome, antes): Valores | undefined => {
+        if (nome === "romaneio" || nome.startsWith("rom_")) {
+          const conta = v.romaneio === "sim" ? romaneio(v) : null
+          return conta ? { quantidade: paraCampo(conta.liquido), medida: "kg" } : undefined
+        }
         // Colheu tudo o que faltava: marca como terminada. Colheu menos: desmarca, e a pessoa decide.
         if (nome === "area_colhida_ha") return { encerrada: v.area_colhida_ha === paraCampo(falta(v.talhao_id, v.safra_id)) ? "sim" : "" }
         if (nome !== "talhao_id" && nome !== "safra_id") return
@@ -203,19 +269,20 @@ export function FormularioColheita({ id }: { id?: string }) {
         const peso = Number(l.peso_saca_kg) || 0
         const area = Number(l.area_colhida_ha) || 0
         const preco = Number(l.preco_saca) || 0
-        if (!kg || !peso) return []
+        const desconto = l.romaneio ? romaneio(l) : null
+        const descontos: [string, string][] = desconto
+          ? ([["Desconto de impureza", desconto.porImpureza], ["Desconto de umidade", desconto.porUmidade], ["Desconto de ardidos", desconto.porArdidos]] as const).filter(([, q]) => q > 0).map(([nome, q]) => [nome, `${numero(q, 0)} kg`])
+          : []
+        if (!kg || !peso) return descontos
         const total = kg / peso
         const produtividade = dividir(total, area)
-        const itens: [string, string][] = [["Sacas", `${numero(total, 1)} sc`]]
+        const itens: [string, string][] = [...descontos, ["Sacas", `${numero(total, 1)} sc`]]
         if (l.medida === "sacas") itens.push(["Peso total", `${numero(kg, 0)} kg`])
         if (produtividade != null) itens.push(["Produtividade", scHa(produtividade)])
         if (preco) itens.push(["Receita", dinheiro(total * preco)])
         return itens
       }}
-      paraLinha={({ quantidade: _quantidade, medida: _medida, ...colunas }) => ({
-        ...colunas,
-        quantidade_kg: emQuilos({ ...colunas, quantidade: _quantidade, medida: _medida }),
-      })}
+      paraLinha={(l) => ({ ...l, quantidade_kg: emQuilos(l) })}
     />
   )
 }

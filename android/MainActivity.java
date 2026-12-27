@@ -1,15 +1,19 @@
 package br.com.camsaudiovisual.milhogestor;
 
 import android.app.Activity;
+import android.Manifest;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.speech.RecognizerIntent;
 import android.util.Base64;
 import android.view.View;
 import android.view.WindowInsets;
@@ -21,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
     private static final String ORIGEM = "https://appassets.androidplatform.net/";
@@ -28,7 +33,10 @@ public final class MainActivity extends Activity {
     private static final List<String> PRECOS = Arrays.asList(
         "https://www.cepea.org.br/br/widgetproduto.js.php?id_indicador%5B%5D=77",
         "https://raw.githubusercontent.com/camsaudiovisual/milhogestor/precos/milho-por-estado.json");
-    private static final int ABRIR = 1, CAPTURAR = 2, SALVAR = 3;
+    /** Previsão do tempo e busca do município, com os parâmetros montados pelo tempo.ts. */
+    private static final List<String> TEMPO = Arrays.asList(
+        "https://api.open-meteo.com/v1/forecast", "https://geocoding-api.open-meteo.com/v1/search");
+    private static final int ABRIR = 1, CAPTURAR = 2, SALVAR = 3, OUVIR = 4, LOCALIZAR = 5, AVISAR = 6;
     private final AtomicReference<String> retorno = new AtomicReference<>("");
     private String servidor = "";
     private WebView web;
@@ -37,6 +45,7 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> selecao;
     private Uri foto;
     private byte[] pendente;
+    private GeolocationPermissions.Callback localizacao;
 
     private static boolean compativel(PackageInfo pacote) {
         if (pacote == null || pacote.versionName == null) return false;
@@ -97,7 +106,7 @@ public final class MainActivity extends Activity {
 
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest pedido) {
                 Uri uri = pedido.getUrl();
-                if (!pedido.isForMainFrame() && (doServidor(uri) || PRECOS.contains(uri.toString()))) return null;
+                if (!pedido.isForMainFrame() && (doServidor(uri) || PRECOS.contains(uri.toString()) || doTempo(uri))) return null;
                 if (!uri.toString().startsWith(ORIGEM) || !"GET".equals(pedido.getMethod())) return negado();
                 String caminho = uri.getPath();
                 if (caminho == null || caminho.contains("..") || !caminho.matches("/[A-Za-z0-9_./-]*")) return negado();
@@ -114,6 +123,18 @@ public final class MainActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> retorno, FileChooserParams pedido) {
                 return escolher(retorno, pedido);
             }
+
+            /** A página só pede a localização quando a pessoa toca no botão. O Android pergunta na primeira vez. */
+            @Override public void onGeolocationPermissionsShowPrompt(String origem, GeolocationPermissions.Callback resposta) {
+                if (origem == null || !ORIGEM.equals(origem.endsWith("/") ? origem : origem + "/")) resposta.invoke(origem, false, false);
+                else if (tem(Manifest.permission.ACCESS_COARSE_LOCATION)) resposta.invoke(origem, true, false);
+                else {
+                    localizacao = resposta;
+                    requestPermissions(new String[] { Manifest.permission.ACCESS_COARSE_LOCATION }, LOCALIZAR);
+                }
+            }
+
+            @Override public void onGeolocationPermissionsHidePrompt() { localizacao = null; }
         });
         web.addJavascriptInterface(new Ponte(), "MilhoGestor");
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::voltar);
@@ -134,6 +155,38 @@ public final class MainActivity extends Activity {
 
     private boolean doServidor(Uri uri) {
         return !servidor.isEmpty() && servidor.equals(uri.getScheme() + "://" + uri.getEncodedAuthority());
+    }
+
+    private static boolean doTempo(Uri uri) {
+        return TEMPO.contains(uri.getScheme() + "://" + uri.getEncodedAuthority() + uri.getEncodedPath());
+    }
+
+    private boolean tem(String permissao) {
+        return checkSelfPermission(permissao) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override public void onRequestPermissionsResult(int pedido, String[] permissoes, int[] respostas) {
+        super.onRequestPermissionsResult(pedido, permissoes, respostas);
+        if (pedido == LOCALIZAR && localizacao != null) {
+            localizacao.invoke(ORIGEM, tem(Manifest.permission.ACCESS_COARSE_LOCATION), false);
+            localizacao = null;
+        } else if (pedido == AVISAR) responderAvisos();
+    }
+
+    private void responderAvisos() {
+        evento("milho-avisos", getSystemService(NotificationManager.class).areNotificationsEnabled() ? "'ok'" : "'negado'");
+    }
+
+    private void ouvirFala() {
+        Intent ouvir = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Fale o que você fez");
+        try {
+            startActivityForResult(ouvir, OUVIR);
+        } catch (RuntimeException e) {
+            evento("milho-fala", "{falha:true}");
+        }
     }
 
     /** O Google recusa login dentro de um WebView. Abre no navegador da pessoa, em uma aba sobre o app quando ele permite. */
@@ -231,10 +284,37 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void limparHistorico() {
             runOnUiThread(() -> { if (web != null) web.clearHistory(); });
             Arquivos.limpar(MainActivity.this);
+            Avisos.guardar(MainActivity.this, "");
+        }
+        @JavascriptInterface public void ouvir() { runOnUiThread(MainActivity.this::ouvirFala); }
+        @JavascriptInterface public void avisos(String json) { Avisos.guardar(MainActivity.this, json); }
+        @JavascriptInterface public void pedirAvisos() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && !tem(Manifest.permission.POST_NOTIFICATIONS))
+                    requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, AVISAR);
+                else responderAvisos();
+            });
+        }
+        @JavascriptInterface public void compartilhar(String texto, String[] fotos) {
+            try {
+                if (texto == null || texto.length() > 20000 || fotos == null || fotos.length > 10) throw new IllegalArgumentException();
+                ArrayList<Uri> uris = new ArrayList<>();
+                for (String base64 : fotos) {
+                    if (base64 == null || base64.length() > 8000000) throw new IllegalArgumentException();
+                    Uri uri = Arquivos.temporario(".jpg");
+                    try (OutputStream out = new FileOutputStream(Arquivos.arquivo(MainActivity.this, uri))) {
+                        out.write(Base64.decode(base64, Base64.DEFAULT));
+                    }
+                    uris.add(uri);
+                }
+                runOnUiThread(() -> compartilharTexto(texto, uris));
+            } catch (Exception e) {
+                runOnUiThread(() -> concluir("erro"));
+            }
         }
         @JavascriptInterface public void salvar(String nome, String base64, boolean compartilhar) {
             try {
-                if (nome == null || base64 == null || base64.length() > 32000000 || !nome.matches("[^/\\\\\\p{Cntrl}]{1,180}\\.(pdf|json)"))
+                if (nome == null || base64 == null || base64.length() > 32000000 || !nome.matches("[^/\\\\\\p{Cntrl}]{1,180}\\.(pdf|json|csv|zip)"))
                     throw new IllegalArgumentException();
                 byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
                 if (compartilhar) {
@@ -254,7 +334,39 @@ public final class MainActivity extends Activity {
     }
 
     private void concluir(String resultado) {
-        if (web != null) web.evaluateJavascript("window.dispatchEvent(new CustomEvent('milho-arquivo',{detail:'" + resultado + "'}))", null);
+        evento("milho-arquivo", "'" + resultado + "'");
+    }
+
+    /** O detalhe já vem como código seguro: um valor fixo ou um texto passado por JSONObject.quote. */
+    private void evento(String nome, String detalhe) {
+        if (web != null) web.evaluateJavascript("window.dispatchEvent(new CustomEvent('" + nome + "',{detail:" + detalhe + "}))", null);
+    }
+
+    private void compartilharTexto(String texto, ArrayList<Uri> fotos) {
+        Intent enviar = new Intent(fotos.size() > 1 ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND)
+            .setType(fotos.isEmpty() ? "text/plain" : "image/jpeg").putExtra(Intent.EXTRA_TEXT, texto);
+        if (!fotos.isEmpty()) {
+            ClipData clip = ClipData.newRawUri("MilhoGestor", fotos.get(0));
+            for (Uri uri : fotos.subList(1, fotos.size())) clip.addItem(new ClipData.Item(uri));
+            enviar.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).setClipData(clip);
+            if (fotos.size() > 1) enviar.putParcelableArrayListExtra(Intent.EXTRA_STREAM, fotos);
+            else enviar.putExtra(Intent.EXTRA_STREAM, fotos.get(0));
+        }
+        try {
+            startActivity(Intent.createChooser(enviar, "Compartilhar"));
+            concluir("ok");
+        } catch (RuntimeException e) {
+            concluir("erro");
+        }
+    }
+
+    private static String mime(String nome) {
+        switch (nome.substring(nome.lastIndexOf('.') + 1)) {
+            case "pdf": return "application/pdf";
+            case "csv": return "text/csv";
+            case "zip": return "application/zip";
+            default: return "application/json";
+        }
     }
 
     private void compartilharPdf(Uri uri) {
@@ -272,7 +384,7 @@ public final class MainActivity extends Activity {
     private void salvarComo(String nome, byte[] bytes) {
         pendente = bytes;
         Intent criar = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-            .setType(nome.endsWith(".pdf") ? "application/pdf" : "application/json").putExtra(Intent.EXTRA_TITLE, nome);
+            .setType(mime(nome)).putExtra(Intent.EXTRA_TITLE, nome);
         try {
             startActivityForResult(criar, SALVAR);
         } catch (RuntimeException e) {
@@ -297,7 +409,7 @@ public final class MainActivity extends Activity {
                     .setType(imagens ? "image/*" : "*/*")
                     .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, imagens && pedido.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
                 if (!imagens) abrir.putExtra(Intent.EXTRA_MIME_TYPES,
-                    new String[] { "application/json", "application/octet-stream", "text/plain" });
+                    new String[] { "application/json", "application/zip", "application/x-zip-compressed", "application/octet-stream", "text/plain" });
                 startActivityForResult(abrir, ABRIR);
             }
         } catch (RuntimeException e) {
@@ -318,7 +430,10 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int pedido, int resultado, Intent dados) {
         super.onActivityResult(pedido, resultado, dados);
         Uri uri = dados == null ? null : dados.getData();
-        if (pedido == SALVAR && pendente != null) {
+        if (pedido == OUVIR) {
+            List<String> falas = resultado == RESULT_OK && dados != null ? dados.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) : null;
+            evento("milho-fala", "{texto:" + JSONObject.quote(falas == null || falas.isEmpty() ? "" : falas.get(0)) + "}");
+        } else if (pedido == SALVAR && pendente != null) {
             byte[] bytes = pendente;
             pendente = null;
             if (resultado != RESULT_OK) concluir("cancelado");

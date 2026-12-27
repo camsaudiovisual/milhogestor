@@ -14,7 +14,7 @@ const ferramentas = join(sdk, "build-tools", "36.0.0")
 const plataforma = join(sdk, "platforms", "android-36", "android.jar")
 const destino = resolve("android/build")
 const apk = join(destino, "MilhoGestor-sem-assinatura.apk")
-// Além dos dois preços do milho, o único endereço da internet que a página do app pode acessar. Sem o login do Google, nenhum.
+// Além dos dois preços do milho e da previsão do tempo, o único endereço da internet que a página do app pode acessar. Sem o login do Google, nenhum.
 const servidor = process.env.VITE_LOGIN_GOOGLE === "sim" ? new URL(process.env.VITE_SUPABASE_URL).origin : ""
 const executar = (programa, ...args) => execFileSync(programa + (process.platform === "win32" ? ".exe" : ""), args, { stdio: "inherit" })
 const java = (nome, ...args) => executar(join(jdk, "bin", nome), ...args)
@@ -24,8 +24,9 @@ await build({ mode: "android", build: { outDir: "dist-android" } })
 mkdirSync(destino, { recursive: true })
 const tmp = mkdtempSync(join(destino, "montagem-"))
 try {
-  for (const pasta of ["res/drawable-nodpi", "classes", "dex"]) mkdirSync(join(tmp, pasta), { recursive: true })
+  for (const pasta of ["res/drawable-nodpi", "res/drawable", "classes", "dex"]) mkdirSync(join(tmp, pasta), { recursive: true })
   copyFileSync("public/icones/icone-512.png", join(tmp, "res/drawable-nodpi/icone.png"))
+  copyFileSync("android/aviso.xml", join(tmp, "res/drawable/aviso.xml"))
   cpSync("dist-android", join(tmp, "assets/web"), { recursive: true, filter: arquivo => !["_headers", "_redirects"].includes(basename(arquivo)) })
   writeFileSync(join(tmp, "assets/servidor.txt"), servidor)
   const recursos = join(tmp, "recursos.zip")

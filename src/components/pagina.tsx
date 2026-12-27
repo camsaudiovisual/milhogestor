@@ -5,7 +5,7 @@ import { ArrowLeft01Icon, BarnsIcon, Calendar03Icon, Notification01Icon } from "
 import { cn } from "cn"
 import { Espiga } from "@/components/marca"
 import { Filtro } from "@/components/filtro"
-import { IconeDoEnvio, situacaoDoEnvio } from "@/components/envio"
+import { corDoEnvio, IconeDoEnvio, situacaoDoEnvio } from "@/components/envio"
 import { BotaoDeTema } from "@/components/tema"
 import { Button } from "@/components/ui/button"
 import { BotaoLink } from "@/components/botao-link"
@@ -20,15 +20,15 @@ import { voltar } from "@/lib/rotas"
 const NO_TOPO = "text-titulo hover:bg-secondary [&_svg]:size-[1.375rem]"
 const CONTADOR = "absolute top-0 right-0 min-w-[20px] rounded-full bg-milho px-1 text-center text-[clamp(12px,0.75rem,15px)] leading-[20px] font-bold text-tinta"
 
-function Atalhos({ principal }: { principal: boolean }) {
+function Atalhos() {
   const armazem = useArmazem()
   const envio = situacaoDoEnvio(armazem)
   const avisos = alertas(armazem.dados).length
   return (
     <div className="ml-auto flex items-center rounded-full bg-card shadow-papel">
-      {/* No celular, as telas com a seta de voltar deixam o espaço para o título. */}
-      <BotaoDeTema className={cn(NO_TOPO, !principal && "hidden @5xl/app:inline-flex")} />
-      <BotaoLink variant="ghost" size="icon" className={cn("relative", NO_TOPO)} para="/envio" aria-label={envio.texto} title={envio.texto}>
+      {/* No celular, a aparência fica em Mais, e o espaço é do título. */}
+      <BotaoDeTema className={cn(NO_TOPO, "hidden @5xl/app:inline-flex")} />
+      <BotaoLink variant="ghost" size="icon" className={cn("relative", NO_TOPO, corDoEnvio(armazem))} para="/envio" aria-label={envio.texto} title={envio.texto}>
         <IconeDoEnvio />
         {(envio.fila > 0 || envio.atencao) && <span className={CONTADOR}>{envio.fila || "!"}</span>}
       </BotaoLink>
@@ -127,7 +127,7 @@ export function Pagina({
             {titulo}
           </h1>
           {acao && <div className="hidden @5xl/app:block">{acao}</div>}
-          <Atalhos principal={!voltarPara} />
+          <Atalhos />
         </div>
         {comRecorte && <EscolhaDoRecorte filtro={filtro} />}
         <div role="status">{semInternet && <p className="bg-milho px-2 py-1.5 text-center text-sm font-semibold text-tinta">Sem internet. Tudo fica guardado no aparelho.</p>}</div>

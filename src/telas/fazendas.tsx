@@ -1,16 +1,23 @@
+import { useState } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Add01Icon, ArrowRight01Icon, BarnsIcon, CrownIcon, PencilEdit01Icon } from "@hugeicons/core-free-icons"
+import { Add01Icon, ArrowRight01Icon, BarnsIcon, Coins01Icon, CrownIcon, PencilEdit01Icon, Plant03Icon } from "@hugeicons/core-free-icons"
+import { cn } from "cn"
 import { Detalhes } from "@/components/detalhes"
 import { Pendencia } from "@/components/envio"
+import { EspigaIcon, SementesIcon } from "@/components/icones"
+import { ICONES_DIARIO } from "@/components/icones-diario"
 import { Vazio } from "@/components/lista"
 import { Pagina } from "@/components/pagina"
-import { PeDeMilho } from "@/components/planta"
+import { PeDeMilho, TrilhaDaLavoura } from "@/components/planta"
 import { NaoEncontrado, TelaDeRegistro } from "@/components/registro"
+import { Fotos } from "@/components/visor"
 import { BotaoLink } from "@/components/botao-link"
+import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useDados } from "@/dados/armazem"
-import { estagioAtual, ordemDaSafra, planoAtual, porSafraETalhao } from "@/dominio/calculos"
-import { dataBR, numero, plural } from "@/dominio/formato"
+import { useRecorte } from "@/dados/recorte"
+import { chuvaPorTalhao, custoPorTalhao, estagioAtual, linhaDoTempo, ordemDaSafra, planoAtual, porSafraETalhao, resumo } from "@/dominio/calculos"
+import { dataBR, dinheiro, numero, plural, porcento } from "@/dominio/formato"
 import { opcoesDe } from "@/dominio/formulario"
 import { ESTAGIOS, nomeDaSafra, SOLOS, UFS } from "@/dominio/listas"
 import { Link } from "@/lib/rotas"
@@ -168,15 +175,68 @@ export function FormularioTalhao({ id }: { id?: string }) {
   )
 }
 
-/** Tudo sobre um talhão: dados, situação da lavoura e histórico de uso. */
+const ICONES_DO_TEMPO = { ...ICONES_DIARIO, plantio: SementesIcon, colheita: EspigaIcon, estagio: Plant03Icon, despesa: Coins01Icon }
+const POR_VEZ = 12
+
+function LinhaDoTempo({ id, nome }: { id: string; nome: string }) {
+  const marcos = linhaDoTempo(useDados(), id)
+  const [limite, setLimite] = useState(POR_VEZ)
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Linha do tempo</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {!marcos.length && <p className="text-muted-foreground">O que você registrar neste talhão aparece aqui, por data.</p>}
+        <ol className="linha-do-tempo">
+          {marcos.slice(0, limite).map((m) => (
+            <li key={m.id} className="relative flex gap-3 pb-4 last:pb-0">
+              <span className="relative grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-primary ring-4 ring-card">
+                <HugeiconsIcon icon={ICONES_DO_TEMPO[m.tipo]} strokeWidth={2} className="size-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1 leading-snug">
+                <Link para={m.rota} className="block min-h-9 after:absolute after:inset-0">
+                  <span className="block font-semibold break-words">{m.titulo}</span>
+                  <span className="text-muted-foreground tabular-nums">{[dataBR(m.data), m.detalhe].filter(Boolean).join(", ")}</span>
+                </Link>
+                {m.fotos.length > 0 && (
+                  <div className="mt-2 flex gap-2">
+                    <Fotos caminhos={m.fotos} mostrar={3} texto={`${m.titulo}, ${nome}, ${dataBR(m.data)}`} />
+                  </div>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+        {marcos.length > limite && (
+          <Button variant="outline" className="mt-4 w-full" onClick={() => setLimite(limite + POR_VEZ)}>
+            Mostrar mais
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** Tudo sobre um talhão: como está a lavoura, quanto custou, o que aconteceu e o histórico de uso. */
 export function DetalheDoTalhao({ id }: { id: string }) {
   const d = useDados()
+  const { safra } = useRecorte()
   const t = d.talhoes.find((x) => x.id === id)
   if (!t) return <NaoEncontrado voltarPara="/fazendas" />
   const fazenda = d.fazendas.find((f) => f.id === t.fazenda_id)
   const usos = porSafraETalhao(d.plantios.filter((p) => p.talhao_id === id), d.colheitas.filter((c) => c.talhao_id === id))
     .map((u) => ({ ...u, safra: d.safras.find((s) => s.id === u.safraId) }))
     .sort((a, b) => (b.safra ? ordemDaSafra(b.safra) : "").localeCompare(a.safra ? ordemDaSafra(a.safra) : ""))
+  const recorte = { safraId: safra?.id ?? null, fazendaId: t.fazenda_id }
+  const atual = usos.find((u) => u.safraId === safra?.id)
+  const plantio = atual?.plantios.reduce((u, p) => (p.data_plantio > u.data_plantio ? p : u), atual.plantios[0])
+  const estagio = plantio && estagioAtual(d, plantio.id)
+  const custo = custoPorTalhao(d, recorte).find((c) => c.talhao?.id === id)?.porHa
+  const media = resumo(d, recorte).custoPorHa
+  const diferenca = custo != null && media ? custo / media - 1 : 0
+  const chuva = chuvaPorTalhao(d, recorte).find((c) => c.talhao.id === id)
+  const capa = linhaDoTempo(d, id).find((m) => m.fotos.length)
   return (
     <Pagina
       titulo={t.nome}
@@ -189,18 +249,59 @@ export function DetalheDoTalhao({ id }: { id: string }) {
       }
     >
       <div className="grid items-start gap-4 @5xl/app:grid-cols-2">
-        <Card>
-          <CardContent>
-            <Detalhes
-              itens={[
-                ["Fazenda", fazenda?.nome ?? "Apagada"],
-                ["Área", ha(t.area_ha)],
-                ["Tipo de solo", t.tipo_solo ? SOLOS[t.tipo_solo] : "Não informado"],
-              ]}
-            />
-            {t.observacoes && <p className="mt-4 border-t pt-4 break-words whitespace-pre-line">{t.observacoes}</p>}
-          </CardContent>
-        </Card>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card className={capa && "overflow-hidden pt-0"}>
+            {capa && (
+              <figure className="*:first:w-full">
+                <Fotos caminhos={capa.fotos} mostrar={1} texto={`${capa.titulo}, ${t.nome}, ${dataBR(capa.data)}`} className="h-52 w-full rounded-none" />
+                <figcaption className="px-(--card-spacing) pt-2 text-sm text-muted-foreground">{capa.titulo}, {dataBR(capa.data)}</figcaption>
+              </figure>
+            )}
+            <CardContent>
+              <Detalhes
+                itens={[
+                  ["Fazenda", fazenda?.nome ?? "Apagada"],
+                  ["Área", ha(t.area_ha)],
+                  ["Tipo de solo", t.tipo_solo ? SOLOS[t.tipo_solo] : "Não informado"],
+                ]}
+              />
+              {t.observacoes && <p className="mt-4 border-t pt-4 break-words whitespace-pre-line">{t.observacoes}</p>}
+            </CardContent>
+          </Card>
+          {safra && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{nomeDaSafra(safra)}</CardTitle>
+                {plantio && <CardDescription>{plantio.cultivar}, plantado em {dataBR(plantio.data_plantio)}</CardDescription>}
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                {plantio ? (
+                  <div>
+                    <TrilhaDaLavoura atual={estagio ?? null} plantioId={plantio.id} registros={d.acompanhamentos} />
+                    <p className="mt-2 font-semibold">{estagio ? ESTAGIOS[estagio] : "Nenhum estágio registrado"}</p>
+                  </div>
+                ) : (
+                  <BotaoLink variant="outline" para={`/plantios/novo?talhao=${id}`}>Lançar plantio</BotaoLink>
+                )}
+                <Detalhes
+                  itens={[
+                    ["Chuva acumulada", chuva ? `${numero(chuva.mm, 1)} mm` : "Sem registro"],
+                    ["Custo por hectare", custo == null ? "Sem gastos" : (
+                      <>
+                        {dinheiro(custo)}
+                        {Math.abs(diferenca) >= 0.005 && (
+                          <span className={cn("block text-sm font-medium", diferenca > 0 ? "text-destructive" : "text-primary")}>
+                            {porcento(Math.abs(diferenca))} {diferenca > 0 ? "acima" : "abaixo"} da média da fazenda
+                          </span>
+                        )}
+                      </>
+                    )],
+                    ...(atual?.produtividade != null ? [["Produtividade", `${numero(atual.produtividade, 1)} sc/ha`] as [string, string]] : []),
+                  ]}
+                />
+              </CardContent>
+            </Card>
+          )}
         <Card>
           <CardHeader>
             <CardTitle>Histórico de uso</CardTitle>
@@ -234,6 +335,8 @@ export function DetalheDoTalhao({ id }: { id: string }) {
             {t.historico && <p className="mt-3 border-t pt-3 break-words whitespace-pre-line">{t.historico}</p>}
           </CardContent>
         </Card>
+        </div>
+        <LinhaDoTempo id={id} nome={t.nome} />
       </div>
     </Pagina>
   )

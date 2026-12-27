@@ -2,7 +2,7 @@ import { custoPorTalhao, dividir, estagioAtual, estoque, evolucao, gastosPorCate
 import type { Resumo } from "./calculos.ts"
 import { dataBR, dinheiro, mesAno, numero, plural, porcento, quantia } from "./formato.ts"
 import { CATEGORIAS_DESPESA, CATEGORIAS_INSUMO, ESTAGIOS, nomeDaSafra, TIPOS_DIARIO } from "./listas.ts"
-import type { Dados, Despesa } from "./tipos.ts"
+import type { Dados, Despesa, Venda } from "./tipos.ts"
 
 export const RELATORIOS = {
   resumo: "Resumo da safra",
@@ -46,7 +46,15 @@ function parteDoTalhao(d: Dados, talhaoId: string, x: Despesa) {
   return dividir(soma(plantados.filter((p) => p.talhao_id === talhaoId), (p) => p.area_plantada_ha), soma(plantados, (p) => p.area_plantada_ha)) ?? 0
 }
 
-/** Só o que entra no relatório. Com um talhão escolhido, o gasto da fazenda toda entra na parte que cabe a ele. */
+/** Parte de um lote vendido que cabe ao talhão: conforme o milho dele que não foi vendido na colheita ou, antes de colher, conforme a área plantada. */
+function parteDaVenda(d: Dados, talhaoId: string, x: Venda) {
+  const daFazenda = new Set(d.talhoes.filter((t) => t.fazenda_id === x.fazenda_id).map((t) => t.id))
+  const doLote = <T extends { safra_id: string; talhao_id: string }>(lista: T[]) => lista.filter((l) => l.safra_id === x.safra_id && daFazenda.has(l.talhao_id))
+  const parte = <T extends { talhao_id: string }>(lista: T[], valor: (l: T) => number) => dividir(soma(lista.filter((l) => l.talhao_id === talhaoId), valor), soma(lista, valor))
+  return parte(doLote(d.colheitas).filter((c) => c.preco_saca == null), sacas) ?? parte(doLote(d.plantios), (p) => p.area_plantada_ha) ?? 0
+}
+
+/** Só o que entra no relatório. Com um talhão escolhido, o gasto da fazenda toda e as vendas em lote entram na parte que cabe a ele. */
 export function recortar(d: Dados, f: Filtros): Dados {
   const noPeriodo = (data: string) => (!f.de || data >= f.de) && (!f.ate || data <= f.ate)
   const talhoes = d.talhoes.filter((t) => (!f.fazendaId || t.fazenda_id === f.fazendaId) && (!f.talhaoId || t.id === f.talhaoId))
@@ -62,10 +70,17 @@ export function recortar(d: Dados, f: Filtros): Dados {
     })
   const diario = d.diario.filter((x) => serve(x) && noPeriodo(x.data) && x.situacao === "feita")
   const colheitas = d.colheitas.filter((x) => serve(x) && noPeriodo(x.data))
+  const vendas = d.vendas
+    .filter((x) => noPeriodo(x.data) && (!f.safraId || x.safra_id === f.safraId) && fazendas.some((z) => z.id === x.fazenda_id))
+    .flatMap((x) => {
+      if (!f.talhaoId) return x
+      const parte = parteDaVenda(d, f.talhaoId, x)
+      return parte ? { ...x, sacas: x.sacas * parte } : []
+    })
   const plantios = d.plantios.filter(serve)
   // A área plantada é a da safra inteira. Sem safra escolhida, contam as safras que tiveram movimento no período.
-  const comMovimento = new Set([...despesas, ...diario, ...colheitas, ...plantios.filter((p) => noPeriodo(p.data_plantio))].map((x) => x.safra_id))
-  return { ...d, fazendas, talhoes, despesas, diario, colheitas, plantios: f.safraId ? plantios : plantios.filter((p) => comMovimento.has(p.safra_id)) }
+  const comMovimento = new Set([...despesas, ...diario, ...colheitas, ...vendas, ...plantios.filter((p) => noPeriodo(p.data_plantio))].map((x) => x.safra_id))
+  return { ...d, fazendas, talhoes, despesas, diario, colheitas, vendas, plantios: f.safraId ? plantios : plantios.filter((p) => comMovimento.has(p.safra_id)) }
 }
 
 /** O que os relatórios recebem: dados do recorte, dados da conta, filtros e nomes prontos. */
@@ -189,10 +204,20 @@ const MONTAR: Record<TipoDeRelatorio, (c: Contexto) => Bloco[]> = {
         tipo: "tabela",
         titulo: "Receitas",
         colunas: [texto("Data"), ...colunaSafra, texto("Talhão"), num("Quantidade"), num("Preço da saca"), num("Valor")],
-        linhas: [...r.colheitas].sort(porData).map((x) => [dataBR(x.data), ...daSafra(x.safra_id), talhao(x.talhao_id), sc(sacas(x)), x.preco_saca == null ? "Não vendida" : dinheiro(x.preco_saca), x.preco_saca == null ? NADA : dinheiro(receita(x))]),
-        total: ["Total", ...antes, "", sc(q.colhido), "", dinheiro(q.vendas)],
+        linhas: [...r.colheitas].sort(porData).map((x) => [dataBR(x.data), ...daSafra(x.safra_id), talhao(x.talhao_id), sc(sacas(x)), x.preco_saca == null ? (r.vendas.length ? "Vendida em lotes ou guardada" : "Não vendida") : dinheiro(x.preco_saca), x.preco_saca == null ? NADA : dinheiro(receita(x))]),
+        total: ["Total", ...antes, "", sc(q.colhido), "", dinheiro(soma(r.colheitas, receita))],
         vazio: "Nenhuma colheita com estes filtros.",
       },
+      ...(r.vendas.length
+        ? [{
+            tipo: "tabela" as const,
+            titulo: "Vendas em lotes e contratos",
+            colunas: [texto("Data"), ...colunaSafra, texto("Comprador"), texto("Situação"), num("Quantidade"), num("Preço da saca"), num("Valor")],
+            linhas: [...r.vendas].sort(porData).map((x) => [dataBR(x.data), ...daSafra(x.safra_id), x.comprador ?? NADA, x.situacao === "contrato" ? "Contrato" : "Entregue", sc(x.sacas), dinheiro(x.preco_saca), dinheiro(x.sacas * x.preco_saca)]),
+            total: ["Total", ...antes, "", "", sc(soma(r.vendas, (x) => x.sacas)), "", dinheiro(soma(r.vendas, (x) => x.sacas * x.preco_saca))],
+            vazio: "",
+          }]
+        : []),
       gastosDoRecorte(c),
     ]
   },
@@ -363,6 +388,8 @@ function notas({ d, r, f, q, periodo }: Contexto, tipo: TipoDeRelatorio) {
   if (deDinheiro && r.despesas.some((x) => !x.talhao_id))
     if (f.talhaoId) lista.push("Os gastos da fazenda toda entram na parte que cabe a este talhão, conforme a área plantada.")
     else if (tipo === "custos") lista.push("Os gastos da fazenda toda são divididos entre os talhões plantados, conforme a área.")
+  if (deDinheiro && f.talhaoId && r.vendas.length) lista.push("As vendas em lote entram na parte que cabe a este talhão, conforme o milho colhido nele.")
+  if (deDinheiro && r.despesas.some((x) => !x.pago)) lista.push(`Os gastos incluem ${dinheiro(soma(r.despesas.filter((x) => !x.pago), (x) => x.valor))} que ainda não foram pagos.`)
   if (!f.safraId && new Set(r.plantios.map((p) => p.safra_id)).size > 1 && tipo !== "operacoes") lista.push("A área plantada soma todas as safras.")
   if (periodo && tipo !== "operacoes") lista.push("Com datas escolhidas, entra só o que aconteceu entre elas, sem estimativas. A área plantada é a da safra inteira.")
   if (!periodo && (tipo === "resumo" || tipo === "resultado")) {

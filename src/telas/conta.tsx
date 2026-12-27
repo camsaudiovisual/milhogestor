@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 import type { ReactNode } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { ArrowRight01Icon, CheckmarkCircle02Icon, Download01Icon, InformationCircleIcon, Logout01Icon, Refresh01Icon, SmartPhone01Icon, Upload01Icon } from "@hugeicons/core-free-icons"
+import { ArrowRight01Icon, CheckmarkCircle02Icon, Download01Icon, Image01Icon, InformationCircleIcon, Logout01Icon, Refresh01Icon, SmartPhone01Icon, Upload01Icon } from "@hugeicons/core-free-icons"
 import { GESTAO, LAVOURA, menuDaConta } from "@/components/casca"
 import type { ItemDeMenu } from "@/components/casca"
 import { Detalhes } from "@/components/detalhes"
@@ -11,6 +11,8 @@ import { LevarRegistros } from "@/components/levar-registros"
 import { Vazio } from "@/components/lista"
 import { Marca } from "@/components/marca"
 import { Pagina } from "@/components/pagina"
+import { Aparencia } from "@/components/tema"
+import { AvisosDoCelular } from "@/components/avisos"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
@@ -24,12 +26,13 @@ import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { descartar, salvar, sincronizar, useArmazem, useDados } from "@/dados/armazem"
-import { criarBackup, prepararRestauracao } from "@/dados/backup"
+import { criarBackup, criarBackupComFotos, prepararRestauracao } from "@/dados/backup"
 import { excluirConta, sair, useConta, VERSAO_DOS_TERMOS } from "@/dados/conta"
 import type { Gravavel } from "@/dados/local"
 import { comGoogle } from "@/dados/supabase"
 import { alertas, planoAtual } from "@/dominio/calculos"
 import { dataBR, dinheiro, hoje, paraCampo, plural } from "@/dominio/formato"
+import { NOVIDADES, VERSAO } from "@/dominio/novidades"
 import { baixarArquivo } from "@/lib/arquivos"
 import { useInstalacao } from "@/lib/instalar"
 import { Link } from "@/lib/rotas"
@@ -79,8 +82,13 @@ export function Mais() {
         <Grupo titulo="Lavoura" itens={LAVOURA} />
         <Grupo titulo="Gestão" itens={GESTAO} />
         <Grupo titulo={local ? usuario?.email ?? "Perfil" : "Conta"} itens={menuDaConta(local)} />
+        <Aparencia />
+        <AvisosDoCelular />
         <BotaoDeInstalar />
         <BotaoDeSair />
+        <Link para="/novidades" className="flex min-h-11 items-center justify-center text-sm font-medium text-muted-foreground underline underline-offset-4">
+          Versão {versaoInstalada()}, ver novidades
+        </Link>
       </div>
     </Pagina>
   )
@@ -116,22 +124,59 @@ const NOMES: Record<Gravavel, [nome: string, rota: string | null]> = {
   despesas: ["Despesa", "/despesas"],
   acompanhamentos: ["Estágio da lavoura", "/lavoura"],
   colheitas: ["Colheita", "/colheitas"],
+  vendas: ["Venda", "/vendas"],
 }
 
-function VersaoDoAndroid() {
+const versaoInstalada = () => window.MilhoGestor?.versao() ?? VERSAO
+
+function VersaoDoApp() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>MilhoGestor {window.MilhoGestor?.versao()}</CardTitle>
-        <CardDescription>As atualizações entram sozinhas quando você sai do app. Em alguns celulares, o Android pede para você confirmar.</CardDescription>
+        <CardTitle>MilhoGestor {versaoInstalada()}</CardTitle>
+        <CardDescription>As atualizações entram sozinhas quando você sai do app.{ANDROID && " Em alguns celulares, o Android pede para você confirmar."}</CardDescription>
       </CardHeader>
-      <CardContent>
-        <Button variant="outline" onClick={() => window.MilhoGestor?.verificar()}>
-          <HugeiconsIcon icon={Refresh01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
-          Verificar atualização
-        </Button>
+      <CardContent className="flex flex-wrap gap-2">
+        <BotaoLink variant="outline" para="/novidades">Ver novidades</BotaoLink>
+        {ANDROID && (
+          <Button variant="outline" onClick={() => window.MilhoGestor?.verificar()}>
+            <HugeiconsIcon icon={Refresh01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
+            Verificar atualização
+          </Button>
+        )}
       </CardContent>
     </Card>
+  )
+}
+
+const MUDANCAS = { novo: "Novo", melhor: "Melhorou", corrigido: "Corrigido" } as const
+
+export function Novidades() {
+  return (
+    <Pagina titulo="Novidades" voltarPara="/mais" estreita>
+      <div className="flex flex-col gap-4">
+        {NOVIDADES.map((v) => (
+          <Card key={v.versao}>
+            <CardHeader>
+              <CardTitle className="flex flex-wrap justify-between gap-x-3">
+                Versão {v.versao}
+                <span className="text-base font-normal text-muted-foreground tabular-nums">{dataBR(v.data)}</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              {(["novo", "melhor", "corrigido"] as const).map((tipo) => v[tipo] && (
+                <section key={tipo}>
+                  <h3 className="font-semibold text-primary">{MUDANCAS[tipo]}</h3>
+                  <ul className="mt-1 list-disc space-y-1 pl-5 marker:text-muted-foreground">
+                    {v[tipo].map((m) => <li key={m}>{m}</li>)}
+                  </ul>
+                </section>
+              ))}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </Pagina>
   )
 }
 
@@ -140,7 +185,7 @@ export function Envio() {
   if (armazem.local) return (
     <Pagina titulo={ANDROID ? "Dados e atualizações" : "Dados neste aparelho"} voltarPara="/mais" estreita>
       <div className="flex flex-col gap-4">
-        {ANDROID && <VersaoDoAndroid />}
+        <VersaoDoApp />
         <Card>
           <CardHeader>
             <CardTitle>Armazenamento local</CardTitle>
@@ -208,7 +253,7 @@ export function Envio() {
           </ul>
         </Card>
       )}
-      {ANDROID && <div className="mt-4"><VersaoDoAndroid /></div>}
+      <div className="mt-4"><VersaoDoApp /></div>
     </Pagina>
   )
 }
@@ -292,7 +337,7 @@ function ExcluirConta({ id, email }: { id: string; email: string }) {
           <AlertDialogHeader>
             <AlertDialogTitle>{local ? "Apagar este perfil?" : "Excluir sua conta?"}</AlertDialogTitle>
             <AlertDialogDescription className="break-words">
-              {local ? "Você vai apagar o perfil" : "Você vai apagar a conta de"} {email}, as fazendas, os registros e as fotos. Não dá para desfazer. O backup dos registros não inclui as fotos.
+              {local ? "Você vai apagar o perfil" : "Você vai apagar a conta de"} {email}, as fazendas, os registros e as fotos. Não dá para desfazer. Para guardar uma cópia, baixe antes o backup com fotos.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Field>
@@ -315,8 +360,9 @@ function ExcluirConta({ id, email }: { id: string; email: string }) {
 function Backup({ id }: { id: string }) {
   const dados = useDados()
   const entrada = useRef<HTMLInputElement>(null)
-  const [copia, setCopia] = useState<ReturnType<typeof prepararRestauracao> | null>(null)
+  const [copia, setCopia] = useState<Awaited<ReturnType<typeof prepararRestauracao>> | null>(null)
   const [restaurando, setRestaurando] = useState(false)
+  const [juntando, setJuntando] = useState(false)
   async function baixar() {
     try {
       await baixarArquivo(criarBackup(dados, id), `milhogestor-backup-${hoje()}.json`)
@@ -325,10 +371,27 @@ function Backup({ id }: { id: string }) {
       if ((erro as Error).name !== "AbortError") toast.add({ type: "error", title: "Não foi possível salvar o backup" })
     }
   }
+  async function baixarComFotos() {
+    setJuntando(true)
+    try {
+      const { partes, faltaram } = await criarBackupComFotos(dados, id)
+      for (const [i, parte] of partes.entries())
+        await baixarArquivo(parte, `milhogestor-backup-com-fotos-${hoje()}${partes.length > 1 ? `-parte-${i + 1}-de-${partes.length}` : ""}.zip`)
+      toast.add({
+        type: faltaram ? "warning" : "success",
+        title: faltaram ? `${plural(faltaram, "foto ficou", "fotos ficaram")} fora do backup` : "Backup com fotos baixado",
+        description: faltaram ? "Conecte à internet para buscar as fotos que não estão neste aparelho e baixe de novo." : partes.length > 1 ? `São ${partes.length} arquivos. Para recuperar tudo, restaure um de cada vez.` : undefined,
+      })
+    } catch (erro) {
+      console.error(erro)
+      if ((erro as Error).name !== "AbortError") toast.add({ type: "error", title: "Não foi possível salvar o backup" })
+    }
+    setJuntando(false)
+  }
   async function restaurar(arquivo: File | undefined) {
     if (!arquivo) return
     try {
-      setCopia(prepararRestauracao(await arquivo.text(), id))
+      setCopia(await prepararRestauracao(arquivo, id))
     } catch (e) {
       toast.add({ type: "error", title: "Backup não restaurado", description: (e as Error).message })
     }
@@ -350,24 +413,28 @@ function Backup({ id }: { id: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Seus dados</CardTitle>
-        <CardDescription>Baixe uma cópia do perfil e dos registros da lavoura. As fotos não entram no arquivo.</CardDescription>
+        <CardDescription>Baixe uma cópia do perfil e dos registros da lavoura. O backup com fotos demora mais e ocupa mais espaço.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={baixar}>
           <HugeiconsIcon icon={Download01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
           Baixar backup
         </Button>
+        <Button variant="outline" disabled={juntando} onClick={() => void baixarComFotos()}>
+          {juntando ? <Spinner data-icon="inline-start" /> : <HugeiconsIcon icon={Image01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />}
+          {juntando ? "Juntando as fotos" : "Baixar com fotos"}
+        </Button>
         <Button variant="outline" onClick={() => entrada.current?.click()}>
           <HugeiconsIcon icon={Upload01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
           Restaurar backup
         </Button>
-        <input ref={entrada} type="file" accept=".json,application/json" className="hidden" aria-label="Arquivo de backup" onChange={(e) => { void restaurar(e.target.files?.[0]); e.target.value = "" }} />
+        <input ref={entrada} type="file" accept=".json,.zip,application/json,application/zip" className="hidden" aria-label="Arquivo de backup" onChange={(e) => { void restaurar(e.target.files?.[0]); e.target.value = "" }} />
         <AlertDialog open={!!copia} onOpenChange={(aberto) => { if (!aberto && !restaurando) setCopia(null) }}>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Restaurar os registros?</AlertDialogTitle>
               <AlertDialogDescription>
-                O backup tem {plural(copia?.total ?? 0, "registro", "registros")}. Onde houver duas versões, a do arquivo vai substituir a atual. Os demais registros ficam como estão.
+                O backup tem {plural(copia?.total ?? 0, "registro", "registros")}{copia && copia.fotos > 0 && ` e ${plural(copia.fotos, "foto", "fotos")}`}. Onde houver duas versões, a do arquivo vai substituir a atual. Os demais registros ficam como estão.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -412,6 +479,7 @@ export function Perfil() {
             <BotaoDeSair />
           </CardContent>
         </Card>
+        <Aparencia />
         <LevarRegistros />
         {usuario && <Backup key={usuario.id} id={usuario.id} />}
         <Card>
@@ -514,6 +582,16 @@ const Topico = ({ titulo, children }: { titulo: string; children: ReactNode }) =
 const RESPONSAVEL: string | undefined = import.meta.env.VITE_RESPONSAVEL
 const CONTATO: string | undefined = import.meta.env.VITE_CONTATO_PRIVACIDADE
 
+function TempoEVoz() {
+  return (
+    <>
+      <p>Para mostrar a previsão do tempo, o app envia ao Open-Meteo o nome do município da fazenda e a localização aproximada dele. Se você tocar em Usar minha localização, o app envia a do aparelho, arredondada para cerca de 1 km. Ela fica guardada só no aparelho, e Usar o município da fazenda a apaga. O Open-Meteo também recebe o endereço IP da conexão.</p>
+      <p>Ao registrar por voz, quem transforma a fala em texto é o {ANDROID ? "serviço de voz do celular, em geral o do Google" : "navegador"}, que pode enviar o áudio para a empresa responsável por ele. O MilhoGestor recebe só o texto e não guarda o áudio.</p>
+      {ANDROID && <p>Os avisos no celular são montados e guardados no próprio aparelho.</p>}
+    </>
+  )
+}
+
 export function Privacidade() {
   const local = import.meta.env.MODE === "teste"
   if (SEM_CONTA && !comGoogle) return (
@@ -522,10 +600,11 @@ export function Privacidade() {
       <h1 className="mt-6 text-2xl font-bold">Política de privacidade</h1>
       <Topico titulo="Dados no aparelho">
         <p>Esta versão de teste salva perfil, registros e fotos {ANDROID ? "no celular" : "neste navegador"}, sem sincronização na nuvem. Quem tiver acesso ao app pode abrir os dois perfis. Use dados fictícios.</p>
-        <p>Em Meu perfil você pode salvar um backup sem fotos ou apagar o perfil. {ANDROID ? "Desinstalar o app" : "Limpar os dados do navegador"} apaga os dois perfis. Cópias exportadas ficam onde você as salvou.</p>
+        <p>Em Meu perfil você pode salvar um backup, com ou sem as fotos, ou apagar o perfil. {ANDROID ? "Desinstalar o app" : "Limpar os dados do navegador"} apaga os dois perfis. Cópias exportadas ficam onde você as salvou.</p>
       </Topico>
       <Topico titulo={ANDROID ? "Atualizações e compartilhamento" : "Hospedagem e compartilhamento"}>
         <p>{ANDROID ? "O app consulta o GitHub pela internet para buscar atualizações e o preço do milho por estado." : "O GitHub hospeda este site."} O app também busca o preço do milho no site do CEPEA. Os dois recebem o endereço IP da conexão. Nenhum registro da lavoura é enviado a eles.</p>
+        <TempoEVoz />
         <p>Você escolhe os arquivos que importa e o destino de cada relatório compartilhado.</p>
       </Topico>
       <BotaoLink className="mt-6" para="/">Voltar ao início</BotaoLink>
@@ -555,6 +634,7 @@ export function Privacidade() {
       <Topico titulo="Para que usamos">
         <p>Usamos esses dados para você entrar na conta, organizar a safra, acompanhar os custos e gerar relatórios.</p>
         <p>O app busca o preço do milho no site do CEPEA e no GitHub, que recebem o endereço IP da conexão. Nenhum registro seu vai para lá.</p>
+        <TempoEVoz />
       </Topico>
       <Topico titulo="Quem pode ver">
         <p>Cada produtor vê os registros da própria conta. Quem administra o servidor pode ter acesso aos dados. Em aparelho compartilhado, confira se tudo foi enviado e saia da conta após o uso.</p>
@@ -574,7 +654,7 @@ export function Privacidade() {
         <p>Os registros ficam no servidor enquanto a conta existir. A exclusão remove a conta, os registros e as fotos. Cópias de segurança, arquivos baixados e outros aparelhos podem conservar dados após a exclusão.</p>
       </Topico>
       <Topico titulo="Seus direitos">
-        <p>Em "Meu perfil" você corrige seus dados, baixa o perfil e os registros sem as fotos ou exclui a conta. A exclusão não pode ser desfeita.</p>
+        <p>Em "Meu perfil" você corrige seus dados, baixa o perfil, os registros e as fotos ou exclui a conta. A exclusão não pode ser desfeita.</p>
         <p>Você também pode perguntar quais dados temos e com quem são compartilhados, e reclamar na Autoridade Nacional de Proteção de Dados (ANPD).</p>
       </Topico>
       <BotaoLink variant="outline" className="mt-8" para="/">

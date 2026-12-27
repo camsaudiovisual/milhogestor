@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Formulario } from "@/components/formulario"
 import type { PropsDoFormulario } from "@/components/formulario"
+import type { FotoNova } from "@/components/campo-fotos"
 import { Pagina } from "@/components/pagina"
 import { BotaoLink } from "@/components/botao-link"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
@@ -8,7 +9,7 @@ import { apagar, salvar, useArmazem } from "@/dados/armazem"
 import { novoId } from "@/dados/local"
 import type { Gravavel, Linha } from "@/dados/local"
 import { paraCampo } from "@/dominio/formato"
-import type { Lido, Valores } from "@/dominio/formulario"
+import type { Campo, Lido, Valores } from "@/dominio/formulario"
 import { dependentes } from "@/dominio/ligacoes"
 
 /** Texto de cada coluna da linha, para preencher o formulário. */
@@ -36,7 +37,7 @@ export function NaoEncontrado({ voltarPara }: { voltarPara: string }) {
   )
 }
 
-type Props<T extends Gravavel> = Pick<PropsDoFormulario, "campos" | "aoMudar" | "contas" | "icones" | "children"> & {
+type Props<T extends Gravavel> = Pick<PropsDoFormulario, "campos" | "aoMudar" | "contas" | "icones" | "topo" | "children"> & {
   tabela: T
   /** Sem id, o formulário cria um registro novo. */
   id?: string
@@ -51,9 +52,17 @@ type Props<T extends Gravavel> = Pick<PropsDoFormulario, "campos" | "aoMudar" | 
   paraLinha?: (lido: Lido) => Lido
   conferir?: (lido: Lido, linha: Linha<T> | undefined) => Record<string, string | undefined>
   comFotos?: boolean
+  /** Troca a gravação do registro novo, quando ele leva outros junto. */
+  gravarNovo?: (linha: Linha<T>, fotos: FotoNova[], lido: Lido) => Promise<void>
   aoSalvar?: (id: string) => void
   /** Tela para onde ir depois de apagar, quando a anterior era a do próprio registro. */
   aoApagarIrPara?: string
+}
+
+/** O que veio pronto no endereço, como a fala que virou registro. Só entra o que é campo desta tela. */
+function doEndereco(campos: Campo[]): Valores {
+  const pedido = new URLSearchParams(location.search)
+  return Object.fromEntries(campos.filter((c) => pedido.get(c.nome)).map((c) => [c.nome, pedido.get(c.nome)!.slice(0, 200)]))
 }
 
 const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -76,26 +85,29 @@ export function TelaDeRegistro<T extends Exclude<Gravavel, "perfis">>(props: Pro
 }
 
 function RegistroEditavel<T extends Exclude<Gravavel, "perfis">>({
-  tabela, linha, usado, nome, genero, voltarPara, padrao, deLinha, paraLinha, conferir, comFotos, aoSalvar, aoApagarIrPara, ...resto
+  tabela, linha, usado, nome, genero, voltarPara, padrao, deLinha, paraLinha, conferir, comFotos, gravarNovo, aoSalvar, aoApagarIrPara, ...resto
 }: Omit<Props<T>, "id"> & { linha?: Linha<T>; usado: string | null }) {
   // Depois de um descarte, a referência é a linha recuperada, que a pessoa realmente viu no formulário.
   const [aoAbrir] = useState(linha)
+  // Um só para esta tela: tentar salvar de novo nunca cria outro registro.
+  const [idNovo] = useState(novoId)
   const Nome = nome[0].toUpperCase() + nome.slice(1)
   return (
     <Formulario
       {...resto}
       titulo={linha ? `Editar ${nome}` : `${genero === "a" ? "Nova" : "Novo"} ${nome}`}
       voltarPara={voltarPara}
-      inicial={linha ? { ...paraValores(linha), ...deLinha?.(linha) } : padrao}
+      inicial={linha ? { ...paraValores(linha), ...deLinha?.(linha) } : { ...padrao, ...doEndereco(resto.campos(padrao)) }}
       conferir={(lido) => conferir?.(lido, linha) ?? {}}
       fotos={comFotos ? ((linha as { fotos?: string[] } | undefined)?.fotos ?? []) : undefined}
       avisoDeSalvo={`${Nome} ${genero === "a" ? "salva" : "salvo"}`}
-      gravar={async (lido, fotos) => {
+      gravar={async (lido, fotos, soNaTela) => {
         const colunas = paraLinha ? paraLinha(lido) : lido
         // Só o que a pessoa mudou: o resto pode ter chegado de outro aparelho com esta tela aberta.
-        const mudou = Object.entries(colunas).filter(([k, v]) => !aoAbrir || !igual(v, aoAbrir[k as keyof Linha<T>]))
-        const nova = { ...(comFotos && { fotos: [] }), ...linha, ...Object.fromEntries(mudou), id: linha?.id ?? novoId() }
-        await salvar(tabela, nova as unknown as Linha<T>, fotos, mudou.map(([k]) => k))
+        const mudou = Object.entries(colunas).filter(([k, v]) => !soNaTela.includes(k) && (!aoAbrir || !igual(v, aoAbrir[k as keyof Linha<T>])))
+        const nova = { ...(comFotos && { fotos: [] }), ...linha, ...Object.fromEntries(mudou), id: linha?.id ?? idNovo }
+        if (!linha && gravarNovo) await gravarNovo(nova as unknown as Linha<T>, fotos.novas, lido)
+        else await salvar(tabela, nova as unknown as Linha<T>, fotos, mudou.map(([k]) => k))
         aoSalvar?.(nova.id)
       }}
       apagar={

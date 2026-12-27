@@ -192,6 +192,27 @@ export const PASSOS = [
   drop table despesas;
   alter table despesas_nova rename to despesas;
   `,
+  // Vendas separadas da colheita, contas a pagar, fotos de comprovante e mais de uma ocorrência por vistoria.
+  `
+  create table vendas (
+    id text primary key,
+    fazenda_id text not null references fazendas (id),
+    safra_id text not null references safras (id),
+    data text not null ${data("data")},
+    situacao text not null default 'entregue' ${um("situacao", "contrato", "entregue")},
+    sacas real not null check (sacas > 0),
+    preco_saca real not null check (preco_saca > 0),
+    comprador text ${curto("comprador")},
+    observacoes ${longo("observacoes")},
+    ${DATAS}
+  ) strict, without rowid;
+  alter table despesas add column ${FOTOS};
+  alter table despesas add column pago integer not null default 1 check (pago in (0, 1));
+  alter table despesas add column vencimento text ${data("vencimento")};
+  alter table despesas add column sacas real check (sacas > 0); -- preenchido = combinada em sacas de milho
+  alter table colheitas add column ${FOTOS};
+  alter table acompanhamentos add column outras_ocorrencias text not null default '[]' check (json_array_length(outras_ocorrencias) <= 8);
+  `,
 ]
 
 const CATEGORIAS_DESPESA = [
@@ -199,7 +220,9 @@ const CATEGORIAS_DESPESA = [
   "colheita", "terceirizados", "fretes", "outras",
 ]
 
-const DO_PRODUTOR = ["fazendas", "talhoes", "safras", "plantios", "insumos", "diario", "despesas", "acompanhamentos", "colheitas"]
+const OCORRENCIAS = ["praga", "doenca", "daninhas", "falta_chuva", "excesso_chuva", "vento", "granizo", "geada", "outra"]
+
+const DO_PRODUTOR = ["fazendas", "talhoes", "safras", "plantios", "insumos", "diario", "despesas", "acompanhamentos", "colheitas", "vendas"]
 const DO_SERVIDOR = ["criado_em", "atualizado_em", "termos_aceitos_em"]
 
 // Valores -----------------------------------------------------------------------
@@ -209,9 +232,11 @@ const NUMEROS = {
   peso_saca_kg: [6, 2], area_total_ha: [12, 2], area_ha: [12, 2], preco_saca_previsto: [10, 2], area_plantada_ha: [12, 2],
   espacamento_cm: [6, 1], fertilizante_kg_ha: [10, 2], produtividade_esperada_sc_ha: [8, 2], estoque_inicial: [14, 3],
   estoque_minimo: [14, 3], preco_compra: [12, 2], quantidade: [14, 3], valor: [14, 2], area_colhida_ha: [12, 2],
-  quantidade_kg: [14, 2], preco_saca: [10, 2],
+  quantidade_kg: [14, 2], preco_saca: [10, 2], sacas: [12, 2],
 }
 const INTEIROS = ["sementes_por_ha", "populacao_ha"]
+const LOGICOS = ["encerrada", "pago"]
+const LISTAS = ["fotos", "outras_ocorrencias"]
 
 /** Arredonda pelo texto do número, porque 1.005 * 100 dá 100.49999999999999. */
 function arredondar(n, casas) {
@@ -234,12 +259,13 @@ function paraGuardar(coluna, valor) {
     if (!Number.isInteger(valor) || Math.abs(valor) > 2_147_483_647) throw recusar()
     return valor
   }
-  if (coluna === "encerrada") {
+  if (LOGICOS.includes(coluna)) {
     if (typeof valor !== "boolean") throw recusar()
     return Number(valor)
   }
-  if (coluna === "fotos") {
+  if (LISTAS.includes(coluna)) {
     if (!Array.isArray(valor) || valor.some((f) => typeof f !== "string" || f.length > 200)) throw recusar()
+    if (coluna === "outras_ocorrencias" && valor.some((o) => !OCORRENCIAS.includes(o))) throw recusar()
     return JSON.stringify(valor)
   }
   if (typeof valor !== "string" || valor.includes("\0")) throw recusar()
@@ -247,8 +273,8 @@ function paraGuardar(coluna, valor) {
 }
 
 function paraMostrar(linha, dono) {
-  if ("fotos" in linha) linha.fotos = JSON.parse(linha.fotos)
-  if ("encerrada" in linha) linha.encerrada = Boolean(linha.encerrada)
+  for (const c of LISTAS) if (c in linha) linha[c] = JSON.parse(linha[c])
+  for (const c of LOGICOS) if (c in linha) linha[c] = Boolean(linha[c])
   return dono ? { ...linha, user_id: dono } : linha
 }
 
@@ -298,7 +324,7 @@ export class Conta {
       if (area === "interno") return json(await this.interno(alvo, await lerJson(req)))
       this.conferirPronta()
       if (area === "storage") return await this.fotos(req, resto)
-      const resposta = alvo === "rpc" ? await this.excluir(resto[0], req) : await this.tabela(req, alvo, searchParams)
+      const resposta = alvo === "rpc" ? await this.funcao(resto[0], req) : await this.tabela(req, alvo, searchParams)
       return resposta ? json(resposta) : new Response(null, { status: 204 })
     } catch (e) {
       const erro = traduzir(e)
@@ -464,6 +490,21 @@ export class Conta {
     ).bind(this.perfil().id, hoje).first()
     if (!plano) throw new Error("Plano Básico não cadastrado")
     return plano.limite
+  }
+
+  funcao(nome, req) {
+    return nome === "carimbos" && req.method === "POST" ? this.carimbos() : this.excluir(nome, req)
+  }
+
+  /** Um resumo por tabela, que muda a cada gravação ou exclusão. O app só baixa de novo as tabelas em que ele mudou. */
+  carimbos() {
+    return Object.fromEntries(["perfis", ...DO_PRODUTOR].map((t) => {
+      const [{ n, ultimo, soma }] = this.sql(
+        `select count(*) as n, max(atualizado_em) as ultimo,
+         sum(cast(strftime('%s', atualizado_em) as integer) % 100000000 * 1000 + cast(substr(atualizado_em, 21, 3) as integer)) as soma from ${t}`
+      )
+      return [t, `${n}|${ultimo}|${soma}`]
+    }))
   }
 
   /** LGPD: o próprio produtor apaga a conta. O app apaga as fotos antes, e aqui se confere que não sobrou nenhuma. */

@@ -1,3 +1,4 @@
+import { useAvisosDoCelular } from "@/components/avisos"
 import { useEffect } from "react"
 import type { ReactNode } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -7,13 +8,16 @@ import {
   BarnsIcon,
   Calendar03Icon,
   ChartHistogramIcon,
+  CloudAngledRainIcon,
   Coins01Icon,
   CrownIcon,
   Home01Icon,
   Menu01Icon,
   NotebookTextIcon,
   Plant03Icon,
+  SaleTag02Icon,
   SmartPhone01Icon,
+  SunCloud02Icon,
   UserCircleIcon,
 } from "@hugeicons/core-free-icons"
 import { cn } from "cn"
@@ -36,10 +40,13 @@ export const LAVOURA: ItemDeMenu[] = [
   { rota: "/plantios", nome: "Plantios", icone: SementesIcon },
   { rota: "/diario", nome: "Diário de campo", icone: NotebookTextIcon },
   { rota: "/lavoura", nome: "Estágio da lavoura", icone: Plant03Icon },
+  { rota: "/chuva", nome: "Chuva", icone: CloudAngledRainIcon },
+  { rota: "/tempo", nome: "Previsão do tempo", icone: SunCloud02Icon },
   { rota: "/colheitas", nome: "Colheitas", icone: EspigaIcon },
 ]
 export const GESTAO: ItemDeMenu[] = [
   { rota: "/financeiro", nome: "Financeiro", icone: Coins01Icon },
+  { rota: "/vendas", nome: "Vendas", icone: SaleTag02Icon },
   { rota: "/insumos", nome: "Insumos", icone: SacoDeAduboIcon },
   { rota: "/relatorios", nome: "Relatórios", icone: ChartHistogramIcon },
 ]
@@ -71,7 +78,7 @@ function MenuLateral() {
         para={rota}
         aria-current={ativa(rota) ? "page" : undefined}
         className={cn(
-          "item-lateral flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 leading-tight focus-visible:outline-milho",
+          "item-lateral flex min-h-11 items-center pointer-fine:min-h-9 pointer-fine:py-1.5 gap-3 rounded-xl px-3 py-2 leading-tight focus-visible:outline-milho",
           ativa(rota) ? "bg-white/13 font-bold text-white [&_svg]:text-milho" : "font-medium text-lateral-texto hover:bg-white/8 hover:text-white"
         )}
       >
@@ -147,6 +154,7 @@ export function Casca({ semBarra, children }: { semBarra?: boolean; children: Re
   const { conexao, semArmazenamento, pendentes } = useArmazem()
   // Busca ao abrir o app, para o preço já estar no aparelho quando a pessoa criar a safra.
   useEffect(buscarCotacoes, [])
+  useAvisosDoCelular()
   // Formulário guarda o que foi digitado, e o relatório, os filtros e o PDF em preparo.
   const relatorio = useEndereco().startsWith("/relatorios")
   useTelaLivre(!semBarra && !relatorio)

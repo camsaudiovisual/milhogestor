@@ -2,7 +2,7 @@
 from datetime import date, timedelta
 
 from android import guardados, trocar
-from base import CEPEA, CONAB, RAIZ, campo, executar, expect, ir, salvar, tocar, ver
+from base import CEPEA, CONAB, MUNICIPIOS, RAIZ, TEMPO, campo, executar, expect, ir, salvar, tocar, ver
 
 
 def TST_E2E_96(p):
@@ -42,7 +42,7 @@ def TST_E2E_96(p):
     p.context.set_offline(False)
     p.goto("/milhogestor/privacidade")
     ver(p, "O GitHub hospeda este site.")
-    assert all(url.startswith((p.base + "/milhogestor/", "blob:", CEPEA.rstrip("*"), CONAB)) for url in consultadas), consultadas
+    assert all(url.startswith((p.base + "/milhogestor/", "blob:", CEPEA.rstrip("*"), CONAB, TEMPO.rstrip("*"), MUNICIPIOS.rstrip("*"))) for url in consultadas), consultadas
 
 
 def TST_E2E_97(p):
@@ -216,6 +216,20 @@ def TST_E2E_59(p):
     assert not p.evaluate("localStorage.getItem('milhogestor-usuario')")
 
 
+def TST_E2E_118(p):
+    """Do simulador, a pessoa vai para o cadastro rápido com o preço e os gastos preenchidos, no perfil local."""
+    p.goto("/milhogestor/")
+    p.get_by_label("Preço da saca (R$)").fill("70")
+    p.get_by_label("Gastos (R$)").fill("5.000")
+    tocar(p, "Começar com essa safra")
+    p.wait_for_url("**/comecar?**")
+    expect(campo(p, "preco")).to_have_value("70")
+    expect(campo(p, "gastos")).to_have_value("5.000")
+    salvar(p, nome="Cedro", municipio="Crato", uf="CE", area_0=6)
+    p.wait_for_url("**/milhogestor/")
+    ver(p, "R$ 5.000")
+
+
 def TST_E2E_78(p):
     """A vitrine não cria perfil. O custo leva ao Financeiro e a busca preserva o tipo do diário."""
     p.goto("/milhogestor/")
@@ -229,6 +243,11 @@ def TST_E2E_78(p):
     expect(custo_simulado).to_contain_text("maior que zero")
     p.get_by_label("Sacas previstas").fill("10")
     expect(custo_simulado).to_contain_text("R$ 120,03")
+    # 10 sacas a 150 = 1.500. Menos 1.200,30 = 299,70, ou 20% da venda.
+    p.get_by_label("Preço da saca (R$)").fill("150")
+    expect(custo_simulado).to_contain_text("Lucro de R$ 299,70, margem de 20%")
+    p.get_by_label("Preço da saca (R$)").fill("100")
+    expect(custo_simulado).to_contain_text("Prejuízo de R$ 200,30, margem de -20%")
     for nome, imagem in [("Diário", "diario"), ("Gastos", "gastos"), ("Resultado", "resultado")]:
         tocar(p, nome)
         expect(p.get_by_role("button", name=nome, exact=True)).to_have_attribute("aria-pressed", "true")

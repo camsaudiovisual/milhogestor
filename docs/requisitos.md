@@ -3,7 +3,7 @@
 Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos testes que o conferem.
 
 - **REQ** identifica a seção correspondente do documento.
-- **TST** identifica os testes. `TST-DOM` está em `testes/dominio.test.ts`, `TST-DB` em `testes/banco.test.mjs`, `TST-SRV` em `testes/servidor.test.mjs` e `TST-E2E` em `testes/e2e`.
+- **TST** identifica os testes. `TST-DOM` está em `testes/dominio.test.ts` e `testes/safra.test.ts`, `TST-DB` em `testes/banco.test.mjs`, `TST-SRV` em `testes/servidor.test.mjs` e `TST-E2E` em `testes/e2e`.
 - **BKL** identifica as pendências no fim desta página.
 
 ## Pedidos
@@ -11,7 +11,7 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | REQ | Pedido | Onde está | Testes |
 | --- | --- | --- | --- |
 | REQ-01.1 | Nome, lema e as cinco cores da marca | Entrada, menu, ícone e PDF | TST-E2E-45, 70 |
-| REQ-01.2 | Logotipo de espiga com folhas verdes | Entrada, menu, ícone e PDF | TST-E2E-45, 70. Provisório, veja BKL-01 |
+| REQ-01.2 | Logotipo de espiga com folhas verdes | Entrada, menu, ícone e PDF | TST-E2E-45, 70. Redesenhado em 27/12/2026, veja BKL-01 |
 | REQ-01.3 | Ícones e fotos do campo, botões arredondados, menu simples, sem excesso | Todas as telas | TST-E2E-40 a 43, 47, 48, 70 |
 | REQ-02.1 | Cadastro, login e recuperação de senha | `/cadastro`, `/entrar`, `/recuperar-senha`, `/nova-senha` | TST-DB-02, TST-E2E-20, 21 |
 | REQ-02.5 | Criar conta e entrar com o Google, se a pessoa quiser. Pedido de 26/12/2026 | `/entrar`, `/cadastro` e início do APK, depois de configurado. Veja BKL-15 | TST-DB-15 e 16, TST-SRV-01, 09, 13 e 14, TST-E2E-29, 38, 39, 49, 89, 93 a 95 |
@@ -37,19 +37,43 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | REQ-11.2 | Filtro por período, fazenda, safra e talhão | `/relatorios` | TST-DOM-18, 19, TST-E2E-51, 71 |
 | REQ-12.1 | Celular, tablet e computador | Todas as telas | TST-E2E-40 a 48 |
 | REQ-12.2 | Login, permissões por produtor e fotos privadas | `servidor`, `supabase/migrations`, `src/dados` | TST-DB-01 a 15, TST-SRV-01 a 18, TST-E2E-79, TST-E2E-13, 21, 84, 86 |
-| REQ-12.3 | Backup e restauração com confirmação | `/perfil` exporta os registros em JSON. Banco e fotos precisam de cópias próprias no servidor | TST-E2E-25, 64 |
+| REQ-12.3 | Backup e restauração com confirmação | `/perfil` exporta os registros em JSON, ou em ZIP com as fotos. O servidor precisa de cópias próprias | TST-DOM-36, TST-E2E-25, 64, 102, 116 |
 | REQ-12.4 | Instalação no aparelho | Botão "Instalar no aparelho" em Mais e Meu perfil, se disponível | TST-E2E-45, 46, 77 |
 | REQ-12.5 | Uso sem internet, com envio depois | Todas as telas, `/envio` | TST-E2E-10 a 19, 23, 28, 60 a 65, 80 a 88 |
 | REQ-12.6 | Preparado para crescer | Busca em partes, índices, listas aos poucos | TST-E2E-36, 53 |
 | REQ-12.7 | Privacidade, aceite, acesso, cópia e exclusão dos dados. Revisão legal pendente | `/cadastro`, `/privacidade`, `/perfil` | TST-DB-10, 11, TST-E2E-20, 25, 26, 84 |
 | REQ-12.8 | Link para testar no navegador sem conta. Pedido de 26/12/2026 | Site de demonstração no GitHub Pages. Abre na tela de login, que também oferece o uso sem conta. Recarregar a aba mantém o perfil aberto | TST-E2E-96, 97 e 100 |
-| REQ-12.9 | Escolher entre modo claro e escuro. Pedido de 26/12/2026 | Botão no topo das telas principais. Abre claro, e a escolha fica no aparelho | TST-E2E-45, 54 |
+| REQ-12.9 | Escolher entre modo claro e escuro. Pedido de 26/12/2026 | Aparência em Mais e Meu perfil, e botão no topo no computador. Abre claro, e a escolha fica no aparelho | TST-E2E-45, 54 |
 | REQ-12.10 | Visual inspirado nas cinco referências enviadas em 26/12/2026 | Barra flutuante, cartão de resultado, área colhida, faixa da semana no `/diario`, avisos e janelas | TST-DOM-10, TST-E2E-40 a 47, 55 |
 | REQ-12.11 | Atualização automática do site e do APK, sem interromper um registro. Pedido de 26/12/2026 | `src/lib/versao.ts`, `android/Atualizacoes.java` | TST-E2E-46. O APK foi conferido à mão no emulador, conforme o [guia](android.md) |
 | REQ-12.12 | Apresentar o app em movimento e explicar o custo por saca. Pedido de 27/12/2026 | [Apresentação](decisoes-design.md), ações com sombra, demonstração com pausa e ampliação, simulador sem perfil, custo no painel e busca em Registrar | TST-E2E-58, 59, 66 e 78 |
 | REQ-13 | Básico, Produtor e Profissional, limites, vencimento e pagamentos, sem cobrança real | `/plano`, tabelas `planos`, `assinaturas` e `pagamentos` | TST-DB-05, 06, TST-SRV-03, 04, TST-DOM-07, TST-E2E-24, 27, 76 |
 | REQ-14.1 | Tudo ligado ao banco, com contas automáticas, conferência dos campos e confirmação | Todas as telas | TST-DOM-09, 10, 14, TST-DB-09, TST-E2E-01 a 05, 25, 30 a 35, 65 |
 | REQ-14.2 | Simples para o produtor usar sozinho | Primeiros passos no início e botão Registrar | TST-E2E-01, 41, 44, 47, 48, 70, 73 |
+
+## Melhorias aprovadas em 27/12/2026
+
+O Modo Equipe ficou de fora por decisão do pedido.
+
+| REQ | Pedido | Onde está | Testes |
+| --- | --- | --- | --- |
+| REQ-15.1 | Vendas em lotes e contratos, com estoque, preço médio e simulação | `/vendas` | TST-DOM-27, 28, TST-SRV-22, TST-DB-19, TST-E2E-104 |
+| REQ-15.2 | Contas a pagar com vencimento, alerta e valor em sacas | `/financeiro`, `/despesas/nova` | TST-DOM-29, TST-SRV-22, TST-DB-19, TST-E2E-105 |
+| REQ-15.3 | Ponto de equilíbrio e ranking de cultivares | `/`, `/financeiro`, `/colheitas` | TST-DOM-26, 27 |
+| REQ-15.4 | Romaneio com impureza, umidade e grãos ardidos | `/colheitas/nova` | TST-DOM-31, TST-E2E-106 |
+| REQ-15.5 | Fotos em despesas e colheitas | `/despesas/nova`, `/colheitas/nova` | TST-E2E-105 |
+| REQ-15.6 | Chuva acumulada por talhão e por mês, com aviso de veranico | `/chuva` | TST-DOM-30, 39 |
+| REQ-15.7 | Um lançamento para vários talhões, por hectare ou no total | `/diario/novo` | TST-DOM-39, TST-E2E-107 |
+| REQ-15.8 | Lembretes do ciclo e várias ocorrências na mesma vistoria | `/plantios/novo`, `/lavoura/novo` | TST-DOM-32, TST-E2E-108 |
+| REQ-15.9 | Registrar por voz. Preenche o formulário, e a pessoa salva | `/registrar` | TST-DOM-33, TST-E2E-123, 124 |
+| REQ-15.10 | Previsão de dez dias e condição para pulverizar. Usa o município da fazenda, e a localização do aparelho é opcional | `/`, `/tempo`, `/diario/novo` | TST-DOM-32, 37, TST-E2E-119 a 122 |
+| REQ-15.11 | Avisos com o app fechado, no Android | Mais, no APK | TST-DOM-38, TST-E2E-124. Falta conferir em aparelho, veja BKL-22 |
+| REQ-15.12 | Desfazer, semana com atrasos, foto em tela cheia e aparência Sol forte | `/diario`, fotos, Mais | TST-E2E-109 a 111 |
+| REQ-15.13 | Trilha do ciclo que se toca e página do talhão | `/lavoura`, `/talhoes/:id` | TST-DOM-39, TST-E2E-112, 113 |
+| REQ-15.14 | Resumo e ocorrência pelo WhatsApp, e planilhas CSV | `/`, `/lavoura`, listas | TST-DOM-34, 35, TST-E2E-114 |
+| REQ-15.15 | Cadastro em uma tela, vindo do simulador ou do painel | `/comecar` | TST-E2E-115, 118 |
+| REQ-15.16 | Histórico de versões dentro do app | `/novidades` | TST-E2E-117 |
+| REQ-15.17 | Baixar só as tabelas que mudaram | `src/dados/armazem.ts`, servidores | TST-SRV-21, TST-DB-18, TST-E2E-101, 103 |
 
 ## O que o produtor pode registrar
 
@@ -69,14 +93,21 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 - **Custo por hectare.** O total de despesas é dividido pela área plantada.
 - **Custo por talhão.** O app soma as despesas diretas e a parcela dos gastos comuns da fazenda, distribuída pela área plantada em cada safra. Sem plantio, mantém a parcela sem talhão. O rateio conserva o valor total.
 - **Custo por saca.** O total de despesas é dividido pela produção estimada. Esse custo só aparece quando há produção positiva e nenhuma área por colher está sem estimativa.
-- **Vendas e projeção.** A receita realizada usa o preço informado em cada colheita. A receita estimada inclui as vendas e aplica o preço previsto da safra ao que está no campo e à produção já colhida sem preço de venda.
+- **Vendas e projeção.** A receita realizada soma os lotes de `/vendas`, com os contratos, às colheitas que têm preço próprio. A receita estimada inclui as vendas e aplica o preço previsto da safra ao que está no campo e à produção já colhida sem preço de venda.
 - **Preço por estado.** O arquivo `PrecosSemanalUF.txt`, da Conab, traz o preço recebido pelo produtor, por quilo e por semana. O fluxo `precos.yml` resume o arquivo todo dia no ramo `precos`, e o app lê esse resumo. O quilo vem com duas casas, então a saca de 60 kg pode variar R$ 0,30. O app ignora preço com mais de trinta dias. Sem preço do estado, vale o do CEPEA. Com fazendas em mais de um estado, a pessoa escolhe.
 - **Preço do CEPEA.** O Indicador do Milho ESALQ/BM&FBovespa vale para Campinas (SP), em saca de 60 kg, e sai nos dias úteis. O app converte para o peso da saca do perfil e ignora preço com mais de dez dias. Uma safra já salva só muda quando a pessoa toca no botão.
 - **Resultado estimado.** O app subtrai as despesas da receita projetada. Quando falta preço ou produtividade para concluir a projeção, indica o dado ausente. Perda total confirmada significa zero sacas e prejuízo igual aos gastos.
 - **Estoque.** Saldo inicial mais compras lançadas nas despesas, menos o consumo no diário. Atividades planejadas só descontam estoque depois de marcadas como feitas.
+- **Contas a pagar.** Entram nos gastos desde o lançamento, pagas ou não. O valor combinado em sacas é só informativo.
+- **Ponto de equilíbrio.** Custo por hectare dividido pelo preço médio da saca.
+- **Romaneio.** Desconta impureza, umidade e ardidos em sequência, cada um sobre o que sobrou do anterior, só no que passa do aceito.
+- **Chuva.** A média da fazenda é ponderada pela área do talhão. Os dias sem chuva só contam onde já houve registro.
+- **Condição para pulverizar.** Usa vento, umidade, temperatura e chuva da última previsão, se tiver menos de duas horas. É um apoio, e a bula e a medição no talhão prevalecem.
 - **Relatórios por período.** As datas inicial e final entram no filtro. O financeiro mostra as operações realizadas no intervalo. O custo por hectare usa a área plantada da safra, mesmo que o plantio seja anterior ao período.
 
 ## O que foi verificado
+
+Em 27/12/2026, com as melhorias aprovadas nesse dia, passaram os 81 testes de cálculos, servidor e banco e os 93 cenários principais do Chromium. Passaram também os do pacote Android com a ponte simulada, os da conta do Google e os da demonstração. O código Java novo (compartilhamento, voz, localização e avisos) ainda não foi compilado nem testado em aparelho, veja BKL-22.
 
 Em 26/12/2026, passaram os 37 testes de cálculos e banco e os 66 cenários do Chromium da versão com contas. Também passaram a checagem de tipos, o lint e a geração dos pacotes local e de produção. O pacote de produção ainda precisa das quatro configurações indicadas no [guia](../README.md#publicar).
 
@@ -94,22 +125,19 @@ O WebKit no Windows passou por verificações parciais, incluindo anexos sem con
 
 | BKL | Pendência | Por quê |
 | --- | --- | --- |
-| BKL-01 | Trocar o logotipo provisório pelo da proposta | O documento cita a proposta, mas o arquivo não veio junto |
+| BKL-01 | Conferir o logotipo com o da proposta | A espiga foi redesenhada, mas o arquivo da proposta não veio junto |
 | BKL-02 | Publicar o cadastro por e-mail e senha | Existe só na versão completa, que precisa de um projeto no Supabase com e-mail e endereço próprios. O servidor da Cloudflare atende só a conta do Google |
 | BKL-03 | Revisar a política de privacidade e informar o responsável | O texto é um rascunho |
 | BKL-04 | Definir preços e escolher o provedor de pagamento | O documento pede para não cobrar antes disso |
 | BKL-05 | Testar em aparelhos Android de verdade e, depois, no iPhone | As verificações usam emulador Android 16 e navegadores com toque e tamanhos de tela simulados |
-| BKL-06 | Vender uma colheita em partes, com datas e preços diferentes | Hoje cada colheita tem um preço |
-| BKL-07 | Umidade e descontos na entrega | Hoje entra o peso já descontado |
-| BKL-08 | Mais de uma ocorrência no mesmo registro da lavoura | Hoje é uma por registro |
-| BKL-09 | Siglas dos estágios (V4, VT, R1) | O app usa os nomes do documento |
-| BKL-10 | Avisos com o app fechado | Hoje os avisos aparecem dentro do app |
-| BKL-11 | Fotos dentro do arquivo de backup | O arquivo contém referências às fotos. Uma foto apagada no servidor não é recuperada pelo JSON |
 | BKL-12 | Link de e-mail à prova de antivírus que abre links sozinho | Alguns serviços de e-mail gastam o link antes da pessoa |
 | BKL-13 | Pedir novo aceite quando a política mudar | A versão aceita já fica gravada |
-| BKL-14 | Medir a sincronização inicial em aparelhos reais com milhares de registros | O app ainda baixa todas as páginas ao atualizar. Avaliar a carga do servidor e a gravação no navegador antes de ampliar o uso comercial |
+| BKL-14 | Medir a sincronização em aparelhos reais com milhares de registros | O app agora baixa só as tabelas que mudaram. A primeira busca ainda traz tudo |
 | BKL-15 | Entrar com o Google em um celular físico | O servidor e o cadastro no Google estão no ar. O login completo pelo APK só foi feito com um Google simulado |
 | BKL-21 | Pedir ao Google a verificação da marca | Até lá, a tela do Google mostra `camsaudiovisual.workers.dev` no lugar de MilhoGestor |
 | BKL-20 | Levar as fotos para o R2, restaurar uma conta e criar uma cópia de segurança fora da Cloudflare | O plano gratuito dá 5 GB para todas as contas juntas. O R2 pede cartão |
 | BKL-18 | Pedir autorização ao CEPEA antes de cobrar pelo app | Os dados têm licença CC BY-NC 4.0, sem uso comercial. A exceção do quadro para outros sites precisa ser confirmada com eles |
+| BKL-22 | Compilar o APK e testar em celular o compartilhamento com fotos, a voz, a localização, os avisos, o CSV e o ZIP | O código Java foi escrito em um computador sem JDK nem SDK do Android. Alguns fabricantes seguram avisos de apps em segundo plano |
+| BKL-23 | Contratar o Open-Meteo ou trocar de fonte antes de cobrar pelo app | O acesso gratuito é [só para uso não comercial](https://open-meteo.com/en/terms), com menos de 10 mil consultas por dia. Os dados têm licença CC BY 4.0 |
+| BKL-24 | Modo Equipe | Adiado a pedido em 27/12/2026 |
 | BKL-19 | Registrar o app na [verificação de desenvolvedores do Android](https://developer.android.com/developer-verification) | O Google vai estender a regra a todos os apps em 2027. Sem o registro, instalar e atualizar o APK vai exigir o modo avançado do celular. A conta gratuita atende até 50 aparelhos |

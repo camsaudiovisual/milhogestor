@@ -1,20 +1,23 @@
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Add01Icon, SproutIcon } from "@hugeicons/core-free-icons"
-import { Foto } from "@/components/campo-fotos"
+import { Add01Icon, SproutIcon, WhatsappIcon } from "@hugeicons/core-free-icons"
 import { Pendencia } from "@/components/envio"
 import { Vazio } from "@/components/lista"
 import { Pagina } from "@/components/pagina"
 import { PeDeMilho, TrilhaDaLavoura } from "@/components/planta"
 import { TelaDeRegistro } from "@/components/registro"
+import { Fotos } from "@/components/visor"
 import { Badge } from "@/components/ui/badge"
 import { BotaoLink } from "@/components/botao-link"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { enviarPeloWhatsApp } from "@/dados/acoes"
 import { useDados } from "@/dados/armazem"
 import { useRecorte } from "@/dados/recorte"
 import { estagioAtual, filtrar } from "@/dominio/calculos"
+import { textoDaOcorrencia } from "@/dominio/envios"
 import { dataBR, diasEntre, hoje, plural } from "@/dominio/formato"
-import { opcoesDe } from "@/dominio/formulario"
-import { ESTAGIOS, nomeDaSafra, OCORRENCIAS, ORDEM_ESTAGIOS } from "@/dominio/listas"
+import { lerVarios, opcoesDe } from "@/dominio/formulario"
+import { ESTAGIOS, nomeDaSafra, OCORRENCIAS, ORDEM_ESTAGIOS, SIGLAS_ESTAGIOS } from "@/dominio/listas"
 import { Link } from "@/lib/rotas"
 
 export function Lavoura() {
@@ -47,7 +50,7 @@ export function Lavoura() {
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 <div>
-                  <TrilhaDaLavoura atual={atual} />
+                  <TrilhaDaLavoura atual={atual} plantioId={p.id} registros={registros} />
                   <p className="mt-2 font-semibold">{atual ? ESTAGIOS[atual] : "Nenhum estágio registrado"}</p>
                 </div>
                 <BotaoLink variant="outline" para={`/lavoura/novo?plantio=${p.id}`}>
@@ -68,17 +71,25 @@ export function Lavoura() {
                           </span>
                         </div>
                         {a.ocorrencia && (
-                          <Badge variant="warning" className="mt-1">
-                            {OCORRENCIAS[a.ocorrencia]}
-                          </Badge>
+                          <p className="mt-1 flex flex-wrap gap-1">
+                            {[a.ocorrencia, ...a.outras_ocorrencias].map((o) => (
+                              <Badge key={o} variant="warning">
+                                {OCORRENCIAS[o]}
+                              </Badge>
+                            ))}
+                          </p>
                         )}
                         {a.observacoes && <p className="mt-1 break-words">{a.observacoes}</p>}
                         {a.fotos.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-2">
-                            {a.fotos.map((f) => (
-                              <Foto key={f} caminho={f} className="size-20 rounded-lg" />
-                            ))}
+                            <Fotos caminhos={a.fotos} texto={textoDaOcorrencia(d, a)} />
                           </div>
+                        )}
+                        {a.ocorrencia && (
+                          <Button size="sm" variant="secondary" className="relative z-10 mt-2" onClick={() => void enviarPeloWhatsApp(textoDaOcorrencia(d, a), a.fotos)}>
+                            <HugeiconsIcon icon={WhatsappIcon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
+                            Enviar ao agrônomo
+                          </Button>
                         )}
                       </li>
                     ))}
@@ -128,7 +139,7 @@ export function FormularioAcompanhamento({ id }: { id?: string }) {
       voltarPara="/lavoura"
       comFotos
       padrao={{ plantio_id: inicial, estagio: inicial && proximo(inicial), data: hoje() }}
-      campos={() => [
+      campos={(v) => [
         {
           nome: "plantio_id", rotulo: "Plantio", tipo: "escolha", obrigatorio: true,
           opcoes: plantios.map((p) => {
@@ -136,11 +147,14 @@ export function FormularioAcompanhamento({ id }: { id?: string }) {
             return { valor: p.id, rotulo: `${d.talhoes.find((t) => t.id === p.talhao_id)?.nome ?? "Talhão"}, ${p.cultivar}`, grupo: safra && nomeDaSafra(safra) }
           }),
         },
-        { nome: "estagio", rotulo: "Como a lavoura está", tipo: "botoes", obrigatorio: true, opcoes: opcoesDe(ESTAGIOS) },
+        { nome: "estagio", rotulo: "Como a lavoura está", tipo: "botoes", obrigatorio: true, opcoes: ORDEM_ESTAGIOS.map((e) => ({ valor: e, rotulo: ESTAGIOS[e], detalhe: SIGLAS_ESTAGIOS[e] })) },
         { nome: "data", rotulo: "Data", tipo: "data", obrigatorio: true, meia: true },
         { nome: "ocorrencia", rotulo: "Ocorrência", tipo: "escolha", opcoes: opcoesDe(OCORRENCIAS), vazio: "Nenhuma", meia: true },
+        { nome: "outras_ocorrencias", rotulo: "Viu mais alguma coisa?", tipo: "varios", opcoes: opcoesDe(OCORRENCIAS).filter((o) => o.valor !== v.ocorrencia), oculto: !v.ocorrencia },
         { nome: "observacoes", rotulo: "Observações", tipo: "longo" },
       ]}
+      deLinha={(a) => ({ outras_ocorrencias: a.outras_ocorrencias.join(",") })}
+      paraLinha={(l) => ({ ...l, outras_ocorrencias: lerVarios(l.outras_ocorrencias).filter((o) => o !== l.ocorrencia) })}
       aoMudar={(v, nome) => (nome === "plantio_id" && v.plantio_id ? { estagio: proximo(v.plantio_id) } : undefined)}
       conferir={(l) => {
         const plantio = d.plantios.find((p) => p.id === l.plantio_id)

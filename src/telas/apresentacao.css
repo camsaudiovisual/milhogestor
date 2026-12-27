@@ -300,6 +300,16 @@ html:has(.apresentacao) {
   align-content: center;
   line-height: 1.1;
 }
+.conta-saca .preco-simulado,
+.conta-saca .comecar-safra {
+  grid-column: 1 / -1;
+}
+.lucro-simulado {
+  display: block;
+  margin-top: 0.6rem;
+  line-height: 1.35;
+  color: var(--foreground);
+}
 .conta-saca strong {
   display: inline-block;
   max-width: 100%;

@@ -52,7 +52,7 @@ def TST_E2E_70(p):
     p.reload()
     enviado(p)
     assert "Comece por aqui" not in texto(p)
-    conferir(texto(p), "Área total 18 ha Área plantada 4 ha Talhões 1", "Produção estimada 320 sacas", "R$ 19.200,00 de lucro")
+    conferir(texto(p), "4 de 18 ha plantados · 1 talhão", "Produção estimada 320 sacas", "R$ 19.200,00 de lucro")
     foto(p, "plantio")
 
 
@@ -70,7 +70,7 @@ def TST_E2E_71(p):
     enviado(p)
     for fazenda, area, custo in [("Todas as fazendas", 40, "1.250"), ("Lagoa", 30, "800"), ("Serra", 10, "450")]:
         escolher(p, "Fazenda", fazenda)
-        conferir(texto(p), f"Área total {area} ha Área plantada {area // 2} ha", f"Gastos acumulados R$ {custo},00")
+        conferir(texto(p), f"{area // 2} de {area} ha plantados", f"Gastos acumulados R$ {custo},00")
     ir(p, "/relatorios")
     escolher(p, "Relatório", "despesas")
     for fazenda, lote, outro in [("Serra", "Alto", "Baixo"), ("Lagoa", "Baixo", "Alto")]:
@@ -150,9 +150,10 @@ def TST_E2E_74(p):
     ir(p, "/lavoura")
     estagios = ["Emergência", "Desenvolvimento vegetativo", "Florescimento", "Formação de espigas",
                 "Enchimento de grãos", "Maturação", "Colheita"]
+    siglas = ["VE", "V1 a V18", "VT e R1", "R1 e R2", "R3 a R5", "R6", "Depois do R6"]
     for i, nome in enumerate(estagios):
         p.get_by_role("link", name="Registrar estágio").tap()
-        expect(campo(p, "estagio").locator('[aria-pressed="true"]')).to_have_text(nome)
+        expect(campo(p, "estagio").locator('[aria-pressed="true"]')).to_have_text(f"{nome} {siglas[i]}")
         escolher_foto(p)
         salvar(p, data=f"2025-10-{11+i:02}", ocorrencia="outra", observacoes=f"Vistoria {i+1}")
         p.get_by_role("link", name=nome, exact=True).wait_for()

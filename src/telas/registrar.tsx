@@ -8,6 +8,7 @@ import { ICONES_DIARIO } from "@/components/icones-diario"
 import { Vazio } from "@/components/lista"
 import { Pagina } from "@/components/pagina"
 import { BotaoLink } from "@/components/botao-link"
+import { BotaoDeVoz } from "@/components/botao-voz"
 import { useDados } from "@/dados/armazem"
 import { useRecorte } from "@/dados/recorte"
 import { nomeDaSafra, TIPOS_DIARIO } from "@/dominio/listas"
@@ -98,6 +99,7 @@ export function Registrar() {
           {[fazenda?.nome, safra && nomeDaSafra(safra)].filter(Boolean).join(" · ")}
         </p>
       )}
+      <BotaoDeVoz />
       <div className="relative mb-4 max-w-lg">
         <HugeiconsIcon
           icon={Search01Icon}

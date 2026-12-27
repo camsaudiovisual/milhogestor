@@ -186,6 +186,7 @@ async function tabelas(req, url, corpo) {
   const id = lerToken(req)
   return comoUsuario(db, id, async (tx) => {
     if (alvo === "rpc") {
+      if (rpc === "carimbos" && req.method === "POST") return (await tx.query("select public.carimbos() as c")).rows[0].c
       if (rpc !== "excluir_minha_conta" || req.method !== "POST") throw new Erro(404, "rota_desconhecida")
       return void (await tx.query("select public.excluir_minha_conta($1)", [corpo.conta_confirmada]))
     }

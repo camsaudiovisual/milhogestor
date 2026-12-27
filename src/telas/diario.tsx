@@ -1,7 +1,6 @@
 import { useState } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Add01Icon, CheckmarkCircle02Icon, NotebookTextIcon } from "@hugeicons/core-free-icons"
-import { Foto } from "@/components/campo-fotos"
 import { Pendencia } from "@/components/envio"
 import { Filtro } from "@/components/filtro"
 import { cn } from "cn"
@@ -10,35 +9,32 @@ import { Vazio } from "@/components/lista"
 import { Pagina } from "@/components/pagina"
 import { TelaDeRegistro } from "@/components/registro"
 import { Semana } from "@/components/semana"
+import { Fotos } from "@/components/visor"
 import { Button } from "@/components/ui/button"
 import { BotaoLink } from "@/components/botao-link"
 import { Card } from "@/components/ui/card"
 import { NativeSelectOption } from "@/components/ui/native-select"
-import { toast } from "@/components/ui/toast"
-import { salvar, useDados } from "@/dados/armazem"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { marcarComoFeita } from "@/dados/acoes"
+import { salvarNovos, useDados } from "@/dados/armazem"
+import { useConta } from "@/dados/conta"
+import { caminhoNovo } from "@/dados/fotos"
+import { novoId } from "@/dados/local"
 import { useOpcoes } from "@/dados/opcoes"
 import { useRecorte } from "@/dados/recorte"
 import { estoque, filtrar } from "@/dominio/calculos"
-import { atraso, dataBR, hoje, quando, quantia } from "@/dominio/formato"
-import { opcoesDe } from "@/dominio/formulario"
-import type { Campo, Opcao } from "@/dominio/formulario"
+import { atraso, dataBR, hoje, numero, quando, quantia } from "@/dominio/formato"
+import { repartir } from "@/dominio/campo"
+import { lerVarios, opcoesDe } from "@/dominio/formulario"
+import type { Campo, Lido, Opcao } from "@/dominio/formulario"
 import { SITUACOES_DIARIO, TIPOS_DIARIO } from "@/dominio/listas"
 import type { Diario, TipoDiario } from "@/dominio/tipos"
+import { SemaforoDePulverizacao } from "@/telas/tempo"
 import { useTelaLarga } from "@/lib/hooks"
 import { Link } from "@/lib/rotas"
 
 const POR_VEZ = 40
-
-export async function marcarComoFeita(x: Diario) {
-  try {
-    // A data passa a ser a do dia em que foi feita de verdade.
-    await salvar("diario", { ...x, situacao: "feita", data: hoje() })
-    toast.add({ type: "success", title: "Atividade feita", description: x.descricao })
-  } catch (e) {
-    console.error(e)
-    toast.add({ type: "error", title: "Não deu para salvar", description: "Tente de novo." })
-  }
-}
+const FICHA = "h-11 shrink-0 rounded-full bg-card px-4 whitespace-nowrap"
 
 function Registro({ x, talhao }: { x: Diario; talhao: string }) {
   const planejada = x.situacao === "planejada"
@@ -61,21 +57,21 @@ function Registro({ x, talhao }: { x: Diario; talhao: string }) {
           {talhao}
           {x.descricao !== TIPOS_DIARIO[x.tipo] && `, ${TIPOS_DIARIO[x.tipo].toLowerCase()}`}
         </p>
-        {x.quantidade != null && <p className="pr-2 tabular-nums">{quantia(x.quantidade, x.unidade)}</p>}
         {x.observacoes && <p className="mt-1 line-clamp-2 w-full break-words">{x.observacoes}</p>}
         {x.fotos.length > 0 && (
           <div className="mt-2 flex w-full gap-2">
-            {x.fotos.slice(0, 3).map((f) => (
-              <Foto key={f} caminho={f} className="size-20 rounded-lg" />
-            ))}
+            <Fotos caminhos={x.fotos} mostrar={3} texto={`${x.descricao}, ${talhao}, ${dataBR(x.data)}`} />
           </div>
         )}
+        <div className="mt-1 flex w-full flex-wrap items-center gap-2 empty:hidden @min-[40rem]/app:contents">
+          {x.quantidade != null && <p className="tabular-nums @min-[40rem]/app:col-start-1">{quantia(x.quantidade, x.unidade)}</p>}
         {planejada && (
-          <Button size="sm" variant="secondary" aria-label={`Marcar feita: ${x.descricao}`} className="z-10 mt-1 ml-auto @min-[40rem]/app:col-start-2! @min-[40rem]/app:row-span-3 @min-[40rem]/app:row-start-1 @min-[40rem]/app:mt-0 @min-[40rem]/app:ml-3" onClick={() => void marcarComoFeita(x)}>
+          <Button size="sm" variant="secondary" aria-label={`Marcar feita: ${x.descricao}`} className="z-10 ml-auto @min-[40rem]/app:col-start-2! @min-[40rem]/app:row-span-3 @min-[40rem]/app:row-start-1 @min-[40rem]/app:ml-3" onClick={() => void marcarComoFeita(x)}>
             <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
             Marcar feita
           </Button>
         )}
+        </div>
       </div>
       <Pendencia chave={`diario/${x.id}`} />
     </li>
@@ -121,8 +117,26 @@ export function DiarioDeCampo() {
     </section>
   )
 
+  const tipos = (Object.keys(TIPOS_DIARIO) as TipoDiario[]).filter((t) => t === tipo || doRecorte.some((x) => x.tipo === t))
+  const fichas = tipos.length > 1 && (
+    <ToggleGroup
+      aria-label="Tipo de registro"
+      variant="outline"
+      className="-mx-4 mb-4 w-auto max-w-none justify-start gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]"
+      value={[tipo || "todos"]}
+      onValueChange={(v) => v[0] && setTipo(v[0] === "todos" ? "" : v[0])}
+    >
+      <ToggleGroupItem value="todos" className={FICHA}>Todos</ToggleGroupItem>
+      {tipos.map((t) => (
+        <ToggleGroupItem key={t} value={t} className={FICHA}>
+          <HugeiconsIcon icon={ICONES_DIARIO[t]} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
+          {TIPOS_DIARIO[t]}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
   const filtro = doRecorte.length > 0 && (
-    <Filtro className="mb-4 w-full @min-[40rem]/app:max-w-64 @5xl/app:mb-0 @5xl/app:flex-1" aria-label="Tipo de registro" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+    <Filtro className="flex-1" aria-label="Tipo de registro" value={tipo} onChange={(e) => setTipo(e.target.value)}>
       <NativeSelectOption value="">Todos os tipos</NativeSelectOption>
       {Object.entries(TIPOS_DIARIO).map(([valor, rotulo]) => (
         <NativeSelectOption key={valor} value={valor}>
@@ -134,9 +148,9 @@ export function DiarioDeCampo() {
 
   return (
     <Pagina titulo="Diário de campo" comRecorte filtro={telaLarga && filtro} acao={telaLarga && doRecorte.length > 0 && novo}>
-      {!telaLarga && filtro}
+      {!telaLarga && fichas}
       <div className="flex flex-col gap-5">
-        {doRecorte.length > 0 && <Semana datas={doTipo.map((x) => x.data)} dia={dia} escolher={setDia} />}
+        {doRecorte.length > 0 && <Semana registros={doTipo} dia={dia} escolher={setDia} />}
         {aFazer.length > 0 && bloco("Para fazer", aFazer)}
         {[...new Set(visiveis.map((x) => x.data))].map((data) =>
           bloco(data >= hoje() ? "Hoje" : `${dataBR(data)}, ${quando(data)}`, visiveis.filter((x) => x.data === data))
@@ -157,6 +171,8 @@ export function DiarioDeCampo() {
   )
 }
 
+/** Unidades que fazem sentido por hectare. Hora e diária, não. */
+const POR_AREA = ["kg", "L", "sacos", "unidades"]
 const SEM_INSUMO: TipoDiario[] = ["chuva", "mao_de_obra"]
 const CATEGORIA_DO_TIPO: Partial<Record<TipoDiario, string>> = {
   plantio: "Sementes",
@@ -177,7 +193,16 @@ export function FormularioDiario({ id }: { id?: string }) {
   const opcoes = useOpcoes()
   const parametros = new URLSearchParams(location.search)
   const tipoInicial = (parametros.get("tipo") ?? "") as TipoDiario | ""
+  const { usuario } = useConta()
   const insumo = (iid: string) => d.insumos.find((i) => i.id === iid)
+  const talhao = (tid: string) => d.talhoes.find((t) => t.id === tid)
+  const unidadeDe = (l: Lido) => (l.quantidade == null ? null : (insumo(String(l.insumo_id))?.unidade ?? (l.tipo === "chuva" ? "mm" : (l.unidade as string | null))))
+  /** O que fica em cada talhão, com a quantidade dele. */
+  const porTalhao = (l: Lido) => {
+    const ids = [...new Set([String(l.talhao_id), ...lerVarios(l.outros)])]
+    const partes = repartir(l.quantidade as number | null, unidadeDe(l), l.por === "ha", ids.map((t) => talhao(t)?.area_ha ?? 0))
+    return ids.map((t, i) => ({ id: t, quantidade: partes[i] }))
+  }
 
   return (
     <TelaDeRegistro
@@ -187,6 +212,7 @@ export function FormularioDiario({ id }: { id?: string }) {
       genero="o"
       voltarPara="/diario"
       comFotos
+      topo={(v) => v.tipo === "defensivo" && v.data === hoje() && <SemaforoDePulverizacao fazenda={d.fazendas.find((f) => f.id === talhao(v.talhao_id)?.fazenda_id)} />}
       padrao={{
         tipo: tipoInicial,
         descricao: tipoInicial && TIPOS_DIARIO[tipoInicial],
@@ -194,6 +220,7 @@ export function FormularioDiario({ id }: { id?: string }) {
         data: hoje(),
         talhao_id: parametros.get("talhao") ?? opcoes.talhaoPadrao,
         safra_id: safra?.id ?? "",
+        por: "total",
         unidade: tipoInicial === "chuva" ? "mm" : (tipoInicial && UNIDADES_LIVRES[tipoInicial]?.[0]) || "",
       }}
       campos={(v) => {
@@ -207,21 +234,28 @@ export function FormularioDiario({ id }: { id?: string }) {
         const unidades: Opcao[] = [...new Set([...livres, ...(v.unidade ? [v.unidade] : [])])].map((u) => ({ valor: u, rotulo: u }))
         const irrigacao = tipo === "irrigacao" && !escolhido
         const rotuloIrrigacao = v.unidade === "horas" ? "Tempo de irrigação em horas" : v.unidade === "mm" ? "Água aplicada em mm" : "Quantidade de água"
+        const porArea = Boolean(escolhido) || POR_AREA.includes(v.unidade)
         const quantidade: Campo = {
-          nome: "quantidade", rotulo: chuva ? "Quanto choveu" : irrigacao ? rotuloIrrigacao : "Quantidade total usada", tipo: "numero", casas: 3, obrigatorio: Boolean(escolhido) || chuva,
-          unidade: escolhido?.unidade ?? (chuva ? "mm" : undefined), meia: true, ajuda: escolhido && "No talhão todo, não por hectare.",
+          nome: "quantidade", rotulo: chuva ? "Quanto choveu" : irrigacao ? rotuloIrrigacao : porArea && v.por === "ha" ? "Quantidade por hectare" : "Quantidade total usada", tipo: "numero", casas: 3, obrigatorio: Boolean(escolhido) || chuva,
+          unidade: escolhido?.unidade ?? (chuva ? "mm" : undefined), meia: true,
         }
+        const outros = id ? [] : opcoes.talhoes.filter((o) => o.valor !== v.talhao_id)
         return [
           { nome: "tipo", rotulo: "Atividade", tipo: "escolha", obrigatorio: true, opcoes: opcoesDe(TIPOS_DIARIO) },
           { nome: "situacao", rotulo: "Situação", tipo: "botoes", obrigatorio: true, opcoes: opcoesDe(SITUACOES_DIARIO), oculto: chuva },
           { nome: "data", rotulo: v.situacao === "planejada" ? "Para quando" : "Data", tipo: "data", obrigatorio: true, meia: true },
           { nome: "talhao_id", rotulo: "Talhão", tipo: "escolha", obrigatorio: true, opcoes: opcoes.talhoes, meia: true },
+          {
+            nome: "outros", rotulo: "Foi igual em outros talhões?", tipo: "varios", soNaTela: true, oculto: !v.talhao_id || !outros.length, opcoes: outros.map((o) => ({ ...o, rotulo: o.grupo ? `${o.rotulo}, ${o.grupo}` : o.rotulo })),
+            ajuda: "Cada talhão marcado ganha o próprio registro.",
+          },
           ...(chuva ? [quantidade] : []),
           { nome: "descricao", rotulo: "Descrição", tipo: "texto", obrigatorio: true },
           {
             nome: "insumo_id", rotulo: "Insumo usado", tipo: "escolha", opcoes: insumos, vazio: "Nenhum", oculto: SEM_INSUMO.includes(tipo) || !insumos.length,
             ajuda: escolhido && `Em estoque: ${quantia(estoque(d, escolhido.id).saldo, escolhido.unidade)}. O uso é descontado quando a atividade é feita.`,
           },
+          { nome: "por", rotulo: "Informar a quantidade", tipo: "botoes", soNaTela: true, opcoes: [{ valor: "total", rotulo: lerVarios(v.outros).length ? "Total dos talhões" : "No talhão todo" }, { valor: "ha", rotulo: "Por hectare" }], oculto: !porArea || chuva },
           ...(chuva ? [] : [quantidade]),
           { nome: "unidade", rotulo: "Unidade", tipo: "escolha", opcoes: unidades, oculto: Boolean(escolhido) || chuva, vazio: "Nenhuma", meia: true },
           { nome: "safra_id", rotulo: "Safra", tipo: "escolha", opcoes: opcoes.safras, vazio: "Fora de safra", oculto: !opcoes.safras.length },
@@ -244,11 +278,22 @@ export function FormularioDiario({ id }: { id?: string }) {
           : l.tipo === "chuva" ? "Esta data ainda não chegou."
           : 'Esta data ainda não chegou. Marque "Ainda vou fazer" ou mude a data.',
       })}
-      paraLinha={(l) => ({
-        ...l,
-        situacao: l.situacao ?? "feita",
-        unidade: l.quantidade == null ? null : (insumo(String(l.insumo_id))?.unidade ?? (l.tipo === "chuva" ? "mm" : l.unidade)),
-      })}
+      contas={(l) => {
+        const partes = porTalhao(l)
+        if (l.quantidade == null || !l.talhao_id || (partes.length === 1 && l.por !== "ha")) return []
+        return partes.map((x) => [`${talhao(x.id)?.nome}, ${numero(talhao(x.id)?.area_ha ?? 0)} ha`, quantia(x.quantidade!, unidadeDe(l))])
+      }}
+      paraLinha={(l) => ({ ...l, situacao: l.situacao ?? "feita", unidade: unidadeDe(l), quantidade: porTalhao({ ...l, outros: null })[0].quantidade })}
+      gravarNovo={(linha, fotos, lido) =>
+        salvarNovos(
+          porTalhao(lido).map((x, i) => ({
+            tabela: "diario",
+            linha: { ...linha, id: i ? novoId() : linha.id, talhao_id: x.id, quantidade: x.quantidade },
+            // Cada registro tem as próprias fotos: apagar um não tira a foto do outro.
+            novas: i ? fotos.map((f) => ({ ...f, caminho: caminhoNovo(usuario!.id) })) : fotos,
+          }))
+        )
+      }
     />
   )
 }

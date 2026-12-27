@@ -5,11 +5,14 @@ import { Lista, Vazio } from "@/components/lista"
 import { Pagina } from "@/components/pagina"
 import { TelaDeRegistro } from "@/components/registro"
 import { BotaoLink } from "@/components/botao-link"
-import { useDados } from "@/dados/armazem"
+import { salvarNovos, useDados } from "@/dados/armazem"
+import { novoId } from "@/dados/local"
 import { useOpcoes } from "@/dados/opcoes"
 import { useRecorte } from "@/dados/recorte"
 import { estagioAtual, filtrar, sementesPorMetro } from "@/dominio/calculos"
-import { dataBR, diasEntre, hoje, numero, paraCampo, plural } from "@/dominio/formato"
+import { dataBR, diaMes, diasEntre, hoje, numero, paraCampo, plural } from "@/dominio/formato"
+import { calendarioDoPlantio } from "@/dominio/campo"
+import { lerVarios } from "@/dominio/formulario"
 import type { Lido } from "@/dominio/formulario"
 import { colheitasDoPlantio } from "@/dominio/ligacoes"
 import { ESTAGIOS } from "@/dominio/listas"
@@ -53,6 +56,9 @@ export function Plantios() {
     </Pagina>
   )
 }
+
+/** Só o que ainda vai acontecer: lembrete com data passada nasceria atrasado. */
+const lembretes = (dataPlantio: unknown) => (/^20\d\d-\d\d-\d\d$/.test(String(dataPlantio)) ? calendarioDoPlantio(String(dataPlantio)).filter((t) => t.data >= hoje()) : [])
 
 export function FormularioPlantio({ id }: { id?: string }) {
   const d = useDados()
@@ -109,7 +115,22 @@ export function FormularioPlantio({ id }: { id?: string }) {
         area_plantada_ha: areaLivre(talhaoInicial, safra?.id),
         data_plantio: hoje(),
       }}
+      gravarNovo={(plantio, _fotos, lido) =>
+        salvarNovos([
+          { tabela: "plantios", linha: plantio },
+          ...lembretes(plantio.data_plantio)
+            .filter((t) => lerVarios(lido.calendario).includes(t.id))
+            .map((t) => ({
+              tabela: "diario" as const,
+              linha: {
+                id: novoId(), tipo: t.tipo, situacao: "planejada" as const, data: t.data, descricao: t.descricao, talhao_id: plantio.talhao_id, safra_id: plantio.safra_id,
+                insumo_id: null, quantidade: null, unidade: null, observacoes: null, fotos: [],
+              },
+            })),
+        ])
+      }
       campos={(v) => {
+        const calendario = id ? [] : lembretes(v.data_plantio)
         const resta = livre(v.talhao_id, v.safra_id)
         return [
           { nome: "safra_id", rotulo: "Safra", tipo: "escolha", obrigatorio: true, opcoes: opcoes.safras, meia: true },
@@ -125,6 +146,11 @@ export function FormularioPlantio({ id }: { id?: string }) {
           { nome: "adubacao", rotulo: "Adubação usada", tipo: "texto", secao: "Adubação", ajuda: "Por exemplo: NPK 08-28-16 no plantio. A adubação de cobertura vai no diário." },
           { nome: "fertilizante_kg_ha", rotulo: "Quantidade de fertilizante", tipo: "numero", unidade: "kg/ha", maximo: 99_999, comum: [0, 2_000] },
           { nome: "observacoes", rotulo: "Observações", tipo: "longo" },
+          {
+            nome: "calendario", rotulo: "Planejar no diário", tipo: "varios", soNaTela: true, oculto: !calendario.length, secao: "Próximas atividades",
+            opcoes: calendario.map((t) => ({ valor: t.id, rotulo: `${diaMes(t.data)}: ${t.descricao}` })),
+            ajuda: "Datas médias do ciclo do milho. No diário, você muda a data de cada uma.",
+          },
         ]
       }}
       aoMudar={(v, nome, antes) => {

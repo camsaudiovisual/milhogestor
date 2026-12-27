@@ -1,5 +1,5 @@
 """Testes do pacote web do APK. Rode npm run android:web antes de executar este arquivo."""
-from base import CEPEA, CONAB, RAIZ, executar, expect, ir, salvar, tocar, ver
+from base import CEPEA, CONAB, MUNICIPIOS, RAIZ, TEMPO, executar, expect, ir, salvar, tocar, ver
 from offline import escolher_foto
 
 
@@ -55,7 +55,7 @@ def TST_E2E_90(p):
     tocar(p, "Meus registros")
     ir(p, "/fazendas")
     ver(p, "Minha fazenda")
-    assert all(url.startswith((p.base + "/", CEPEA.rstrip("*"), CONAB)) and not any(t in url for t in ("/auth/", "/rest/", "/storage/", "/sw.js")) for url in consultadas), consultadas
+    assert all(url.startswith((p.base + "/", CEPEA.rstrip("*"), CONAB, TEMPO.rstrip("*"), MUNICIPIOS.rstrip("*"))) and not any(t in url for t in ("/auth/", "/rest/", "/storage/", "/sw.js")) for url in consultadas), consultadas
     assert not p.context.service_workers
 
 
@@ -101,6 +101,56 @@ def TST_E2E_92(p):
     ver(p, "Por onde quer começar?")
     tocar(p, "Meus registros")
     ver(p, "Fazenda dos Ipês")
+
+
+PONTE = """window.listas = JSON.parse(sessionStorage.listas ?? '[]')
+const avisar = (nome, detail) => setTimeout(() => dispatchEvent(new CustomEvent(nome, { detail })), 30)
+window.MilhoGestor = {
+  versao: () => '0.1.0', verificar() {}, salvar() {}, tema() {}, ocupado() {}, retorno: () => '',
+  avisos(json) { listas.push(json); sessionStorage.listas = JSON.stringify(listas) },
+  limparHistorico() { this.avisos('') },
+  pedirAvisos() { avisar('milho-avisos', window.liberado ? 'ok' : 'negado') },
+  ouvir() { avisar('milho-fala', window.fala) },
+}"""
+
+
+def TST_E2E_124(p):
+    """Avisos ligam só com a permissão do Android, seguem os registros e somem ao trocar de perfil. A voz usa a ponte."""
+    p.add_init_script(PONTE)
+    inicio(p, False)
+    ir(p, "/fazendas/nova")
+    salvar(p, nome="Minha", municipio="Ipu", uf="CE", area_total_ha=50)
+    ir(p, "/talhoes/novo")
+    salvar(p, nome="Sul", area_ha=8)
+    ultima = lambda: p.evaluate("listas.at(-1)")
+    ir(p, "/mais")
+    tocar(p, "Ligar avisos")
+    ver(p, "O Android não liberou os avisos.")
+    assert ultima() == ""
+    p.evaluate("window.liberado = true")
+    tocar(p, "Ligar avisos")
+    ver(p, "Desligar avisos")
+    assert ultima() == "[]"
+    ir(p, "/registrar")
+    p.evaluate("window.fala = { texto: 'amanhã vou passar herbicida no talhão Sul' }")
+    tocar(p, "Registrar por voz")
+    salvar(p)
+    p.wait_for_timeout(200)
+    [aviso] = p.evaluate("JSON.parse(listas.at(-1))")
+    assert aviso["titulo"] == "Para hoje" and "herbicida" in aviso["texto"] and "Sul" in aviso["texto"], aviso
+    ir(p, "/registrar")
+    p.evaluate("window.fala = { falha: true }")
+    tocar(p, "Registrar por voz")
+    ver(p, "Este celular não tem reconhecimento de voz.")
+    trocar(p)
+    assert ultima() == ""
+    tocar(p, "Explorar fazenda de exemplo")
+    ver(p, "Fazenda Santa Rita")
+    assert ultima() == ""
+    trocar(p)
+    tocar(p, "Meus registros")
+    ver(p, "Minha")
+    assert "herbicida" in ultima()
 
 
 if __name__ == "__main__":

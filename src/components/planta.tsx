@@ -2,7 +2,8 @@ import { cn } from "cn"
 import { Espiga } from "@/components/marca"
 import { aoAparecer } from "@/components/movimento"
 import { ESTAGIOS, ORDEM_ESTAGIOS } from "@/dominio/listas"
-import type { Estagio } from "@/dominio/tipos"
+import type { Acompanhamento, Estagio } from "@/dominio/tipos"
+import { Link } from "@/lib/rotas"
 
 const VERDE = "var(--folha)"
 const ESCURO = "var(--planta)"
@@ -57,23 +58,36 @@ export function PeDeMilho({ estagio, className }: { estagio: Estagio; className?
   )
 }
 
-/** Linha com os sete estágios, do nascimento à colheita. */
-export function TrilhaDaLavoura({ atual }: { atual: Estagio | null }) {
+/** Em tela estreita os sete não cabem com espaço para o dedo: a linha rola, já parada no estágio atual. */
+const centralizar = (li: HTMLElement | null) => {
+  const linha = li?.parentElement
+  if (linha) linha.scrollLeft = li.offsetLeft - (linha.clientWidth - li.offsetWidth) / 2
+}
+
+/** Linha com os sete estágios. Tocar em um abre o registro dele ou começa um novo. */
+export function TrilhaDaLavoura({ atual, plantioId, registros }: { atual: Estagio | null; plantioId: string; registros: Acompanhamento[] }) {
   const posicao = atual ? ORDEM_ESTAGIOS.indexOf(atual) : -1
   return (
-    <div>
-      <ol ref={aoAparecer} className="trilha grid grid-cols-7 gap-0.5">
-        {ORDEM_ESTAGIOS.map((e, i) => (
-          <li key={e} aria-current={i === posicao ? "step" : undefined} className="flex flex-col items-center">
-            <PeDeMilho estagio={e} className={cn("h-14 w-full max-w-10", i > posicao && "opacity-50 grayscale", i === posicao && "rounded-lg bg-milho-claro")} />
-            <span className={cn("mt-1.5 h-1.5 w-full rounded-full", i < posicao ? "bg-folha" : i === posicao ? "bg-primary" : "bg-muted")} />
-            <span className="sr-only">
-              {ESTAGIOS[e]}
-              {i < posicao ? ", concluído" : i === posicao ? ", estágio atual" : ", ainda não chegou"}
-            </span>
+    <ol ref={aoAparecer} className="trilha relative -mx-1 grid items-end overflow-x-auto px-1 [scrollbar-width:none]" style={{ gridTemplateColumns: ORDEM_ESTAGIOS.map((_, i) => `minmax(2.75rem,${i === posicao ? 1.4 : 1}fr)`).join(" ") }}>
+      {ORDEM_ESTAGIOS.map((e, i) => {
+        const registro = registros.reduce<Acompanhamento | null>((u, a) => (a.plantio_id === plantioId && a.estagio === e && (!u || a.data > u.data) ? a : u), null)
+        return (
+          <li key={e} ref={i === posicao ? centralizar : undefined} aria-current={i === posicao ? "step" : undefined}>
+            <Link para={registro ? `/lavoura/${registro.id}` : `/lavoura/novo?plantio=${plantioId}&estagio=${e}`} className="flex flex-col items-center rounded-lg pt-1 active:bg-secondary @5xl/app:hover:bg-secondary">
+              <PeDeMilho estagio={e} className={cn("w-full", i === posicao ? "h-20 rounded-lg bg-milho-claro" : "h-14", i > posicao && "opacity-50 grayscale")} />
+              <span aria-hidden="true" className="relative mt-1.5 grid h-5 w-full place-items-center">
+                <span className={cn("absolute inset-y-0 my-auto h-1 w-full", i <= posicao ? "bg-folha" : "bg-muted", i === 0 && "rounded-l-full", i === 6 && "rounded-r-full")} />
+                <span className={cn("relative rounded-full", i === posicao ? "size-4 bg-primary ring-3 ring-milho" : registro ? "size-2.5 bg-folha" : i < posicao ? "size-2.5 border-2 border-folha bg-card" : "size-2.5 border-2 border-input bg-card")} />
+              </span>
+              <span className="sr-only">
+                {ESTAGIOS[e]}
+                {i < posicao ? ", concluído" : i === posicao ? ", estágio atual" : ", ainda não chegou"}
+                {registro ? ". Ver registro" : ". Registrar"}
+              </span>
+            </Link>
           </li>
-        ))}
-      </ol>
-    </div>
+        )
+      })}
+    </ol>
   )
 }

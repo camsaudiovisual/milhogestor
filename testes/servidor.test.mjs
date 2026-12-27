@@ -9,7 +9,7 @@ import { CATEGORIAS_DESPESA } from "../src/dominio/listas.ts"
 import { abrirNuvem, armazenamento, codigoDoGoogle, SEGREDO, SERVIDOR, VOLTA } from "../scripts/nuvem-local.mjs"
 
 let nuvem, ana, beto, dadosDaAna
-const DO_PRODUTOR = ["fazendas", "talhoes", "safras", "plantios", "insumos", "diario", "despesas", "acompanhamentos", "colheitas"]
+const DO_PRODUTOR = ["fazendas", "talhoes", "safras", "plantios", "insumos", "diario", "despesas", "acompanhamentos", "colheitas", "vendas"]
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(5000)])
 
 const desafioDe = (v) => createHash("sha256").update(v).digest("base64url")
@@ -96,6 +96,7 @@ async function preencher(conta) {
   await inserir(conta, "despesas", { data: "2026-10-01", categoria: "adubacao", descricao: "Ureia", valor: 100, fazenda_id: f, safra_id: s, talhao_id: t, insumo_id: i, quantidade: 50 })
   await inserir(conta, "acompanhamentos", { plantio_id: p, estagio: "emergencia", data: "2026-10-08" })
   await inserir(conta, "colheitas", { safra_id: s, talhao_id: t, data: "2027-02-10", area_colhida_ha: 10, quantidade_kg: 90000 })
+  await inserir(conta, "vendas", { fazenda_id: f, safra_id: s, data: "2027-03-01", sacas: 500, preco_saca: 62 })
   assert.equal((await enviarFoto(conta, `${conta.id}/${randomUUID()}.jpg`)).status, 200)
   return { fazenda: f, talhao: t, safra: s, plantio: p, insumo: i }
 }
@@ -232,6 +233,11 @@ test("TST-SRV-07 valores impossíveis são recusados", async () => {
     ["despesas", { data: "2026-10-01", categoria: "lazer", descricao: "X", valor: 1, fazenda_id: f, safra_id: safra }],
     ["despesas", { data: "2026-10-01", categoria: null, descricao: "X", valor: 1, fazenda_id: f, safra_id: safra }],
     ["despesas", { data: "2026-10-01", descricao: "X", valor: 1, fazenda_id: f, safra_id: safra }],
+    ...[{ pago: 1 }, { pago: null }, { vencimento: "2026-02-30" }, { sacas: 0 }, { fotos: Array(7).fill("a") }].map((x) =>
+      ["despesas", { data: "2026-10-01", categoria: "outras", descricao: "X", valor: 1, fazenda_id: f, safra_id: safra, ...x }]),
+    ...[{ sacas: 0 }, { preco_saca: 0 }, { preco_saca: null }, { situacao: "doada" }, { data: "2026-02-30" }].map((x) =>
+      ["vendas", { fazenda_id: f, safra_id: safra, data: "2027-03-01", sacas: 1, preco_saca: 60, ...x }]),
+    ["acompanhamentos", { plantio_id: dadosDaAna.plantio, estagio: "vegetativo", data: "2026-10-20", outras_ocorrencias: ["seca"] }],
   ]
   for (const [tabela, linha] of casos) {
     const r = await gravar(ana, tabela, { id: randomUUID(), ...linha })
@@ -303,6 +309,7 @@ test("TST-SRV-11 nenhuma ligação aponta para registro de outra conta", async (
     despesas: { data: "2026-10-01", categoria: "adubacao", descricao: "X", valor: 1, fazenda_id: dela.fazenda, safra_id: dela.safra, insumo_id: dela.insumo },
     acompanhamentos: { plantio_id: dela.plantio, estagio: "vegetativo", data: "2026-10-20" },
     colheitas: { safra_id: dela.safra, talhao_id: dela.talhao, data: "2027-02-10", area_colhida_ha: 1, quantidade_kg: 0, encerrada: true },
+    vendas: { fazenda_id: dela.fazenda, safra_id: dela.safra, data: "2027-03-01", sacas: 1, preco_saca: 60 },
   }
   for (const [tabela, linha] of Object.entries(novas)) {
     await inserir(dora, tabela, linha)
@@ -439,19 +446,69 @@ test("TST-SRV-20 conta criada antes das categorias novas mantém as despesas e a
   sql("insert into fazendas (id, nome, municipio, uf, area_total_ha, criado_em, atualizado_em) values (?, 'A', 'B', 'CE', 1, ?, ?)", f, d, d)
   sql("insert into talhoes (id, fazenda_id, nome, area_ha, criado_em, atualizado_em) values (?, ?, 'T', 1, ?, ?)", t, f, d, d)
   sql("insert into safras (id, epoca, ano_agricola, criado_em, atualizado_em) values (?, 'verao', '2026/2027', ?, ?)", s, d, d)
+  const COLUNAS = "id, data, categoria, descricao, valor, fazenda_id, safra_id, talhao_id, insumo_id, quantidade, fornecedor, observacoes, criado_em, atualizado_em"
   const gravar = (categoria, talhao) =>
-    sql("insert into despesas values (?, '2026-10-01', ?, 'Frete', 10.5, ?, ?, ?, null, 2, 'Zé', 'obs', ?, ?)", randomUUID(), categoria, f, s, talhao, d, d)
+    sql(`insert into despesas (${COLUNAS}) values (?, '2026-10-01', ?, 'Frete', 10.5, ?, ?, ?, null, 2, 'Zé', 'obs', ?, ?)`, randomUUID(), categoria, f, s, talhao, d, d)
   gravar("fretes", t)
   gravar("outras", null)
   assert.throws(() => gravar("colheita", t), /CHECK/)
   const antes = sql("select * from despesas order by id")
+  assert.equal(antes.length, 2)
   new Conta({ storage }, {})
-  assert.deepEqual(sql("select * from despesas order by id"), antes)
+  assert.deepEqual(sql("select * from despesas order by id").map((l) => ({ ...l })), antes.map((l) => ({ ...l, fotos: "[]", pago: 1, vencimento: null, sacas: null })))
   assert.equal(sql("select versao from esquema")[0].versao, PASSOS.length)
   gravar("colheita", t)
   assert.throws(() => gravar("colheita", randomUUID()), /FOREIGN KEY/)
   new Conta({ storage }, {})
   assert.equal(sql("select * from despesas").length, 3)
+})
+
+test("TST-SRV-21 o resumo das tabelas muda a cada gravação, correção e exclusão, e só na tabela mexida", async () => {
+  const rui = await entrar("rui@exemplo.com")
+  const carimbos = async () => {
+    const r = await chamar(rui, "POST", "/rest/v1/rpc/carimbos", {})
+    assert.equal(r.status, 200)
+    return r.corpo
+  }
+  const mudaram = async (acao) => {
+    const antes = await carimbos()
+    await acao()
+    const depois = await carimbos()
+    return Object.keys(depois).filter((t) => depois[t] !== antes[t])
+  }
+  const esperar = () => new Promise((ok) => setTimeout(ok, 5)) // a data do servidor tem milésimos
+  assert.deepEqual(Object.keys(await carimbos()).sort(), ["perfis", ...DO_PRODUTOR].sort())
+  assert.deepEqual(await mudaram(() => {}), [])
+  let a, b
+  assert.deepEqual(await mudaram(async () => void (a = await inserir(rui, "fazendas", fazenda()))), ["fazendas"])
+  await inserir(rui, "fazendas", fazenda())
+  await esperar()
+  assert.deepEqual(await mudaram(() => mudar(rui, "fazendas", a, { nome: "Outra" })), ["fazendas"])
+  // Apagar uma e criar outra mantém o total: a troca ainda aparece.
+  assert.deepEqual(await mudaram(async () => { await apagar(rui, "fazendas", a); b = await inserir(rui, "fazendas", fazenda()) }), ["fazendas"])
+  assert.deepEqual(await mudaram(() => apagar(rui, "fazendas", b)), ["fazendas"])
+  assert.equal((await chamar(null, "POST", "/rest/v1/rpc/carimbos", {})).status, 401)
+})
+
+test("TST-SRV-22 contas a pagar, vendas e ocorrências extras vão e voltam iguais", async () => {
+  const iza = await entrar("iza@exemplo.com")
+  const { fazenda: f, safra, plantio } = await preencher(iza)
+  const foto = `${iza.id}/${randomUUID()}.jpg`
+  const casos = {
+    despesas: { data: "2026-10-01", categoria: "outras", descricao: "X", valor: 6200, fazenda_id: f, safra_id: safra, pago: false, vencimento: "2027-03-30", sacas: 100.5, fotos: [foto] },
+    vendas: { fazenda_id: f, safra_id: safra, data: "2026-11-01", situacao: "contrato", sacas: 1000, preco_saca: 61.5, comprador: "Cerealista", observacoes: null },
+    acompanhamentos: { plantio_id: plantio, estagio: "vegetativo", data: "2026-10-20", ocorrencia: "praga", outras_ocorrencias: ["vento", "daninhas"] },
+  }
+  for (const [tabela, linha] of Object.entries(casos)) {
+    const id = await inserir(iza, tabela, linha)
+    const voltou = (await ler(iza, tabela)).find((l) => l.id === id)
+    for (const [c, v] of Object.entries(linha)) assert.deepEqual(voltou[c], v, `${tabela}.${c}`)
+  }
+  // Versão anterior do app: não manda as colunas novas, e o que já estava lá continua.
+  const [conta] = (await ler(iza, "despesas")).filter((d) => !d.pago)
+  await gravar(iza, "despesas", { id: conta.id, data: "2026-10-02", categoria: "outras", descricao: "Y", valor: 6200, fazenda_id: f, safra_id: safra })
+  const depois = (await ler(iza, "despesas")).find((d) => d.id === conta.id)
+  assert.deepEqual([depois.descricao, depois.pago, depois.vencimento, depois.fotos], ["Y", false, "2027-03-30", [foto]])
 })
 
 // Por último: quebra a lista central.

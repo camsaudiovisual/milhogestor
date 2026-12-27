@@ -4,9 +4,9 @@ import { Camera01Icon, Cancel01Icon, Image01Icon } from "@hugeicons/core-free-ic
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldError, FieldTitle } from "@/components/ui/field"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { caminhoNovo, reduzirFoto, useFoto } from "@/dados/fotos"
+import { Fotos } from "@/components/visor"
+import { caminhoNovo, reduzirFoto } from "@/dados/fotos"
 import { fotoJpeg, MAXIMO_DE_FOTOS } from "@/dados/local"
 import { useConta } from "@/dados/conta"
 
@@ -20,13 +20,6 @@ function Previa({ bytes, className }: { bytes: ArrayBuffer; className: string })
     return () => URL.revokeObjectURL(url)
   }, [bytes])
   return <img ref={montar} alt="" className={cn("object-cover", className)} />
-}
-
-export function Foto({ caminho, className }: { caminho: string; className?: string }) {
-  const url = useFoto(caminho)
-  if (url === null) return <Skeleton className={className} />
-  if (!url) return <span className={cn("grid place-items-center bg-muted p-2 text-center text-sm text-muted-foreground", className)}>Foto ainda não chegou neste aparelho</span>
-  return <img src={url} alt="" className={cn("object-cover", className)} />
 }
 
 /** Fotos já guardadas mais as que acabaram de ser escolhidas, que só são gravadas junto com o registro. */
@@ -75,19 +68,20 @@ export function CampoFotos({
   const miniatura = (chave: string, conteudo: React.ReactNode, tirar: () => void) => (
     <li key={chave} className="relative">
       {conteudo}
-      <Button type="button" variant="secondary" size="icon-sm" className="absolute -top-2 -right-2 ring-2 ring-card" aria-label="Remover foto" disabled={abrindo} onClick={tirar}>
+      <Button type="button" variant="secondary" size="icon-sm" className="absolute -top-2 -right-2 z-20 ring-2 ring-card" aria-label="Remover foto" disabled={abrindo} onClick={tirar}>
         <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2.5} aria-hidden="true" />
       </Button>
     </li>
   )
   const quadro = "aspect-square w-full rounded-xl"
+  const abrir = (c: string) => <div className="*:w-full"><Fotos caminhos={[c]} texto="" className={quadro} /></div>
 
   return (
     <Field data-invalid={erro ? true : undefined}>
       <FieldTitle className="text-base">Fotos</FieldTitle>
       {total > 0 && (
         <ul className="grid grid-cols-3 gap-4 pt-2 pr-2 @min-[40rem]/app:grid-cols-4">
-          {guardadas.map((c) => miniatura(c, <Foto caminho={c} className={quadro} />, () => aoMudar(guardadas.filter((x) => x !== c), novas)))}
+          {guardadas.map((c) => miniatura(c, abrir(c), () => aoMudar(guardadas.filter((x) => x !== c), novas)))}
           {novas.map((f) =>
             miniatura(f.caminho, <Previa bytes={f.bytes} className={quadro} />, () => aoMudar(guardadas, novas.filter((x) => x !== f)))
           )}

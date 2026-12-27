@@ -4,11 +4,12 @@ import { abrirArmazem, comTrava, fecharArmazem, lerEstado, sincronizar } from ".
 import { apagarBanco } from "./local"
 import { EXEMPLO, perfilLocal, PESSOAL } from "./android"
 import { ANDROID, SEM_CONTA } from "@/lib/android"
+import { fecharTempo } from "./tempo"
 import { enderecoDe, navegar } from "@/lib/rotas"
 import { comGoogle, supabase } from "./supabase"
 
 /** Muda quando o texto da tela de privacidade mudar; fica gravada junto do aceite. */
-export const VERSAO_DOS_TERMOS = "2026-12-26.3"
+export const VERSAO_DOS_TERMOS = "2026-12-27"
 
 type Usuario = { id: string; email: string }
 type Conta = {
@@ -211,6 +212,7 @@ export async function trocarSenha(senha: string) {
 
 /** Apaga deste aparelho os registros, as fotos e os rascunhos de uma conta. */
 async function limparAparelho(userId: string) {
+  fecharTempo()
   Object.keys(localStorage)
     .filter((k) => k === "milhogestor-recorte" || k.includes(userId))
     .forEach((k) => localStorage.removeItem(k))

@@ -107,8 +107,8 @@ const Ou = () => comGoogle && (
 
 export function InicioSemConta() {
   useTelaLivre(true)
-  function abrir(exemplo: boolean) {
-    navegar("/", true)
+  function abrir(exemplo: boolean, rota = "/") {
+    navegar(rota, true)
     abrirPerfilLocal(exemplo)
   }
   const titulo = comGoogle ? "Entre na sua conta" : "Por onde quer começar?"
@@ -119,7 +119,7 @@ export function InicioSemConta() {
   const exemplo = <Button size="lg" variant={comGoogle ? "secondary" : "default"} onClick={() => abrir(true)}>Explorar fazenda de exemplo</Button>
   const registros = <Button size="lg" variant={comGoogle ? "secondary" : "outline"} onClick={() => abrir(false)}>Meus registros</Button>
   if (!ANDROID) return (
-    <Apresentacao google={comGoogle}>
+    <Apresentacao google={comGoogle} comecar={(valores) => abrir(false, `/comecar?${new URLSearchParams(valores)}`)}>
       <div className="opcoes-entrada">
         <BotaoGoogle />
         {exemplo}

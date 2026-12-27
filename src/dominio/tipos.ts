@@ -143,6 +143,12 @@ export type Despesa = {
   quantidade: number | null
   fornecedor: string | null
   observacoes: string | null
+  /** false = conta a pagar. O gasto entra no custo da safra dos dois jeitos. */
+  pago: boolean
+  vencimento: string | null
+  /** Combinada em sacas de milho (troca). O valor em reais continua valendo nas contas. */
+  sacas: number | null
+  fotos: string[]
 }
 
 export type Acompanhamento = {
@@ -151,6 +157,8 @@ export type Acompanhamento = {
   estagio: Estagio
   data: string
   ocorrencia: Ocorrencia | null
+  /** As que vieram junto da principal, que continua em ocorrencia para as versões anteriores do app. */
+  outras_ocorrencias: Ocorrencia[]
   observacoes: string | null
   fotos: string[]
 }
@@ -165,6 +173,20 @@ export type Colheita = {
   peso_saca_kg: number
   preco_saca: number | null
   encerrada: boolean
+  observacoes: string | null
+  fotos: string[]
+}
+
+/** Milho vendido depois da colheita, ou antes dela por contrato. O vendido na própria colheita fica em Colheita.preco_saca. */
+export type Venda = {
+  id: string
+  fazenda_id: string
+  safra_id: string
+  data: string
+  situacao: "contrato" | "entregue"
+  sacas: number
+  preco_saca: number
+  comprador: string | null
   observacoes: string | null
 }
 
@@ -204,6 +226,7 @@ export type Dados = {
   despesas: Despesa[]
   acompanhamentos: Acompanhamento[]
   colheitas: Colheita[]
+  vendas: Venda[]
   planos: Plano[]
   assinaturas: Assinatura[]
   pagamentos: Pagamento[]

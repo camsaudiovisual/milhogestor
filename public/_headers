@@ -2,7 +2,7 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: same-origin
-  Permissions-Policy: geolocation=(), microphone=()
+  Permissions-Policy: geolocation=(self), microphone=(self)
 
 /sw.js
   Cache-Control: no-cache

@@ -35,12 +35,13 @@ async function preencher(userId) {
     await inserir(tx, "despesas", { data: "2026-10-01", categoria: "adubacao", descricao: "Ureia", valor: 100, fazenda_id: f.id, safra_id: s, talhao_id: t.id, insumo_id: i, quantidade: 50 })
     await inserir(tx, "acompanhamentos", { plantio_id: p, estagio: "emergencia", data: "2026-10-08" })
     await inserir(tx, "colheitas", { safra_id: s, talhao_id: t.id, data: "2027-02-10", area_colhida_ha: 10, quantidade_kg: 90000 })
+    await inserir(tx, "vendas", { fazenda_id: f.id, safra_id: s, data: "2027-03-01", sacas: 500, preco_saca: 62 })
     await guardarFoto(tx, `${userId}/${randomUUID()}.jpg`)
   })
   return { fazenda: f.id, talhao: t.id, safra: s, plantio: p, insumo: i }
 }
 
-const DO_PRODUTOR = ["fazendas", "talhoes", "safras", "plantios", "insumos", "diario", "despesas", "acompanhamentos", "colheitas"]
+const DO_PRODUTOR = ["fazendas", "talhoes", "safras", "plantios", "insumos", "diario", "despesas", "acompanhamentos", "colheitas", "vendas"]
 let dadosDaAna
 
 before(async () => {
@@ -54,7 +55,7 @@ test("TST-DB-01 toda tabela pública tem RLS ligado e alguma regra", async () =>
   const { rows } = await db.query(`
     select c.relname, c.relrowsecurity as rls, (select count(*)::int from pg_policy p where p.polrelid = c.oid) as regras
     from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'`)
-  assert.equal(rows.length, 13)
+  assert.equal(rows.length, 14)
   for (const t of rows) assert.ok(t.rls && t.regras > 0, `${t.relname} sem proteção`)
 })
 
@@ -252,6 +253,7 @@ test("TST-DB-14 nenhum registro aponta para dados de outra conta", async () => {
     despesas: { data: "2026-10-01", categoria: "adubacao", descricao: "X", valor: 1, fazenda_id: dela.fazenda, safra_id: dela.safra, insumo_id: dela.insumo }, // sem talhão: gasto da fazenda toda
     acompanhamentos: { plantio_id: dela.plantio, estagio: "vegetativo", data: "2026-10-20" },
     colheitas: { safra_id: dela.safra, talhao_id: dela.talhao, data: "2027-02-10", area_colhida_ha: 1, quantidade_kg: 1 },
+    vendas: { fazenda_id: dela.fazenda, safra_id: dela.safra, data: "2027-03-01", sacas: 1, preco_saca: 60 },
   }
   for (const [tabela, linha] of Object.entries(novas)) {
     await comoUsuario(db, dora, (tx) => inserir(tx, tabela, linha))
@@ -260,4 +262,33 @@ test("TST-DB-14 nenhum registro aponta para dados de outra conta", async () => {
       await assert.rejects(comoUsuario(db, dora, (tx) => inserir(tx, tabela, invasora)), /foreign key/, `${tabela}.${coluna}`)
     }
   }
+})
+
+test("TST-DB-18 o resumo das tabelas é só da própria conta e muda com cada mudança", async () => {
+  const rui = await criarUsuario("rui@exemplo.com")
+  const carimbos = () => comoUsuario(db, rui, async (tx) => (await tx.query("select public.carimbos() as c")).rows[0].c)
+  const vazio = await carimbos()
+  assert.deepEqual(Object.keys(vazio).sort(), ["perfis", ...DO_PRODUTOR].sort())
+  for (const t of DO_PRODUTOR) assert.match(vazio[t], /^0/, `${t} contou linha de outra conta`)
+  await comoUsuario(db, rui, (tx) => inserir(tx, "fazendas", fazenda()))
+  const comUma = await carimbos()
+  assert.notEqual(comUma.fazendas, vazio.fazendas)
+  assert.equal(comUma.safras, vazio.safras)
+  await comoUsuario(db, rui, (tx) => tx.query("update fazendas set nome = 'Outra'"))
+  assert.notEqual((await carimbos()).fazendas, comUma.fazendas)
+  await assert.rejects(comoUsuario(db, null, (tx) => tx.query("select public.carimbos()")), /permission denied/)
+})
+
+test("TST-DB-19 conta a pagar, venda e ocorrências extras seguem as mesmas regras do servidor", async () => {
+  const { fazenda: fazenda_id, safra: safra_id, plantio: plantio_id } = dadosDaAna
+  const despesa = { data: "2026-10-01", categoria: "outras", descricao: "X", valor: 1, fazenda_id, safra_id }
+  const venda = { fazenda_id, safra_id, data: "2027-03-01", sacas: 1, preco_saca: 60 }
+  const casos = [
+    ["despesas", { ...despesa, sacas: 0 }], ["despesas", { ...despesa, fotos: Array(7).fill("a") }],
+    ["vendas", { ...venda, sacas: 0 }], ["vendas", { ...venda, preco_saca: 0 }], ["vendas", { ...venda, situacao: "doada" }],
+    ["acompanhamentos", { plantio_id, estagio: "vegetativo", data: "2026-10-20", outras_ocorrencias: ["seca"] }],
+  ]
+  for (const [tabela, linha] of casos) await assert.rejects(comoUsuario(db, ana, (tx) => inserir(tx, tabela, linha)), /check constraint/, JSON.stringify(linha))
+  const { rows } = await db.query("select pago from despesas where user_id = $1", [ana])
+  assert.ok(rows.every((l) => l.pago === true), "despesa antiga continua paga")
 })

@@ -34,6 +34,8 @@ export const TIPOS_DIARIO = {
   maquinas: "Máquinas e equipamentos",
 }
 
+export const SITUACOES_VENDA = { entregue: "Já entreguei", contrato: "Contrato, entrego depois" }
+
 export const SITUACOES_DIARIO = { feita: "Já foi feita", planejada: "Ainda vou fazer" }
 
 export const CATEGORIAS_INSUMO = {
@@ -79,6 +81,17 @@ export const ESTAGIOS = {
   enchimento: "Enchimento de grãos",
   maturacao: "Maturação",
   colheita: "Colheita",
+}
+
+/** Siglas que o agrônomo usa para cada fase. */
+export const SIGLAS_ESTAGIOS: Record<Estagio, string> = {
+  emergencia: "VE",
+  vegetativo: "V1 a V18",
+  florescimento: "VT e R1",
+  espigas: "R1 e R2",
+  enchimento: "R3 a R5",
+  maturacao: "R6",
+  colheita: "Depois do R6",
 }
 
 export const ORDEM_ESTAGIOS = Object.keys(ESTAGIOS) as Estagio[]

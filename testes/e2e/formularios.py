@@ -236,12 +236,18 @@ def TST_E2E_36(p):
         print(f"   {o_que}: {gasto:.2f} s", flush=True)
         assert gasto < limite, (o_que, gasto)
 
+    def filtrar(rotulo, filtro):
+        # No celular, o diário filtra por botões lado a lado.
+        if rotulo == "Tipo de registro":
+            return p.get_by_role("group", name=rotulo).get_by_role("button", name=filtro).click()
+        p.get_by_label(rotulo, exact=True).select_option(filtro)
+
     for lista, rotulo, filtro, novo, valores in [
-        ("/diario", "Tipo de registro", "irrigacao", "/diario/novo", dict(tipo="irrigacao")),
+        ("/diario", "Tipo de registro", "Irrigação", "/diario/novo", dict(tipo="irrigacao")),
         ("/financeiro", "Categoria", "fretes", "/despesas/nova", dict(categoria="fretes", valor="21")),
     ]:
         rapido("abrir " + lista, lambda: (ir(p, lista), ver(p, re.compile("^Linha "))))
-        rapido("filtrar", lambda: (p.get_by_label(rotulo, exact=True).select_option(filtro), p.get_by_text("Linha 0", exact=True).first.wait_for()))
+        rapido("filtrar", lambda: (filtrar(rotulo, filtro), p.get_by_text("Linha 0", exact=True).first.wait_for()))
         ir(p, novo)
         preencher(p, **valores, descricao="Registro extra")
         rapido("salvar", lambda: (tocar(p, "Salvar"), p.get_by_text("Registro extra", exact=True).first.wait_for()))

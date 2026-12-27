@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react"
 import { isAuthRetryableFetchError } from "@supabase/supabase-js"
 import type { Dados } from "@/dominio/tipos"
 import { lerMeusRegistros, marcarLevados, perfilLocal, PESSOAL, prepararAparelho } from "./android"
-import { abrirBanco, ConflitoDeRegistro, fim, fotoJpeg, GRAVAVEIS, MAXIMO_DE_FOTOS, novoId, pedido, TABELAS } from "./local"
+import { abrirBanco, comPadroes, ConflitoDeRegistro, fim, fotoJpeg, GRAVAVEIS, MAXIMO_DE_FOTOS, novoId, pedido, TABELAS } from "./local"
 import type { FotoLocal, Gravavel, Linha, Pendente } from "./local"
 import { supabase } from "./supabase"
 
@@ -113,7 +113,7 @@ async function recarregar(a: Aberto, comDados = true) {
   ])
   if (atual !== a) return
   definir({
-    dados: comDados ? (Object.fromEntries(tabelas.map((t, i) => [t, linhas[i]])) as unknown as Dados) : estado.dados,
+    dados: comDados ? (Object.fromEntries(tabelas.map((t, i) => [t, comPadroes(t, linhas[i] as never[])])) as unknown as Dados) : estado.dados,
     pendentes,
     fotosPendentes: enviar + apagar,
     atualizadoEm: atualizadoEm ?? null,
@@ -216,14 +216,37 @@ export async function salvar<T extends Gravavel>(tabela: T, linha: Linha<T>, { n
   await depoisDeGravar(a)
 }
 
-/** Regrava registros inteiros, por cima do que houver no aparelho e no servidor. */
-export async function restaurar(mudancas: Mudanca[], usuario: string) {
+/** Grava vários registros novos de uma vez: entram todos ou nenhum. */
+export async function salvarNovos(registros: (Mudanca & { novas?: Fotos["novas"] })[]) {
+  const a = exigirAberto()
+  const local = perfilLocal(a.userId)
+  await gravar(a, [...new Set(registros.map((r) => r.tabela))], (tx) => {
+    for (const { tabela, linha, novas = [] } of registros) {
+      if (novas.length > MAXIMO_DE_FOTOS) throw new ConflitoDeRegistro(`O registro já atingiu o limite de ${MAXIMO_DE_FOTOS} fotos. Remova uma foto para salvar.`)
+      const p = pendente(tabela, linha.id, "salvar", { novo: true, campos: [] })
+      tx.objectStore(tabela).put(novas.length ? { ...linha, fotos: novas.map((f) => f.caminho) } : linha)
+      if (!local) tx.objectStore("pendentes").put(p)
+      for (const { caminho, bytes } of novas)
+        tx.objectStore("fotos").put({ caminho, blob: bytes, ...(local ? { situacao: "local" } : { situacao: "enviar", dono: p.chave }) } satisfies FotoLocal)
+    }
+  })
+  await depoisDeGravar(a)
+}
+
+/** Regrava registros inteiros, por cima do que houver no aparelho e no servidor. Só entra foto que algum registro usa. */
+export async function restaurar(mudancas: Mudanca[], usuario: string, fotos = new Map<string, ArrayBuffer>()) {
   const a = exigirAberto()
   if (usuario !== a.userId) throw new Error("Este backup é de outra conta.")
+  const local = perfilLocal(a.userId)
   await gravar(a, GRAVAVEIS, (tx) => {
     for (const { tabela, linha } of mudancas) {
       tx.objectStore(tabela).put(linha)
-      if (!perfilLocal(a.userId)) tx.objectStore("pendentes").put(pendente(tabela, linha.id, "salvar"))
+      const p = pendente(tabela, linha.id, "salvar")
+      if (!local) tx.objectStore("pendentes").put(p)
+      for (const caminho of (linha as { fotos?: string[] }).fotos ?? []) {
+        const bytes = caminho.startsWith(`${a.userId}/`) ? fotos.get(caminho) : undefined
+        if (bytes) tx.objectStore("fotos").put({ caminho, blob: bytes, ...(local ? { situacao: "local" } : { situacao: "enviar", dono: p.chave }) } satisfies FotoLocal)
+      }
     }
   })
   await depoisDeGravar(a)
@@ -416,7 +439,7 @@ async function enviarFila(a: Aberto) {
   }
 }
 
-const LOJAS_DAS_FOTOS = ["fotos", "pendentes", "diario", "acompanhamentos"]
+const LOJAS_DAS_FOTOS = ["fotos", "pendentes", "diario", "acompanhamentos", "despesas", "colheitas"]
 
 /** Uma foto que falta enviar ou tirar do servidor, e o registro dela: se ainda a usa e se tem mudança esperando envio. */
 async function fotoComRegistro(tx: IDBTransaction, caminho: string) {
@@ -472,10 +495,23 @@ async function enviarFotos(a: Aberto) {
 
 const PAGINA = 1000 // limite padrão de linhas por resposta do Supabase
 
+type Carimbos = Partial<Record<string, string>>
+
+/** Baixa só as tabelas que mudaram desde a última vez, e cada uma inteira: assim o que foi apagado em outro aparelho também some. */
 async function baixar(a: Aberto) {
-  // shortcut: baixa tudo a cada vez, trocar por busca pelo atualizado_em quando houver contas com dezenas de milhares de linhas
+  // Lido antes das tabelas: se algo mudar no meio, o carimbo guardado fica velho e a próxima vez baixa de novo.
+  const resposta = await supabase.rpc("carimbos")
+  // Servidor sem essa função, ou resposta estranha: baixa tudo, como antes.
+  const carimbos: Carimbos = resposta.error || typeof resposta.data !== "object" ? {} : (resposta.data ?? {})
+  const inicio = a.db.transaction(["meta", "pendentes"])
+  const [guardados, filaAntes] = await Promise.all([
+    pedido<Carimbos | undefined>(inicio.objectStore("meta").get("carimbos")),
+    pedido<Pendente[]>(inicio.objectStore("pendentes").getAll()),
+  ])
+  const iguais = new Set(TABELAS.filter((t) => carimbos[t] && carimbos[t] === guardados?.[t] && !filaAntes.some((p) => p.tabela === t && p.desfazer)))
   const recebidas = await Promise.all(
     TABELAS.map(async (t) => {
+      if (iguais.has(t)) return null
       const linhas: { id: string }[] = []
       for (;;) {
         const r = await supabase.from(t).select("*").order("id").range(linhas.length, linhas.length + PAGINA - 1)
@@ -489,6 +525,8 @@ async function baixar(a: Aberto) {
   const tx = a.db.transaction([...TABELAS, "pendentes", "meta"], "readwrite")
   const naFila = new Map<string, Pendente>()
   for (const p of await pedido<Pendente[]>(tx.objectStore("pendentes").getAll())) {
+    // A pessoa descartou durante o recebimento: esta tabela só volta ao que está no servidor na próxima vez.
+    if (p.desfazer && iguais.has(p.tabela)) continue
     if (p.desfazer) tx.objectStore("pendentes").delete(p.chave)
     else naFila.set(p.chave, p)
   }
@@ -497,8 +535,10 @@ async function baixar(a: Aberto) {
   const salvar = [...naFila.values()].filter((p) => p.acao === "salvar")
   const locais = await Promise.all(salvar.map((p) => pedido<Colunas>(tx.objectStore(p.tabela).get(p.id))))
   for (const [i, t] of TABELAS.entries()) {
+    const novas = recebidas[i]
+    if (!novas) continue
     const loja = tx.objectStore(t)
-    const linhas = new Map(recebidas[i].map((l) => [l.id, l]))
+    const linhas = new Map(novas.map((l) => [l.id, l]))
     for (const p of naFila.values()) if (p.tabela === t && p.acao === "apagar") linhas.delete(p.id)
     // O que está na fila de envio vale mais do que a cópia do servidor.
     for (const [j, p] of salvar.entries()) {
@@ -510,6 +550,7 @@ async function baixar(a: Aberto) {
     for (const linha of linhas.values()) loja.put(linha)
   }
   tx.objectStore("meta").put(new Date().toISOString(), "atualizadoEm")
+  tx.objectStore("meta").put(carimbos, "carimbos")
   await fim(tx)
 }
 

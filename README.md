@@ -14,7 +14,7 @@ Na apresentação, escolha **Ver como funciona** para acompanhar 15 segundos da 
 
 1. No celular com Android 8 ou superior e Android System WebView atualizado, baixe e abra o APK. Se necessário, permita que o navegador instale esse arquivo. Você pode revogar essa permissão depois.
 2. O app abre na tela de login. Para usar sem conta, toque em **Explorar fazenda de exemplo** para conhecer a Fazenda Santa Rita. Para começar com uma lavoura vazia, use **Meus registros**. Quem entrou com o Google vai direto para o início. Alterne em **Mais > Trocar de perfil**.
-3. O APK funciona sem computador, login ou internet. Esses dois perfis ficam somente no celular e qualquer pessoa com acesso ao app pode abri-los. Use dados fictícios. Em **Meu perfil**, salve o backup em um local seguro. Ele contém os registros, sem fotos, e pode ser restaurado no mesmo tipo de perfil em outro Android.
+3. O APK funciona sem computador, login ou internet. Esses dois perfis ficam somente no celular e qualquer pessoa com acesso ao app pode abri-los. Use dados fictícios. Em **Meu perfil**, salve o backup em um local seguro. Ele contém os registros, com ou sem as fotos, e pode ser restaurado no mesmo tipo de perfil em outro Android.
 4. As atualizações entram sozinhas. Na primeira, toque em **Permitir** e autorize o MilhoGestor a instalar as próprias versões. Depois, o app baixa a versão nova ao abrir com internet e instala quando você sai dele. Antes do Android 12, e em alguns celulares, o sistema ainda pede uma confirmação. Para procurar na hora, use **Mais > Dados e atualizações > Verificar atualização**. **Não desinstale a versão anterior**. Desinstalar ou limpar os dados do app apaga os perfis e as fotos.
 
 Cada envio para a branch `main` inicia os [testes e a publicação do APK e do site](https://github.com/camsaudiovisual/milhogestor/actions/workflows/android.yml). O link de download acima sempre aponta para a última versão publicada. Consulte o [guia de compilação e assinatura](docs/android.md).
@@ -50,7 +50,7 @@ python -X utf8 testes/e2e/amostra.py http://localhost:4173
 2. Em **Registrar**, escolha uma operação. Dá para planejar atividades, anexar até seis fotos por registro do diário ou estágio e marcar tarefas como feitas.
 3. Confira o envio pelo ícone de nuvem. Aguarde "Tudo enviado" antes de sair da conta ou limpar os dados do navegador.
 4. Em **Mais**, consulte os custos, a colheita e os relatórios. No computador, use o menu lateral. Os sete PDFs respeitam os filtros escolhidos.
-5. Em **Meu perfil**, baixe o backup JSON. Ao restaurar na mesma conta, confirme a substituição dos registros presentes no arquivo. Os demais permanecem. O arquivo não contém as fotos nem as credenciais de acesso.
+5. Em **Meu perfil**, baixe o backup, em JSON só com os registros ou em ZIP com as fotos. Ao restaurar na mesma conta, confirme a substituição dos registros presentes no arquivo. Os demais permanecem. O arquivo não contém as credenciais de acesso.
 
 ### No Android, pelo mesmo Wi-Fi
 
@@ -71,7 +71,7 @@ As partes 1 e 2 são da versão completa, com e-mail e senha. O APK e o site de 
 ### 1. Banco e login, no Supabase
 
 1. Crie um projeto vazio no [Supabase](https://supabase.com). Para o teste no Brasil, prefira a região de São Paulo, se disponível.
-2. No SQL Editor, execute uma vez a [migração inicial](supabase/migrations/0001_inicial.sql), depois a [segunda](supabase/migrations/0002_entrar_com_google.sql) e a [terceira](supabase/migrations/0003_categorias_de_despesa.sql). A primeira cria as tabelas, as regras de acesso e o armazenamento privado das fotos.
+2. No SQL Editor, execute uma vez a [migração inicial](supabase/migrations/0001_inicial.sql), depois a [segunda](supabase/migrations/0002_entrar_com_google.sql), a [terceira](supabase/migrations/0003_categorias_de_despesa.sql) e a [quarta](supabase/migrations/0004_vendas_e_contas.sql). Ao atualizar um projeto existente, rode as que faltam e o `wrangler deploy` do servidor antes de publicar o app. A primeira cria as tabelas, as regras de acesso e o armazenamento privado das fotos.
 3. Em **Connect** ou [Integrations > Data API](https://supabase.com/docs/guides/api/creating-routes), copie a URL do projeto. Mantenha a API ativa para o esquema `public` e o [limite de linhas por resposta](https://supabase.com/docs/reference/python/select) em pelo menos 1.000 para a paginação do app.
 4. Copie a [chave publicável](https://supabase.com/docs/guides/getting-started/api-keys) em **Project Settings > API Keys**. Somente a chave `sb_publishable_...` deve ir para o aplicativo.
 5. Configure [SMTP próprio](https://supabase.com/docs/guides/auth/auth-smtp) para entregar mensagens a produtores fora da equipe. Depois, traduza os [modelos de confirmação e recuperação de senha](https://supabase.com/docs/guides/auth/auth-email-templates).

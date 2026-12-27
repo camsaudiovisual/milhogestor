@@ -35,6 +35,8 @@
   --color-milho: var(--milho);
   --color-milho-claro: var(--milho-claro);
   --color-terra: var(--terra);
+  --color-agua: var(--agua);
+  --color-pendente: var(--pendente);
   --color-mata: var(--mata);
   --color-tinta: var(--tinta);
   --color-titulo: var(--titulo);
@@ -59,6 +61,8 @@
   --milho-claro: #fff6d9;
   --tinta: #112c20; /* texto sobre o amarelo, igual nos dois temas */
   --terra: #8a4b14; /* gastos nos gráficos */
+  --agua: #1d6fb8; /* chuva nos gráficos */
+  --pendente: #a15c00; /* falta enviar */
   --planta: #075b25; /* folhas escuras dos desenhos */
   --titulo: var(--mata);
 
@@ -95,6 +99,8 @@
   --folha: #4cc57a;
   --milho-claro: #3a2f0f;
   --terra: #d99155;
+  --agua: #6bb2ee;
+  --pendente: #ffc928;
   --planta: #2fae60;
   --titulo: #ecf6ef;
 
@@ -120,6 +126,35 @@
   --sombra-botao: inset 0 -2px 0 #0000003d, 0 2px 5px #00000055;
   --sombra-papel: 0 0 0 1px #ffffff0f;
   --sombra-barra: 0 6px 24px #00000080, 0 0 0 1px #ffffff1a;
+}
+
+/* Para ler com o sol batendo na tela: fundo branco, texto quase preto e contornos marcados. */
+.sol {
+  --folha: #00662b;
+  --milho-claro: #ffe9a3;
+  --terra: #5f2f06;
+  --agua: #0b4a85;
+  --pendente: #6b3d00;
+  --planta: #00301a;
+  --mata: #00301a;
+  --verde-escuro: #003f1d;
+  --titulo: #000000;
+
+  --background: #ffffff;
+  --foreground: #000000;
+  --secondary: #cfe8d6;
+  --muted: #d9e0db;
+  --muted-foreground: #1c2a21;
+  --destructive: #8f0d04;
+  --border: #6a7a70;
+  --input: #000000;
+  --ring: #00662b;
+  --sombra-papel: 0 0 0 1.5px #24352b;
+  --sombra-barra: 0 0 0 1.5px #24352b;
+
+  body {
+    font-weight: 500;
+  }
 }
 
 @layer base {
@@ -191,6 +226,14 @@ body:has(.aviso-entrada) [data-slot="toast-viewport"] {
   content: "";
   position: absolute;
   inset: 50% auto -50% calc(1rem - 1px);
+  width: 2px;
+  background: var(--border);
+}
+
+.linha-do-tempo li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 calc(1.125rem - 1px);
   width: 2px;
   background: var(--border);
 }
@@ -275,7 +318,14 @@ body:has(.aviso-entrada) [data-slot="toast-viewport"] {
   color: #ffc9b9;
 }
 
+.gastos-safra {
+  grid-column: 1 / -1;
+}
+
 @container (min-width: 31rem) {
+  .gastos-safra {
+    grid-column: auto;
+  }
   .indicadores {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     row-gap: 1.25rem;

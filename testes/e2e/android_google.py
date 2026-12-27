@@ -26,7 +26,7 @@ def preparar(p):
     """Põe no lugar a ponte que o MainActivity.java oferece."""
     preparar_rede(p)
     p.add_init_script("""window.MilhoGestor = {
-      versao: () => '0.1.0', verificar() {}, limparHistorico() {}, salvar() {}, tema() {}, ocupado() {},
+      versao: () => '0.1.0', verificar() {}, limparHistorico() {}, salvar() {}, tema() {}, ocupado() {}, avisos() {},
       entrar(url) { window.aberto = url },
       retorno() { const v = sessionStorage.volta ?? ''; delete sessionStorage.volta; return v },
     }""")

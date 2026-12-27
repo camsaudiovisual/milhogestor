@@ -133,4 +133,4 @@ jobs:
           fi
           gh release create "$tag" MilhoGestor.apk MilhoGestor.apk.sha256 -R "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "MilhoGestor $tag para Android" --latest \
-            --notes "Baixe **MilhoGestor.apk** e abra o arquivo. Da versão 0.1.10 em diante, o app se atualiza sozinho. Não desinstale a versão anterior. Android 8 ou superior com WebView atualizado. Os perfis sem conta ficam só no celular. O backup do perfil não inclui fotos."
+            --notes "Baixe **MilhoGestor.apk** e abra o arquivo. Da versão 0.1.10 em diante, o app se atualiza sozinho. Não desinstale a versão anterior. Android 8 ou superior com WebView atualizado. Os perfis sem conta ficam só no celular. Em Meu perfil, você pode baixar um backup com as fotos."

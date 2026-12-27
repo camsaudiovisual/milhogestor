@@ -12,6 +12,7 @@ export const GRAVAVEIS = [
   "despesas",
   "acompanhamentos",
   "colheitas",
+  "vendas",
 ] as const
 export const TABELAS = [...GRAVAVEIS, "planos", "assinaturas", "pagamentos"] as const
 
@@ -44,6 +45,17 @@ export type Pendente = {
 export type FotoLocal = { caminho: string; blob: ArrayBuffer | Blob | null; situacao: "enviar" | "enviada" | "apagar" | "local"; dono?: string }
 export const fotoJpeg = (dados: ArrayBuffer | Blob) => new Blob([dados], { type: "image/jpeg" })
 export const MAXIMO_DE_FOTOS = 6
+
+/** Colunas criadas depois. Registros antigos, do aparelho ou de um backup, não têm e valem isto. */
+const PADROES: { [T in Gravavel]?: Partial<Linha<T>> } = {
+  despesas: { pago: true, vencimento: null, sacas: null, fotos: [] },
+  acompanhamentos: { outras_ocorrencias: [] },
+  colheitas: { fotos: [] },
+}
+export const comPadroes = <T extends Tabela>(tabela: T, linhas: Linha<T>[]): Linha<T>[] => {
+  const padrao = PADROES[tabela as Gravavel]
+  return padrao ? linhas.map((l) => ({ ...padrao, ...l })) : linhas
+}
 export class ConflitoDeRegistro extends Error {}
 
 const nomeDoBanco = (userId: string) => `milhogestor-${userId}`
@@ -63,10 +75,12 @@ export const fim = (tx: IDBTransaction) =>
   })
 
 export async function abrirBanco(userId: string) {
-  const abertura = indexedDB.open(nomeDoBanco(userId), 1)
+  const abertura = indexedDB.open(nomeDoBanco(userId), 2)
   abertura.onupgradeneeded = () => {
     const db = abertura.result
-    for (const t of TABELAS) db.createObjectStore(t, { keyPath: "id" })
+    // Quem já usava o app ganha só as tabelas que faltam. Nada do que está guardado é mexido.
+    for (const t of TABELAS) if (!db.objectStoreNames.contains(t)) db.createObjectStore(t, { keyPath: "id" })
+    if (db.objectStoreNames.contains("meta")) return
     db.createObjectStore("pendentes", { keyPath: "chave" })
     db.createObjectStore("fotos", { keyPath: "caminho" }).createIndex("situacao", "situacao")
     db.createObjectStore("meta")

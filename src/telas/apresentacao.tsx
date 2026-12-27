@@ -2,9 +2,10 @@ import { useState } from "react"
 import type { ReactNode } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Add01Icon, ArrowUp01Icon, Download04Icon, PlayCircleIcon } from "@hugeicons/core-free-icons"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { dividir } from "@/dominio/calculos"
-import { dinheiro, lerNumero } from "@/dominio/formato"
+import { dinheiro, lerNumero, porcento } from "@/dominio/formato"
 import { Marca } from "@/components/marca"
 import { Paisagem } from "@/components/paisagem"
 import { acompanharRolagem } from "@/components/rolagem"
@@ -14,12 +15,15 @@ import { Link, enderecoDe } from "@/lib/rotas"
 import "./apresentacao.css"
 
 /** Simulação isolada dos perfis e da safra aberta. */
-export function Simulador() {
+export function Simulador({ comecar }: { /** Abre o cadastro com os valores simulados. */ comecar?: (valores: { gastos: string; preco: string }) => void }) {
   const [gastos, mudarGastos] = useState("228.910,00")
   const [sacas, mudarSacas] = useState("14.650")
+  const [preco, mudarPreco] = useState("62,00")
   const valor = lerNumero(gastos)
   const producao = lerNumero(sacas)
   const custo = valor != null && producao != null ? dividir(valor, producao) : null
+  const venda = lerNumero(preco)
+  const receita = custo != null && venda != null && venda > 0 ? producao! * venda : null
   return (
     <section id="simulador" className="simulador" ref={acompanharRolagem}>
       <div>
@@ -38,6 +42,10 @@ export function Simulador() {
           Sacas previstas
           <Input inputMode="decimal" value={sacas} onChange={(e) => mudarSacas(e.target.value)} />
         </label>
+        <label className="preco-simulado">
+          Preço da saca (R$)
+          <Input inputMode="decimal" value={preco} onChange={(e) => mudarPreco(e.target.value)} />
+        </label>
         <output aria-label="Simulação do custo por saca">
           {valor == null || !Number.isFinite(valor) || valor < 0 ? (
             "Informe os gastos em reais, a partir de zero."
@@ -46,9 +54,21 @@ export function Simulador() {
           ) : (
             <>
               <strong key={dinheiro(custo)}>{dinheiro(custo)}</strong> por saca
+              {receita != null && Number.isFinite(receita) ? (
+                <span className="lucro-simulado">
+                  {receita < valor ? "Prejuízo" : "Lucro"} de {dinheiro(Math.abs(receita - valor))}, margem de {porcento((receita - valor) / receita)}
+                </span>
+              ) : (
+                <span className="lucro-simulado">Informe o preço da saca para ver o lucro.</span>
+              )}
             </>
           )}
         </output>
+        {comecar && (
+          <Button size="lg" className="comecar-safra" onClick={() => comecar({ gastos: valor != null && valor > 0 ? gastos : "", preco: receita != null ? preco : "" })}>
+            Começar com essa safra
+          </Button>
+        )}
       </div>
     </section>
   )
@@ -68,7 +88,7 @@ function Duvida({ titulo, children }: { titulo: string; children: ReactNode }) {
   )
 }
 
-export function Apresentacao({ google, children }: { google: boolean; children: ReactNode }) {
+export function Apresentacao({ google, comecar, children }: { google: boolean; comecar: Parameters<typeof Simulador>[0]["comecar"]; children: ReactNode }) {
   const [exibicao, recomecar] = useState(0)
   return (
     <main className="acesso apresentacao">
@@ -112,7 +132,7 @@ export function Apresentacao({ google, children }: { google: boolean; children: 
         <Paisagem />
       </div>
       <Vitrine key={exibicao} />
-      <Simulador />
+      <Simulador comecar={comecar} />
       <section id="duvidas" className="duvidas" ref={acompanharRolagem}>
         <div className="colheita">
           <img src={enderecoDe("/fotos/colheitadeira.webp")} alt="" loading="lazy" />
@@ -130,8 +150,8 @@ export function Apresentacao({ google, children }: { google: boolean; children: 
           </Duvida>
           <Duvida titulo="Onde ficam meus registros?">
             {google && "Ao entrar com o Google, você cria ou acessa sua conta e pode abrir os registros em outro aparelho. "}
-            Em “Meus registros”, os dados ficam só neste navegador. Limpar os dados do site apaga os registros. Salve um backup em Meu perfil. As
-            fotos ficam fora do backup.
+            Em “Meus registros”, os dados ficam só neste navegador. Limpar os dados do site apaga os registros. Salve um backup em Meu perfil,
+            com ou sem as fotos.
           </Duvida>
           <Duvida titulo="Preciso instalar o aplicativo?">
             Você pode usar o navegador no computador e no celular. No Android, também pode{" "}

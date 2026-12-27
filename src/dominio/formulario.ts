@@ -2,13 +2,13 @@ import { lerNumero, numero } from "./formato.ts"
 
 /** Tudo o que está nos campos da tela é texto. A conversão acontece só ao salvar. */
 export type Valores = Record<string, string>
-export type Lido = Record<string, string | number | boolean | null>
-export type Opcao = { valor: string; rotulo: string; grupo?: string }
+export type Lido = Record<string, string | number | boolean | null | string[]>
+export type Opcao = { valor: string; rotulo: string; grupo?: string; /** Segunda linha do botão. */ detalhe?: string }
 
 export type Campo = {
   nome: string
   rotulo: string
-  tipo: "texto" | "longo" | "numero" | "inteiro" | "data" | "escolha" | "botoes" | "marcar"
+  tipo: "texto" | "longo" | "numero" | "inteiro" | "data" | "escolha" | "botoes" | "marcar" | "varios"
   obrigatorio?: boolean
   opcoes?: Opcao[]
   /** Aparece dentro do campo: ha, kg, R$. */
@@ -20,6 +20,8 @@ export type Campo = {
   ajuda?: string
   /** Botões abaixo do campo que o preenchem com um valor já conhecido. */
   prontos?: { rotulo: string; valor: string }[]
+  /** Ajuda a preencher, mas não é uma coluna do banco. */
+  soNaTela?: boolean
   /** Fora da tela, e gravado em branco. */
   oculto?: boolean
   /** O número precisa ser maior que zero. */
@@ -85,6 +87,9 @@ export function lerCampos(campos: Campo[], valores: Valores) {
   }
   return { lido, erros }
 }
+
+/** Os campos do tipo "varios" guardam os valores marcados separados por vírgula. */
+export const lerVarios = (texto: unknown) => (texto ? String(texto).split(",") : [])
 
 /** Opções de uma lista fixa (valor do banco -> nome na tela). */
 export const opcoesDe = (lista: Record<string, string>): Opcao[] =>

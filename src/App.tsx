@@ -12,7 +12,10 @@ import { navegar, useEndereco } from "@/lib/rotas"
 import { AceitarTermos, Cadastro, Entrar, InicioSemConta, NovaSenha, RecuperarSenha, SemConfiguracao } from "@/telas/acesso"
 import { SEM_CONTA } from "@/lib/android"
 import { Colheitas, FormularioColheita } from "@/telas/colheitas"
-import { Alertas, Envio, Mais, Perfil, Plano, Privacidade } from "@/telas/conta"
+import { Chuva } from "@/telas/chuva"
+import { TempoDaFazenda } from "@/telas/tempo"
+import { Comecar } from "@/telas/comecar"
+import { Alertas, Envio, Mais, Novidades, Perfil, Plano, Privacidade } from "@/telas/conta"
 import { DiarioDeCampo, FormularioDiario } from "@/telas/diario"
 import { DetalheDoTalhao, Fazendas, FormularioFazenda, FormularioTalhao } from "@/telas/fazendas"
 import { Financeiro, FormularioDespesa } from "@/telas/financeiro"
@@ -22,6 +25,7 @@ import { Painel } from "@/telas/painel"
 import { FormularioPlantio, Plantios } from "@/telas/plantios"
 import { Registrar } from "@/telas/registrar"
 import { FormularioSafra, Safras } from "@/telas/safras"
+import { FormularioVenda, Vendas } from "@/telas/vendas"
 
 const Relatorios = lazy(() => import("@/telas/relatorios"))
 
@@ -37,16 +41,21 @@ const PRINCIPAIS: Record<string, Tela> = {
   "/plantios": () => <Plantios />,
   "/lavoura": () => <Lavoura />,
   "/colheitas": () => <Colheitas />,
+  "/chuva": () => <Chuva />,
+  "/tempo": () => <TempoDaFazenda />,
+  "/vendas": () => <Vendas />,
   "/insumos": () => <Insumos />,
   "/relatorios": () => <Relatorios />,
   "/alertas": () => <Alertas />,
   "/envio": () => <Envio />,
+  "/novidades": () => <Novidades />,
   "/plano": () => <Plano />,
   "/talhoes/:id": (id) => <DetalheDoTalhao id={id!} />,
 }
 /** Telas com botão de salvar, sem a barra de baixo. */
 const FORMULARIOS: Record<string, Tela> = {
   "/perfil": () => <Perfil />,
+  "/comecar": () => <Comecar />,
   "/fazendas/nova": () => <FormularioFazenda />,
   "/fazendas/:id": (id) => <FormularioFazenda id={id} />,
   "/talhoes/novo": () => <FormularioTalhao />,
@@ -61,6 +70,8 @@ const FORMULARIOS: Record<string, Tela> = {
   "/lavoura/:id": (id) => <FormularioAcompanhamento id={id} />,
   "/colheitas/nova": () => <FormularioColheita />,
   "/colheitas/:id": (id) => <FormularioColheita id={id} />,
+  "/vendas/nova": () => <FormularioVenda />,
+  "/vendas/:id": (id) => <FormularioVenda id={id} />,
   "/insumos/novo": () => <FormularioInsumo />,
   "/insumos/:id": (id) => <FormularioInsumo id={id} />,
   "/despesas/nova": () => <FormularioDespesa />,

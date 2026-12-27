@@ -43,7 +43,10 @@ Os pedidos de tirar o sublinhado, mostrar o celular na mão de um homem no campo
 | Painel | Custo por saca com acesso ao Financeiro e percentual da área colhida | Manter o custo apenas no Financeiro ou recolher os seis indicadores | O painel responde à pergunta da entrada e preserva os números da safra para comparação. |
 | Prioridade no celular | Alertas graves e atalhos antes do resultado | Mostrar três alertas sempre ou colocar os atalhos depois dos indicadores | O produtor vê o aviso urgente e alcança os quatro registros frequentes sem percorrer todo o painel. |
 | Registrar | Busca sem acentos, atalhos compactos e contexto de fazenda e safra | Só grade de ícones ou ação para repetir o último registro | A busca ajuda com texto ampliado. Repetir um lançamento poderia duplicar dados ou usar o talhão errado. |
-| Cabeçalho | Preservar tema, sincronização e sino, retirando a espiga em larguras pequenas | Mover os controles para Mais | A fazenda ganha espaço e o estado do envio continua acessível no campo. |
+| Cabeçalho | Sincronização e sino no celular, com a aparência em Mais. O computador mantém o botão de tema | Manter os três controles no topo do celular | A aparência muda pouco. O nome da fazenda ganha espaço, e a nuvem usa cor para mostrar o que falta enviar. |
+| Sol forte | Terceira aparência, com fundo branco e texto quase preto | Aumentar o contraste do tema claro para todos | Quem lê ao sol escolhe, e o tema claro conserva as cores da marca. |
+| Previsão do tempo | Cartão no painel com o agora e tela com dez dias em barras na mesma escala | Tabela por hora ou mapa de chuva | O produtor compara os dias e vê a janela para pulverizar sem ler números soltos. |
+| Voz | Preenche o formulário e para ali | Salvar direto da fala | Um talhão ou valor mal entendido é corrigido antes de entrar na conta. |
 | Texto do app | Manter Figtree nos formulários, botões internos e indicadores | Trocar toda a interface por DM Sans | A largura dos números e os alvos de toque já estavam validados com texto ampliado. |
 
 ## Referências consultadas

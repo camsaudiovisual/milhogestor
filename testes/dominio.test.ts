@@ -24,7 +24,7 @@ import type { Colheita, Dados, Despesa, Diario, Plantio } from "../src/dominio/t
 
 const vazio: Dados = {
   perfis: [], fazendas: [], talhoes: [], safras: [], insumos: [], plantios: [], diario: [],
-  despesas: [], acompanhamentos: [], colheitas: [], planos: [], assinaturas: [], pagamentos: [],
+  despesas: [], acompanhamentos: [], colheitas: [], vendas: [], planos: [], assinaturas: [], pagamentos: [],
 }
 
 const plantio = (x: Partial<Plantio>): Plantio => ({
@@ -33,11 +33,11 @@ const plantio = (x: Partial<Plantio>): Plantio => ({
 })
 const despesa = (x: Partial<Despesa>): Despesa => ({
   id: "d", data: "2026-10-01", categoria: "outras", descricao: "Gasto", valor: 1, fazenda_id: "f1", safra_id: "s1", talhao_id: null,
-  insumo_id: null, quantidade: null, fornecedor: null, observacoes: null, ...x,
+  insumo_id: null, quantidade: null, fornecedor: null, observacoes: null, pago: true, vencimento: null, sacas: null, fotos: [], ...x,
 })
 const colheita = (x: Partial<Colheita>): Colheita => ({
   id: "c", safra_id: "s1", talhao_id: "t1", data: "2027-02-10", area_colhida_ha: 10, quantidade_kg: 60, peso_saca_kg: 60, preco_saca: null,
-  encerrada: false, observacoes: null, ...x,
+  encerrada: false, observacoes: null, fotos: [], ...x,
 })
 const diario = (x: Partial<Diario>): Diario => ({
   id: "a", tipo: "tratos", situacao: "feita", data: "2026-11-01", talhao_id: "t1", safra_id: "s1", descricao: "Capina", insumo_id: null,

@@ -8,11 +8,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { dataBR, diaMes, diasEntre, dinheiro, dinheiroCurto, somarDias } from "@/dominio/formato"
 import { useLargura } from "@/lib/hooks"
 
-export type Barra = { chave: string; rotulo: string; valor: number; texto: string; detalhe?: string }
+export type Barra = { chave: string; rotulo: string; valor: number; texto: string; detalhe?: string; /** Linha de apoio abaixo da barra. */ nota?: string; /** Parte do valor, desenhada mais clara no fim da barra. */ rateio?: number }
 
-/** Barras deitadas com o valor escrito em cada uma. A linha de referência marca a média. */
-export function Barras({ itens, media, cor = "bg-folha" }: { itens: Barra[]; media?: { valor: number; texto: string }; cor?: string }) {
-  const maximo = Math.max(...itens.map((i) => i.valor), media?.valor ?? 0)
+type Referencia = { valor: number; texto: string; tracejada?: boolean }
+
+/** Barras deitadas com o valor escrito em cada uma. As linhas de referência marcam a média e o ponto de equilíbrio. */
+export function Barras({ itens, referencias = [], cor = "bg-folha" }: { itens: Barra[]; referencias?: Referencia[]; cor?: string }) {
+  const maximo = Math.max(...itens.map((i) => i.valor), ...referencias.map((r) => r.valor)) || 1
   const largura = (v: number) => `${(v / maximo) * 100}%`
   return (
     <div>
@@ -27,17 +29,26 @@ export function Barras({ itens, media, cor = "bg-folha" }: { itens: Barra[]; med
               </span>
             </div>
             <div className="relative mt-2 h-3.5 rounded-full bg-muted">
-              <div className={cn("barra-dados h-full origin-left rounded-full", cor)} style={{ width: largura(i.valor) }} />
-              {media && <span className="absolute -inset-y-1 w-0.5 bg-foreground" style={{ left: `calc(${largura(media.valor)} - 1px)` }} />}
+              <div className={cn("barra-dados flex h-full origin-left justify-end overflow-hidden rounded-full", cor)} style={{ width: largura(i.valor) }}>
+                {!!i.rateio && <span className="h-full border-l-2 border-card bg-card/55" style={{ width: `${(i.rateio / i.valor) * 100}%` }} />}
+              </div>
+              {referencias.map((r) => (
+                <span key={r.texto} className={cn("absolute -inset-y-1 border-l-2 border-foreground", r.tracejada && "border-dashed border-destructive")} style={{ left: `calc(${largura(r.valor)} - 1px)` }} />
+              ))}
             </div>
+            {i.nota && <p className="mt-1.5 leading-snug text-muted-foreground">{i.nota}</p>}
           </li>
         ))}
       </ul>
-      {media && (
-        <p className="mt-4 flex items-center gap-2 text-muted-foreground">
-          <span className="h-4 w-0.5 bg-foreground" aria-hidden="true" />
-          {media.texto}
-        </p>
+      {referencias.length > 0 && (
+        <ul className="mt-4 flex flex-col gap-1 text-muted-foreground">
+          {referencias.map((r) => (
+            <li key={r.texto} className="flex items-center gap-2">
+              <span className={cn("h-4 border-l-2 border-foreground", r.tracejada && "border-dashed border-destructive")} aria-hidden="true" />
+              {r.texto}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   )
@@ -75,7 +86,7 @@ const ALTURA = 206
 const M = { topo: 12, direita: 8, baixo: 12, esquerda: 6 }
 
 /** Gastos e vendas acumulados na safra. Tocar, passar o mouse ou usar as setas mostra o valor do dia. */
-export function GraficoAcumulado({ pontos }: { pontos: { data: string; gastos: number; vendas: number }[] }) {
+export function GraficoAcumulado({ pontos, previsto }: { pontos: { data: string; gastos: number; vendas: number }[]; /** Receita prevista para a safra toda, em linha tracejada. */ previsto?: number | null }) {
   const [ref, largura] = useLargura()
   const id = useId()
   const [foco, setFoco] = useState<number | null>(null)
@@ -83,7 +94,7 @@ export function GraficoAcumulado({ pontos }: { pontos: { data: string; gastos: n
   const primeiro = pontos[0]
   const temVendas = ultimo.vendas > 0
   const series = temVendas ? SERIES : SERIES.slice(0, 1)
-  const eixo = marcas(Math.max(ultimo.gastos, ultimo.vendas))
+  const eixo = marcas(Math.max(ultimo.gastos, ultimo.vendas, previsto ?? 0))
   const topo = eixo[eixo.length - 1]
   const dias = Math.max(1, diasEntre(primeiro.data, ultimo.data))
   const x = (data: string) => M.esquerda + (diasEntre(primeiro.data, data) / dias) * (largura - M.esquerda - M.direita)
@@ -107,13 +118,22 @@ export function GraficoAcumulado({ pontos }: { pontos: { data: string; gastos: n
       <ul className="mb-3 flex flex-wrap gap-x-6 gap-y-1">
         {series.map((s) => (
           <li key={s.nome} className="min-w-0">
-            <span className={temVendas ? "flex items-center gap-2" : "sr-only"}>
+            <span className={temVendas || previsto ? "flex items-center gap-2" : "sr-only"}>
               <span className={cn("h-1 w-5 rounded-full", s.marca)} aria-hidden="true" />
               {s.nome}
             </span>
             <span className="block text-2xl leading-tight font-bold tracking-tight wrap-anywhere tabular-nums">{dinheiro((selecionado ?? ultimo)[s.campo])}</span>
           </li>
         ))}
+        {previsto && (
+          <li className="min-w-0">
+            <span className="flex items-center gap-2">
+              <span className="w-5 border-t-2 border-dashed border-primary" aria-hidden="true" />
+              Receita prevista
+            </span>
+            <span className="block text-2xl leading-tight font-bold tracking-tight wrap-anywhere tabular-nums">{dinheiro(previsto)}</span>
+          </li>
+        )}
         <li className="w-full text-muted-foreground">até {dataBR((selecionado ?? ultimo).data)}</li>
       </ul>
       {/* Os rótulos acompanham o tamanho da letra. O SVG recebe só a largura restante. */}
@@ -141,6 +161,7 @@ export function GraficoAcumulado({ pontos }: { pontos: { data: string; gastos: n
               {eixo.map((v) => (
                 <line key={v} x1={M.esquerda} x2={largura - M.direita} y1={y(v)} y2={y(v)} className={v ? "stroke-border" : "stroke-input"} />
               ))}
+              {previsto && <line x1={M.esquerda} x2={largura - M.direita} y1={y(previsto)} y2={y(previsto)} strokeWidth="2" strokeDasharray="6 5" className="stroke-primary" />}
               {selecionado && <line x1={x(selecionado.data)} x2={x(selecionado.data)} y1={M.topo} y2={ALTURA - M.baixo} className="stroke-input" />}
               {series.map((s) => {
                 // O acumulado só muda no dia do lançamento: a linha anda na horizontal e sobe de uma vez.

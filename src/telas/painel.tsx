@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Alert02Icon, ArrowRight01Icon, CheckmarkCircle02Icon, Coins01Icon, InformationCircleIcon } from "@hugeicons/core-free-icons"
+import { Alert02Icon, ArrowRight01Icon, CheckmarkCircle02Icon, Coins01Icon, InformationCircleIcon, WhatsappIcon } from "@hugeicons/core-free-icons"
 import { cn } from "cn"
 import { Barras, GraficoAcumulado, Segmentos } from "@/components/graficos"
 import { ICONES_DIARIO } from "@/components/icones-diario"
@@ -11,17 +11,19 @@ import { TrilhaDaLavoura } from "@/components/planta"
 import { Button } from "@/components/ui/button"
 import { BotaoLink } from "@/components/botao-link"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { enviarPeloWhatsApp, marcarComoFeita } from "@/dados/acoes"
 import { useDados } from "@/dados/armazem"
 import { useRecorte } from "@/dados/recorte"
 import { alertas, estagioAtual, evolucao, filtrar, gastosPorCategoria, proximasAtividades, resumo } from "@/dominio/calculos"
 import type { Alerta } from "@/dominio/calculos"
 import { atraso, diaMes, dinheiro, numero, plural, porcento, quando } from "@/dominio/formato"
+import { textoDoResumo } from "@/dominio/envios"
 import { CATEGORIAS_DESPESA, ESTAGIOS } from "@/dominio/listas"
 import type { TipoDiario } from "@/dominio/tipos"
 import { useTelaLarga } from "@/lib/hooks"
 import { enderecoDe, Link } from "@/lib/rotas"
-import { marcarComoFeita } from "./diario"
-import { FaltaParaEstimar, Resultado, Valor } from "./financeiro"
+import { CartaoDoTempo } from "./tempo"
+import { FaltaParaEstimar, receitaPrevista, Resultado, Valor } from "./financeiro"
 
 function Secao({ titulo, rota, verTudo, className, children }: { titulo: string; rota?: string; verTudo?: string; className?: string; children: ReactNode }) {
   return (
@@ -93,6 +95,11 @@ function PrimeirosPassos() {
           <CardTitle className="text-xl">Comece por aqui</CardTitle>
           <span className="text-sm font-semibold text-primary">{passos.filter((p) => p.feito).length} de {passos.length} concluídos</span>
         </div>
+        {!d.fazendas.length && (
+          <BotaoLink para="/comecar" variant="secondary" className="mt-3 w-full">
+            Cadastrar tudo em uma tela
+          </BotaoLink>
+        )}
         <ol className="passos mt-3">
           {passos.map((p, i) => (
             <li key={p.rota} aria-current={i === atual ? "step" : undefined} className="relative flex min-h-12 items-center gap-3 py-1 leading-snug @5xl/app:min-h-16 @5xl/app:py-2">
@@ -131,11 +138,11 @@ const ATALHOS: { tipo: TipoDiario; nome: string }[] = [
 ]
 
 /** Um número do resumo da safra, com o nome em cima. */
-function Indicador({ nome, valor, unidade, complemento }: { nome: string; valor: string; unidade?: string; complemento?: string }) {
+function Indicador({ nome, valor, unidade, complemento, className }: { nome: string; valor: string; unidade?: string; complemento?: string; className?: string }) {
   return (
-    <div className="min-w-0">
+    <div className={cn("flex min-w-0 flex-col justify-between", className)}>
       <dt className="text-[0.9375rem] leading-tight text-muted-foreground">{nome}</dt>
-      <dd className="mt-1 text-xl leading-tight font-bold tracking-tight break-words tabular-nums @5xl/app:text-2xl">
+      <dd className="mt-1 text-2xl leading-tight font-bold tracking-tight break-words tabular-nums">
         {valor}
         {unidade && <span className="text-sm font-normal tracking-normal text-muted-foreground"> {unidade}</span>}
         {complemento && <span className="block text-sm font-normal text-muted-foreground">{complemento}</span>}
@@ -184,6 +191,12 @@ export function Painel() {
             <span className="wrap-anywhere">{dinheiro(r.custoPorSaca)}</span>
             <HugeiconsIcon icon={ArrowRight01Icon} className="size-5 shrink-0" aria-hidden="true" />
           </span>
+          {(r.pontoDeEquilibrio != null || safra.preco_saca_previsto != null) && (
+            <span className="w-full text-sm text-foreground tabular-nums">
+              {safra.preco_saca_previsto != null && `Preço previsto de ${dinheiro(safra.preco_saca_previsto)}. `}
+              {r.pontoDeEquilibrio != null && `Empata com ${numero(r.pontoDeEquilibrio, 1)} sc/ha.`}
+            </span>
+          )}
         </Link>
       )}
       <CardContent className="pt-(--card-spacing)">
@@ -200,13 +213,17 @@ export function Painel() {
         )}
         <FaltaParaEstimar r={r} safraId={safra.id} />
         <dl className="indicadores grid grid-cols-2 gap-x-3 gap-y-2.5 not-first:mt-3">
-          <Indicador nome="Área total" valor={numero(r.areaTotal)} unidade="ha" />
-          <Indicador nome="Área plantada" valor={numero(r.areaPlantada)} unidade="ha" />
-          <Indicador nome="Talhões" valor={String(r.talhoes)} complemento={r.talhoesPlantados < r.talhoes ? plural(r.talhoesPlantados, "plantado", "plantados") : undefined} />
-          <Indicador nome="Gastos acumulados" valor={dinheiro(r.gastos)} />
+          <Indicador nome="Gastos acumulados" valor={dinheiro(r.gastos)} className="gastos-safra" />
           <Indicador nome="Produção estimada" valor={r.producaoEstimada || r.areaColhida ? numero(r.producaoEstimada, 0) : "Sem estimativa"} unidade={r.producaoEstimada || r.areaColhida ? "sacas" : undefined} complemento={r.producaoEstimada && r.semEstimativa ? "parcial" : undefined} />
           <Indicador nome={r.produtividadeReal ? "Produtividade colhida" : "Produtividade esperada"} valor={r.produtividade == null ? "Sem estimativa" : numero(r.produtividade, 1)} unidade={r.produtividade == null ? undefined : "sc/ha"} />
         </dl>
+        <p className="mt-4 text-[0.9375rem] text-muted-foreground tabular-nums">
+          {numero(r.areaPlantada)} de {numero(r.areaTotal)} ha plantados · {plural(r.talhoes, "talhão", "talhões")}
+        </p>
+        <Button variant="outline" className="mt-4 w-full" onClick={() => void enviarPeloWhatsApp(textoDoResumo(d, recorte))}>
+          <HugeiconsIcon icon={WhatsappIcon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
+          Enviar resumo da safra
+        </Button>
       </CardContent>
     </Card>
   )
@@ -265,7 +282,7 @@ export function Painel() {
                 <span className="font-semibold">{talhao(p.talhao_id)}</span>
                 <span className="ml-auto text-right text-muted-foreground">{estagio ? ESTAGIOS[estagio] : "Sem registro"}</span>
               </p>
-              <TrilhaDaLavoura atual={estagio} />
+              <TrilhaDaLavoura atual={estagio} plantioId={p.id} registros={d.acompanhamentos} />
             </li>
           )
         })}
@@ -275,7 +292,7 @@ export function Painel() {
 
   const grafico = pontos.length > 0 && (
     <Secao titulo={pontos[pontos.length - 1].vendas > 0 ? "Gastos e vendas na safra" : "Gastos na safra"}>
-      <GraficoAcumulado pontos={pontos} />
+      <GraficoAcumulado pontos={pontos} previsto={receitaPrevista(r)} />
     </Secao>
   )
 
@@ -305,6 +322,7 @@ export function Painel() {
               {gastos}
             </div>
             <div className={coluna}>
+              <CartaoDoTempo />
               {cartaoDeAlertas}
               {proximas}
               {grafico}
@@ -314,6 +332,7 @@ export function Painel() {
           <>
             {urgente && cartaoDeAlertas}
             {atalhos}
+            <CartaoDoTempo />
             {resultado}
             {proximas}
             {!urgente && cartaoDeAlertas}

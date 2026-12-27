@@ -43,7 +43,7 @@ def numeros(p, gastos=0, norte=0, segunda=False, duas=False):
     media = sacas // area
 
     inicio = tela(p, "/")
-    conferir(inicio, f"{reais(lucro)} de lucro", f"Área total 12 ha Área plantada {area} ha Talhões 2", f"Gastos acumulados {reais(gastos)}",
+    conferir(inicio, f"{reais(lucro)} de lucro", f"{area} de 12 ha plantados · 2 talhões", f"Gastos acumulados {reais(gastos)}",
              f"Produção estimada {sacas} sacas Produtividade {'colhida' if vendas else 'esperada'} {media} sc/ha")
     if vendas:
         conferir(inicio, f"Gastos {reais(gastos)} Vendas {reais(vendas)}")

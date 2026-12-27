@@ -6,13 +6,14 @@ const plantios: Ligacao = ["plantios", "talhao_id", "plantio", "plantios"]
 const colheitas: Ligacao = ["colheitas", "talhao_id", "colheita", "colheitas"]
 const despesas: Ligacao = ["despesas", "talhao_id", "despesa", "despesas"]
 const diario: Ligacao = ["diario", "talhao_id", "registro do diário", "registros do diário"]
+const vendas: Ligacao = ["vendas", "safra_id", "venda", "vendas"]
 const por = (coluna: string, [tabela, , um, varios]: Ligacao): Ligacao => [tabela, coluna, um, varios]
 
 // Mesmas ligações das chaves estrangeiras do banco, que recusa apagar quem ainda tem dependentes.
 const LIGACOES: Partial<Record<Tabela, Ligacao[]>> = {
-  fazendas: [["talhoes", "fazenda_id", "talhão", "talhões"], por("fazenda_id", despesas)],
+  fazendas: [["talhoes", "fazenda_id", "talhão", "talhões"], por("fazenda_id", despesas), por("fazenda_id", vendas)],
   talhoes: [plantios, colheitas, despesas, diario],
-  safras: [plantios, colheitas, despesas, diario].map((l) => por("safra_id", l)),
+  safras: [plantios, colheitas, despesas, diario, vendas].map((l) => por("safra_id", l)),
   insumos: [despesas, diario].map((l) => por("insumo_id", l)),
   plantios: [["acompanhamentos", "plantio_id", "estágio da lavoura", "estágios da lavoura"]],
 }

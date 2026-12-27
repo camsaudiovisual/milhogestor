@@ -1,6 +1,6 @@
 # Distribuição do MilhoGestor no Android
 
-O [APK de teste](https://github.com/camsaudiovisual/milhogestor/releases/latest/download/MilhoGestor.apk) contém o aplicativo web e os dados fictícios da Fazenda Santa Rita. O banco e as fotos ficam no IndexedDB do WebView de cada instalação, em dois perfis separados. Os identificadores locais permitem restaurar o JSON no perfil correspondente de outro aparelho. O arquivo não inclui as imagens. Qualquer pessoa que receba o backup consegue ler os registros. Guarde-o em lugar seguro.
+O [APK de teste](https://github.com/camsaudiovisual/milhogestor/releases/latest/download/MilhoGestor.apk) contém o aplicativo web e os dados fictícios da Fazenda Santa Rita. O banco e as fotos ficam no IndexedDB do WebView de cada instalação, em dois perfis separados. Os identificadores locais permitem restaurar o backup no perfil correspondente de outro aparelho. O JSON leva só os registros, e o ZIP leva também as fotos. Qualquer pessoa que receba o backup consegue ler os registros. Guarde-o em lugar seguro.
 
 O pacote usa o [SDK mínimo](https://developer.android.com/guide/topics/manifest/uses-sdk-element) 26, Android 8.0, e o SDK de destino 36. Não inclui bibliotecas específicas de processador. A interface requer Android System WebView ou Chrome na versão 111 ou mais recente. A instalação de APKs de fora da loja pode ser limitada pelas políticas do aparelho. A validação em emulador não cobre todas as combinações de fabricante, WebView e sistema.
 
@@ -12,13 +12,15 @@ O pacote usa o [SDK mínimo](https://developer.android.com/guide/topics/manifest
 4. Distribua o [link permanente da versão mais recente](https://github.com/camsaudiovisual/milhogestor/releases/latest/download/MilhoGestor.apk). O app consulta a API pública do GitHub ao abrir e ao voltar ao primeiro plano, no máximo uma vez por hora. A checagem manual fica em **Mais > Dados e atualizações**. Sem rede, o uso da lavoura continua disponível.
 5. A atualização é automática a partir da versão 0.1.10. Versões anteriores pedem um último download manual. Na primeira atualização, a pessoa autoriza o MilhoGestor a instalar as próprias versões.
 
-A página do app lê o preço do milho no quadro público do CEPEA e no ramo `precos` deste repositório, sem enviar registros. Com as variáveis do login do Google no GitHub, acessa também o endereço do servidor gravado na compilação. Os outros endereços são recusados. O login abre no navegador do celular e volta por `br.com.camsaudiovisual.milhogestor://entrar`. O código recebido só vale no aparelho que começou o login. O [README](../README.md#3-entrada-com-o-google-opcional) traz a configuração.
+A página do app lê o preço do milho no quadro público do CEPEA e no ramo `precos` deste repositório, sem enviar registros. Para a previsão do tempo, envia ao Open-Meteo o município e a localização aproximada. Com as variáveis do login do Google no GitHub, acessa também o endereço do servidor gravado na compilação. Os outros endereços são recusados. O login abre no navegador do celular e volta por `br.com.camsaudiovisual.milhogestor://entrar`. O código recebido só vale no aparelho que começou o login. O [README](../README.md#3-entrada-com-o-google-opcional) traz a configuração.
 
 A consulta de versões envia uma requisição HTTPS ao GitHub sem credenciais, fotos ou registros. O aplicativo aceita apenas versões estáveis no formato descrito, com o APK do próprio repositório.
 
 O APK novo fica no cache do app. Antes de instalar, o app confere tamanho, pacote e versão, e o Android recusa outra assinatura ou versão menor. Quem controla a chave de distribuição e a branch `main` controla o que chega aos celulares, então proteja as duas.
 
 Instalar fecha o app. Por isso, a troca em silêncio só acontece com o app fora da tela, sem formulário ou relatório aberto e sem câmera, seletor de arquivos ou outra tela à espera de resposta. Ela usa [`setRequireUserAction`](https://developer.android.com/reference/android/content/pm/PackageInstaller.SessionParams#setRequireUserAction(int)), do Android 12 em diante. Nas versões anteriores, ou se o fabricante recusar, o Android pede a confirmação com o app aberto. O caminho foi testado em emulador com Android 16, e falta conferir em celulares reais.
+
+As permissões de localização aproximada e de avisos só são pedidas quando a pessoa toca no botão correspondente. A voz abre o reconhecimento do próprio celular, sem permissão de microfone para o app. Os avisos saem perto das 6h30, com horário aproximado, e são reagendados ao ligar o aparelho e ao atualizar o app.
 
 ## Gerar e verificar localmente
 
