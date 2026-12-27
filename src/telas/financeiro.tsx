@@ -2,12 +2,12 @@ import { useState } from "react"
 import type { ReactNode } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
 import type { IconSvgElement } from "@hugeicons/react"
-import { Add01Icon, Agreement01Icon, Coins01Icon, DeliveryTruck01Icon, Fuel01Icon, LaborIcon, ReceiptTextIcon, TractorIcon } from "@hugeicons/core-free-icons"
+import { Add01Icon, Agreement01Icon, Coins01Icon, DeliveryTruck01Icon, Fuel01Icon, LaborIcon, ReceiptTextIcon, ShovelIcon, TestTube01Icon, TractorIcon } from "@hugeicons/core-free-icons"
 import { cn } from "cn"
 import { Detalhes } from "@/components/detalhes"
 import { Filtro } from "@/components/filtro"
 import { Barras, GraficoAcumulado } from "@/components/graficos"
-import { PulverizadorIcon, SacoDeAduboIcon, SementesIcon } from "@/components/icones"
+import { EspigaIcon, PulverizadorIcon, SacoDeAduboIcon, SementesIcon } from "@/components/icones"
 import { Lista, Vazio } from "@/components/lista"
 import { Pagina } from "@/components/pagina"
 import { TelaDeRegistro } from "@/components/registro"
@@ -27,12 +27,15 @@ import type { CategoriaDespesa, CategoriaInsumo } from "@/dominio/tipos"
 import { Link } from "@/lib/rotas"
 
 const ICONES: Record<CategoriaDespesa, IconSvgElement> = {
+  analise_solo: TestTube01Icon,
+  preparo_solo: ShovelIcon,
   sementes: SementesIcon,
   adubacao: SacoDeAduboIcon,
   defensivos: PulverizadorIcon,
   combustiveis: Fuel01Icon,
   maquinas: TractorIcon,
   mao_de_obra: LaborIcon,
+  colheita: EspigaIcon,
   terceirizados: Agreement01Icon,
   fretes: DeliveryTruck01Icon,
   outras: ReceiptTextIcon,

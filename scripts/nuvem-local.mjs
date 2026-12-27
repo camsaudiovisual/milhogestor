@@ -45,7 +45,7 @@ function d1(db) {
   return { prepare: preparar, exec: async (sql) => void db.exec(sql) }
 }
 
-function armazenamento() {
+export function armazenamento() {
   let db = new DatabaseSync(":memory:")
   let nivel = 0
   return {

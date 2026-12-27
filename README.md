@@ -71,7 +71,7 @@ As partes 1 e 2 são da versão completa, com e-mail e senha. O APK e o site de 
 ### 1. Banco e login, no Supabase
 
 1. Crie um projeto vazio no [Supabase](https://supabase.com). Para o teste no Brasil, prefira a região de São Paulo, se disponível.
-2. No SQL Editor, execute uma vez a [migração inicial](supabase/migrations/0001_inicial.sql) e depois a [segunda](supabase/migrations/0002_entrar_com_google.sql). A primeira cria as tabelas, as regras de acesso e o armazenamento privado das fotos.
+2. No SQL Editor, execute uma vez a [migração inicial](supabase/migrations/0001_inicial.sql), depois a [segunda](supabase/migrations/0002_entrar_com_google.sql) e a [terceira](supabase/migrations/0003_categorias_de_despesa.sql). A primeira cria as tabelas, as regras de acesso e o armazenamento privado das fotos.
 3. Em **Connect** ou [Integrations > Data API](https://supabase.com/docs/guides/api/creating-routes), copie a URL do projeto. Mantenha a API ativa para o esquema `public` e o [limite de linhas por resposta](https://supabase.com/docs/reference/python/select) em pelo menos 1.000 para a paginação do app.
 4. Copie a [chave publicável](https://supabase.com/docs/guides/getting-started/api-keys) em **Project Settings > API Keys**. Somente a chave `sb_publishable_...` deve ir para o aplicativo.
 5. Configure [SMTP próprio](https://supabase.com/docs/guides/auth/auth-smtp) para entregar mensagens a produtores fora da equipe. Depois, traduza os [modelos de confirmação e recuperação de senha](https://supabase.com/docs/guides/auth/auth-email-templates).

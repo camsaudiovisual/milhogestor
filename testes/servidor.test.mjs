@@ -4,8 +4,9 @@ import assert from "node:assert/strict"
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { after, before, test } from "node:test"
-import { Conta } from "../servidor/src/conta.js"
-import { abrirNuvem, codigoDoGoogle, SEGREDO, SERVIDOR, VOLTA } from "../scripts/nuvem-local.mjs"
+import { Conta, PASSOS } from "../servidor/src/conta.js"
+import { CATEGORIAS_DESPESA } from "../src/dominio/listas.ts"
+import { abrirNuvem, armazenamento, codigoDoGoogle, SEGREDO, SERVIDOR, VOLTA } from "../scripts/nuvem-local.mjs"
 
 let nuvem, ana, beto, dadosDaAna
 const DO_PRODUTOR = ["fazendas", "talhoes", "safras", "plantios", "insumos", "diario", "despesas", "acompanhamentos", "colheitas"]
@@ -228,6 +229,9 @@ test("TST-SRV-07 valores impossíveis são recusados", async () => {
     ["diario", { tipo: "chuva", data: "2026-10-20", talhao_id: t, descricao: "X", fotos: Array(7).fill("a") }],
     ["diario", { tipo: "chuva", data: "2026-10-20", talhao_id: t, descricao: "X", fotos: "a" }],
     ["despesas", { data: "2026-10-01", categoria: "outras", descricao: "X", valor: 0, fazenda_id: f, safra_id: safra }],
+    ["despesas", { data: "2026-10-01", categoria: "lazer", descricao: "X", valor: 1, fazenda_id: f, safra_id: safra }],
+    ["despesas", { data: "2026-10-01", categoria: null, descricao: "X", valor: 1, fazenda_id: f, safra_id: safra }],
+    ["despesas", { data: "2026-10-01", descricao: "X", valor: 1, fazenda_id: f, safra_id: safra }],
   ]
   for (const [tabela, linha] of casos) {
     const r = await gravar(ana, tabela, { id: randomUUID(), ...linha })
@@ -415,6 +419,39 @@ test("TST-SRV-18 se apagar os dados falhar no meio, a pessoa ainda consegue repe
   falhar = false
   assert.equal((await pedir()).status, 204)
   assert.equal((await pedir()).status, 401)
+})
+
+test("TST-SRV-19 o servidor aceita todas as categorias de despesa que o app oferece", async () => {
+  const caio = await entrar("categorias@exemplo.com")
+  const f = await inserir(caio, "fazendas", fazenda())
+  const s = await inserir(caio, "safras", { epoca: "verao", ano_agricola: "2026/2027" })
+  for (const categoria of Object.keys(CATEGORIAS_DESPESA)) await inserir(caio, "despesas", { data: "2026-10-01", categoria, descricao: "X", valor: 1, fazenda_id: f, safra_id: s })
+})
+
+test("TST-SRV-20 conta criada antes das categorias novas mantém as despesas e as regras ao se atualizar", async () => {
+  const storage = armazenamento()
+  const sql = (texto, ...valores) => storage.sql.exec(texto, ...valores).toArray()
+  const [f, t, s] = [randomUUID(), randomUUID(), randomUUID()]
+  const d = "2026-12-26T00:00:00.000Z"
+  sql(PASSOS[0])
+  sql("create table esquema (versao integer not null) strict")
+  sql("insert into esquema values (1)")
+  sql("insert into fazendas (id, nome, municipio, uf, area_total_ha, criado_em, atualizado_em) values (?, 'A', 'B', 'CE', 1, ?, ?)", f, d, d)
+  sql("insert into talhoes (id, fazenda_id, nome, area_ha, criado_em, atualizado_em) values (?, ?, 'T', 1, ?, ?)", t, f, d, d)
+  sql("insert into safras (id, epoca, ano_agricola, criado_em, atualizado_em) values (?, 'verao', '2026/2027', ?, ?)", s, d, d)
+  const gravar = (categoria, talhao) =>
+    sql("insert into despesas values (?, '2026-10-01', ?, 'Frete', 10.5, ?, ?, ?, null, 2, 'Zé', 'obs', ?, ?)", randomUUID(), categoria, f, s, talhao, d, d)
+  gravar("fretes", t)
+  gravar("outras", null)
+  assert.throws(() => gravar("colheita", t), /CHECK/)
+  const antes = sql("select * from despesas order by id")
+  new Conta({ storage }, {})
+  assert.deepEqual(sql("select * from despesas order by id"), antes)
+  assert.equal(sql("select versao from esquema")[0].versao, PASSOS.length)
+  gravar("colheita", t)
+  assert.throws(() => gravar("colheita", randomUUID()), /FOREIGN KEY/)
+  new Conta({ storage }, {})
+  assert.equal(sql("select * from despesas").length, 3)
 })
 
 // Por último: quebra a lista central.

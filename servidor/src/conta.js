@@ -42,7 +42,7 @@ const DATAS = "criado_em text not null, atualizado_em text not null"
 const FOTOS = "fotos text not null default '[]' check (json_array_length(fotos) <= 6)"
 
 // Cada conta guarda em qual passo parou. Mudança de estrutura entra como passo novo no fim, nunca editando um passo publicado.
-const PASSOS = [
+export const PASSOS = [
   `
   create table perfis (
     id text primary key,
@@ -170,6 +170,33 @@ const PASSOS = [
   create table sessoes (id text primary key, n integer not null, usada_em integer not null) strict, without rowid;
   create table codigos (resumo text primary key, desafio text not null, vence integer not null) strict, without rowid;
   `,
+  // A lista de categorias da despesa sai da tabela e passa para CATEGORIAS_DESPESA. O SQLite só troca uma regra refazendo a tabela.
+  `
+  create table despesas_nova (
+    id text primary key,
+    data text not null ${data("data")},
+    categoria text not null,
+    descricao ${cheio("descricao")},
+    valor real not null check (valor > 0),
+    fazenda_id text not null references fazendas (id),
+    safra_id text not null references safras (id),
+    talhao_id text,
+    insumo_id text references insumos (id),
+    quantidade real check (quantidade > 0),
+    fornecedor text ${curto("fornecedor")},
+    observacoes ${longo("observacoes")},
+    ${DATAS},
+    foreign key (talhao_id, fazenda_id) references talhoes (id, fazenda_id)
+  ) strict, without rowid;
+  insert into despesas_nova select * from despesas;
+  drop table despesas;
+  alter table despesas_nova rename to despesas;
+  `,
+]
+
+const CATEGORIAS_DESPESA = [
+  "analise_solo", "preparo_solo", "sementes", "adubacao", "defensivos", "combustiveis", "maquinas", "mao_de_obra",
+  "colheita", "terceirizados", "fretes", "outras",
 ]
 
 const DO_PRODUTOR = ["fazendas", "talhoes", "safras", "plantios", "insumos", "diario", "despesas", "acompanhamentos", "colheitas"]
@@ -389,6 +416,8 @@ export class Conta {
         if (!existentes.has(coluna)) throw new Erro(400, "PGRST204", "Coluna desconhecida")
         if (!DO_SERVIDOR.includes(coluna)) linha[coluna] = paraGuardar(coluna, valor)
       }
+      if (tabela === "despesas" && linha.categoria != null && !CATEGORIAS_DESPESA.includes(linha.categoria))
+        throw new Erro(400, "23514", "Categoria desconhecida")
       const data = new Date().toISOString()
       if ("termos_versao" in linha) {
         if (!perfil.termos_aceitos_em && linha.termos_versao?.trim()) linha.termos_aceitos_em = data

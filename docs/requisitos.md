@@ -27,7 +27,7 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | REQ-06.1 | Diário com dez tipos de operação, data, talhão, descrição, quantidade e observações | `/registrar`, `/diario` | TST-E2E-02, 10, 30, 72, 73 |
 | REQ-06.2 | Até seis fotos por registro no diário | `/diario/novo` | TST-DB-08, TST-E2E-10, 18, 19, 60 a 65, 80 a 83, 88 |
 | REQ-07 | Insumos com quantidade, unidade, preço, fornecedor e estoque disponível | `/insumos` | TST-DOM-06, 16, TST-E2E-02, 30, 72 |
-| REQ-08.1 | Despesas por fazenda, safra e talhão, em nove categorias | `/financeiro`, `/despesas/nova` | TST-DOM-04, 05, 12, TST-DB-12, TST-E2E-02, 71 |
+| REQ-08.1 | Despesas por fazenda, safra e talhão, em doze categorias | `/financeiro`, `/despesas/nova` | TST-DOM-04, 05, 12, TST-DB-12, 17, TST-SRV-19, 20, TST-E2E-02, 71 |
 | REQ-08.2 | Custo total, por hectare, por talhão e por saca, vendas e lucro ou prejuízo | `/financeiro` | TST-DOM-01, 02, 04, 13, TST-E2E-02 a 04, 75 |
 | REQ-08.3 | Preço da saca preenchido com o do estado da fazenda, pela Conab, e com o CEPEA do dia a um toque. Pedidos de 26/12/2026 | `/safras/nova` e `/safras/:id` | TST-DOM-23, 24, 25, TST-E2E-56, 57, 90, 96, 98 |
 | REQ-09 | Sete estágios da lavoura, com observações, fotos e ocorrências | `/lavoura` | TST-DOM-08, TST-E2E-30, 74 |
@@ -57,7 +57,7 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | --- | --- |
 | Diário de campo | Preparo do solo, plantio, adubação, aplicação de defensivos, pragas e doenças, irrigação, chuva, tratos culturais, mão de obra, máquinas e equipamentos |
 | Insumos | Sementes, fertilizantes, defensivos, tratamento de sementes, combustíveis e outros materiais |
-| Despesas | Sementes, adubação, defensivos, combustíveis, máquinas, mão de obra, serviços terceirizados, fretes e outras despesas |
+| Despesas | Análise de solo, preparo do solo, sementes, adubação, defensivos, combustíveis, máquinas, mão de obra, colheita mecanizada, serviços terceirizados, transporte e frete, e outras despesas |
 | Estágios | Emergência, desenvolvimento vegetativo, florescimento, formação de espigas, enchimento de grãos, maturação e colheita |
 | Relatórios em PDF | Resumo da safra, despesas e receitas, consumo de insumos, operações realizadas, produtividade por talhão, custo por hectare e resultado financeiro |
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { before, test } from "node:test"
 import { abrirBanco, comoUsuario } from "../scripts/banco-local.mjs"
+import { CATEGORIAS_DESPESA } from "../src/dominio/listas.ts"
 
 let db, ana, beto
 
@@ -150,6 +151,16 @@ test("TST-DB-09 valores impossíveis são recusados", async () => {
   await assert.rejects(comoUsuario(db, ana, (tx) => inserir(tx, "plantios", {
     safra_id: dadosDaAna.safra, talhao_id: dadosDaAna.talhao, area_plantada_ha: 1, data_plantio: "2026-10-01", cultivar: "A", previsao_colheita: "2026-09-01",
   })), /check constraint/)
+})
+
+test("TST-DB-17 o banco aceita as categorias de despesa que o app oferece e recusa as outras", async () => {
+  const lancar = (tx, categoria) => inserir(tx, "despesas", { data: "2026-10-01", categoria, descricao: "X", valor: 1, fazenda_id: dadosDaAna.fazenda, safra_id: dadosDaAna.safra })
+  const desfazer = new Error("desfazer")
+  await assert.rejects(comoUsuario(db, ana, async (tx) => {
+    for (const categoria of Object.keys(CATEGORIAS_DESPESA)) await lancar(tx, categoria)
+    throw desfazer
+  }), desfazer)
+  await assert.rejects(comoUsuario(db, ana, (tx) => lancar(tx, "lazer")), /check constraint/)
 })
 
 test("TST-DB-10 excluir a conta apaga tudo do produtor e nada dos outros", async () => {

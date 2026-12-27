@@ -57,14 +57,17 @@ export const UNIDADES = {
 }
 
 export const CATEGORIAS_DESPESA = {
+  analise_solo: "Análise de solo",
+  preparo_solo: "Preparo do solo",
   sementes: "Sementes",
   adubacao: "Adubação",
   defensivos: "Defensivos",
   combustiveis: "Combustíveis",
   maquinas: "Máquinas",
   mao_de_obra: "Mão de obra",
+  colheita: "Colheita mecanizada",
   terceirizados: "Serviços terceirizados",
-  fretes: "Fretes",
+  fretes: "Transporte e frete",
   outras: "Outras despesas",
 }
 
