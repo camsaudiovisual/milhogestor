@@ -7,6 +7,8 @@ declare global {
     MilhoGestor?: {
       versao(): string
       verificar(): void
+      /** Enquanto estiver ocupado, o app não fecha para se atualizar. */
+      ocupado(valor: boolean): void
       limparHistorico(): void
       /** Pinta as barras do celular com o fundo do tema. */
       tema(escuro: boolean): void

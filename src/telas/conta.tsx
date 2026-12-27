@@ -122,7 +122,7 @@ function VersaoDoAndroid() {
     <Card>
       <CardHeader>
         <CardTitle>MilhoGestor {window.MilhoGestor?.versao()}</CardTitle>
-        <CardDescription>O app procura novas versões no GitHub quando abre com internet. Você escolhe quando baixar.</CardDescription>
+        <CardDescription>As atualizações entram sozinhas quando você sai do app. Em alguns celulares, o Android pede para você confirmar.</CardDescription>
       </CardHeader>
       <CardContent>
         <Button variant="outline" onClick={() => window.MilhoGestor?.verificar()}>
@@ -143,7 +143,7 @@ export function Envio() {
         <Card>
           <CardHeader>
             <CardTitle>Armazenamento local</CardTitle>
-            <CardDescription>{ANDROID ? "Desinstalar o app apaga os registros e as fotos. Instale a atualização por cima da versão atual." : "Os registros e as fotos ficam só neste navegador. Limpar os dados dele apaga tudo. Baixe um backup para guardar uma cópia dos registros."}</CardDescription>
+            <CardDescription>{ANDROID ? "Desinstalar o app apaga os registros e as fotos." : "Os registros e as fotos ficam só neste navegador. Limpar os dados dele apaga tudo. Baixe um backup para guardar uma cópia dos registros."}</CardDescription>
           </CardHeader>
           <CardContent><BotaoLink variant="outline" para="/perfil">Abrir perfil e backup</BotaoLink></CardContent>
         </Card>

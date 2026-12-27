@@ -192,11 +192,23 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (atualizacoes != null) atualizacoes.verificar(false);
+        if (atualizacoes != null) atualizacoes.visivel(true);
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        if (atualizacoes != null) atualizacoes.visivel(false);
+    }
+
+    /** Toda saída para outra tela do Android passa por aqui. */
+    @Override public void startActivityForResult(Intent intencao, int pedido, Bundle opcoes) {
+        super.startActivityForResult(intencao, pedido, opcoes);
+        if (atualizacoes != null) atualizacoes.saiuParaVoltar();
     }
 
     @Override protected void onDestroy() {
         if (selecao != null) selecao.onReceiveValue(null);
+        if (atualizacoes != null) atualizacoes.encerrar();
         if (web != null) {
             web.removeJavascriptInterface("MilhoGestor");
             web.destroy();
@@ -209,6 +221,7 @@ public final class MainActivity extends Activity {
     private final class Ponte {
         @JavascriptInterface public String versao() { return atualizacoes.versao; }
         @JavascriptInterface public void verificar() { runOnUiThread(() -> atualizacoes.verificar(true)); }
+        @JavascriptInterface public void ocupado(boolean valor) { runOnUiThread(() -> atualizacoes.ocupado(valor)); }
         @JavascriptInterface public void entrar(String endereco) { runOnUiThread(() -> abrirLogin(endereco)); }
         @JavascriptInterface public String retorno() { return retorno.getAndSet(""); }
         @JavascriptInterface public void tema(boolean escuro) {

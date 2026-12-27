@@ -15,6 +15,7 @@ import { abrirPerfilLocal, cadastrar, entrar, entrarComGoogle, pedirNovaSenha, s
 import { comGoogle } from "@/dados/supabase"
 import type { Perfil } from "@/dominio/tipos"
 import { ANDROID, SEM_CONTA } from "@/lib/android"
+import { useTelaLivre } from "@/lib/versao"
 import { enderecoDe, Link, navegar } from "@/lib/rotas"
 import { cn } from "cn"
 
@@ -81,6 +82,7 @@ const Ou = () => comGoogle && (
 )
 
 export function InicioSemConta() {
+  useTelaLivre(true)
   function abrir(exemplo: boolean) {
     navegar("/", true)
     abrirPerfilLocal(exemplo)

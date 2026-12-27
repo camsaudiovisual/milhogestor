@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 import amostra
-from base import COMPUTADOR, DIST, abrir, aparelho, cadastrar, enviado, executar, expect, gravar, ir, sair, salvar, servidor, tocar, ver
+from base import COMPUTADOR, DIST, abrir, aparelho, cadastrar, campo, enviado, executar, expect, gravar, ir, sair, salvar, servidor, tocar, ver
 
 PUBLICAS = ["/entrar", "/cadastro", "/recuperar-senha", "/nova-senha", "/privacidade"]
 PRINCIPAIS = "/ /registrar /diario /financeiro /mais /fazendas /safras /plantios /lavoura /colheitas /insumos /relatorios /alertas /envio /plano".split()
@@ -282,7 +282,7 @@ def TST_E2E_55(p):
 
 
 def TST_E2E_46(p):
-    """Instala no aparelho, abre sem internet e avisa quando sai versão nova, sem trocar no meio do uso."""
+    """Instala no aparelho, abre sem internet e troca de versão sozinho ao abrir ou ao sair, nunca com um formulário aberto."""
     with tempfile.TemporaryDirectory() as pasta:
         copia = Path(pasta) / "app"
         shutil.copytree(DIST, copia)
@@ -303,15 +303,40 @@ def TST_E2E_46(p):
 
             pagina, trabalhador = copia / "index.html", copia / "sw.js"
             html, sw = pagina.read_text(encoding="utf8"), trabalhador.read_text(encoding="utf8")
-            for versao in ("1", "2"):
+            def publicar(versao):
                 pagina.write_text(html.replace("<html ", f'<html data-versao="{versao}" '), encoding="utf8")
                 trabalhador.write_text(sw.replace("milhogestor-", f"milhogestor-v{versao}-"), encoding="utf8")
-                q.evaluate("async () => { await (await navigator.serviceWorker.ready).update() }")
-                ver(q, "Tem versão nova do app")
-                assert q.locator("html").get_attribute("data-versao") != versao
-                tocar(q, "Atualizar")
-                q.locator(f'html[data-versao="{versao}"]').wait_for()
-                ver(q, "Comece por aqui")
+
+            def mostrar(visivel):
+                q.evaluate("""v => {
+                  Object.defineProperty(document, 'visibilityState', { value: v, configurable: true })
+                  document.dispatchEvent(new Event('visibilitychange'))
+                }""", "visible" if visivel else "hidden")
+
+            # Quem abre o app recebe a versão nova sem tocar em nada.
+            publicar("1")
+            q.reload()
+            q.locator('html[data-versao="1"]').wait_for()
+            ver(q, "Comece por aqui")
+
+            # Com um formulário aberto, nem sair do app troca a versão. Ao fechar o formulário e sair, troca.
+            ir(q, "/fazendas/nova")
+            campo(q, "nome").fill("Digitando")
+            q.evaluate("performance.now = () => 60_000")
+            publicar("2")
+            q.evaluate("async () => { await (await navigator.serviceWorker.ready).update() }")
+            q.wait_for_function("async () => Boolean((await navigator.serviceWorker.ready).waiting)")
+            mostrar(False)
+            mostrar(True)
+            q.wait_for_timeout(500)
+            assert q.locator("html").get_attribute("data-versao") == "1"
+            expect(campo(q, "nome")).to_have_value("Digitando")
+            ir(q, "/")
+            q.wait_for_timeout(500)
+            assert q.locator("html").get_attribute("data-versao") == "1"
+            mostrar(False)
+            q.locator('html[data-versao="2"]').wait_for()
+            ver(q, "Comece por aqui")
 
 
 def TST_E2E_47(p):

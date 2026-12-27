@@ -21,7 +21,7 @@ def preparar(p):
         r.fulfill(status=resposta.status, body=resposta.body(), headers=CORS | {"content-type": resposta.headers.get("content-type", "")})
     p.context.route(SUPABASE + "/**", levar)
     p.add_init_script("""window.MilhoGestor = {
-      versao: () => '0.1.0', verificar() {}, limparHistorico() {}, salvar() {}, tema() {},
+      versao: () => '0.1.0', verificar() {}, limparHistorico() {}, salvar() {}, tema() {}, ocupado() {},
       entrar(url) { window.aberto = url },
       retorno() { const v = sessionStorage.volta ?? ''; delete sessionStorage.volta; return v },
     }""")

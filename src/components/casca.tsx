@@ -26,6 +26,7 @@ import { BotaoLink } from "@/components/botao-link"
 import { useArmazem } from "@/dados/armazem"
 import { buscarCotacoes } from "@/dados/cotacao"
 import { Link, useEndereco } from "@/lib/rotas"
+import { useTelaLivre } from "@/lib/versao"
 
 export type ItemDeMenu = { rota: string; nome: string; icone: IconSvgElement }
 
@@ -147,6 +148,9 @@ export function Casca({ semBarra, children }: { semBarra?: boolean; children: Re
   const { conexao, semArmazenamento, pendentes } = useArmazem()
   // Busca ao abrir o app, para o preço já estar no aparelho quando a pessoa criar a safra.
   useEffect(buscarCotacoes, [])
+  // Formulário guarda o que foi digitado, e o relatório, os filtros e o PDF em preparo.
+  const relatorio = useEndereco().startsWith("/relatorios")
+  useTelaLivre(!semBarra && !relatorio)
   return (
     <div className="@5xl/app:pl-64">
       <MenuLateral />
