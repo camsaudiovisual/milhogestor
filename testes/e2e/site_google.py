@@ -1,14 +1,8 @@
 """Conta do Google no site de demonstração, com o servidor da pasta servidor/ e um Google de mentira. Antes, gere o site com
 as mesmas variáveis do android_google.py e: npx vite build --mode demonstracao --outDir node_modules/.site-google/milhogestor"""
-from android_google import aceitar, preparar_rede
-from base import RAIZ, aparelho, enviado, executar, expect, ir, linhas, novo_email, salvar, sessao, tocar, ver
+from android_google import preparar_rede
+from base import RAIZ, aceitar, aparelho, enviado, executar, expect, ir, linhas, novo_email, pelo_google, salvar, sessao, tocar, ver
 from offline import escolher_foto
-
-
-def pelo_google(p, email, botao="Continuar"):
-    tocar(p, "Continuar com o Google")
-    p.locator("[name=email]").fill(email)
-    tocar(p, botao)
 
 
 def verificar_entrada(p):
@@ -39,7 +33,7 @@ def TST_E2E_66(p):
                 expect(acao).not_to_have_css("box-shadow", "none")
                 expect(acao).to_have_css("transform", "none")
                 assert acao.bounding_box()["height"] >= 44
-            assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert p.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
 
 
 def TST_E2E_89(p):
@@ -159,4 +153,4 @@ def TST_E2E_100(p):
 
 
 if __name__ == "__main__":
-    executar(globals(), app=RAIZ / "node_modules/.site-google", script=RAIZ / "scripts/nuvem-local.mjs")
+    executar(globals(), app=RAIZ / "node_modules/.site-google")

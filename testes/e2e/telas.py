@@ -6,19 +6,20 @@ import tempfile
 from pathlib import Path
 
 import amostra
-from base import COMPUTADOR, DIST, abrir, aparelho, cadastrar, campo, enviado, executar, expect, gravar, ir, sair, salvar, servidor, tocar, ver
+from base import COMPUTADOR, DIST, abrir, aparelho, cadastrar, campo, enviado, executar, expect, gravar, ir, na_entrada, novo_email, pelo_google, sair, salvar, servidor, tocar, ver
 
-PUBLICAS = ["/entrar", "/cadastro", "/recuperar-senha", "/nova-senha", "/privacidade"]
+PUBLICAS = ["/", "/privacidade"]
 PRINCIPAIS = "/ /registrar /diario /financeiro /mais /fazendas /safras /plantios /lavoura /colheitas /insumos /relatorios /alertas /envio /plano".split()
 
-MEDIR = """(alvo) => {
+MEDIR = """async (alvo) => {
   // Mede a tela parada: no meio da entrada, a planta que cresce cobre a borda do estágio vizinho.
   for (const a of document.getAnimations()) if (Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish()
   const nome = (e) => (e.getAttribute('aria-label') || e.innerText || e.id || e.tagName).trim().replace(/\\s+/g, ' ').slice(0, 40)
   const visiveis = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.offsetWidth > 1)
   const problemas = []
-  const largura = document.documentElement.scrollWidth
-  if (largura > innerWidth) problemas.push(`sobra ${largura - innerWidth} px de lado`)
+  // No celular, innerWidth cresce junto com o que sobra. clientWidth fica com a largura da tela.
+  const { scrollWidth, clientWidth } = document.documentElement
+  if (scrollWidth > clientWidth) problemas.push(`sobra ${scrollWidth - clientWidth} px de lado`)
   for (const e of visiveis('body *')) {
     if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || e.closest('svg, option')) continue
     const estilo = getComputedStyle(e)
@@ -42,13 +43,14 @@ MEDIR = """(alvo) => {
     const tocaveis = 'a, button, select, textarea, input, [role=checkbox], summary'
     for (const e of visiveis(tocaveis)) {
       e.scrollIntoView({ block: 'center', behavior: 'instant' })
-      const r = e.getBoundingClientRect()
-      const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]
-      const acerta = (dx, dy) => { const t = document.elementFromPoint(x + dx, y + dy)?.closest(tocaveis + ', label'); return t === e || t?.contains(e) || t?.control === e }
+      const r = () => e.getBoundingClientRect()
+      const acerta = (dx, dy) => { const { x, y, width, height } = r(); const t = document.elementFromPoint(x + width / 2 + dx, y + height / 2 + dy)?.closest(tocaveis + ', label'); return t === e || t?.contains(e) || t?.control === e }
       // Link no meio de um texto corrido é a exceção da norma: basta caber na linha.
       const folga = getComputedStyle(e).display === 'inline' ? 9 : alvo / 2 - 1
-      const falhas = [[0, 0], [0, -folga], [0, folga], [-folga, 0], [folga, 0]].filter(([dx, dy]) => !acerta(dx, dy))
-      if (falhas.length) problemas.push(`difícil de tocar (${Math.round(r.width)} x ${Math.round(r.height)}): ${nome(e)}`)
+      const falha = () => [[0, 0], [0, -folga], [0, folga], [-folga, 0], [folga, 0]].some(([dx, dy]) => !acerta(dx, dy))
+      // Na apresentação, a rolagem move os blocos no quadro seguinte: só vale o que continua ruim com a tela parada.
+      if (falha()) { await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); e.scrollIntoView({ block: 'center', behavior: 'instant' }) }
+      if (falha()) problemas.push(`difícil de tocar (${Math.round(r().width)} x ${Math.round(r().height)}): ${nome(e)}`)
     }
   }
   return problemas
@@ -111,12 +113,26 @@ def percorrer(p, rotas, conferir):
     assert not achados, json.dumps(achados, ensure_ascii=False, indent=1)
 
 
+def percorrer_entrada(p, conferir, preparar="0"):
+    """Mede as telas de fora, a do aceite e a de quem precisa entrar de novo."""
+    p.goto("/")
+    p.evaluate(preparar)
+    percorrer(p, PUBLICAS, conferir)
+    ir(p, "/")
+    pelo_google(p, novo_email())
+    ver(p, "Falta só o seu aceite")
+    p.evaluate(preparar)
+    percorrer(p, ["/", "/entrar"], conferir)
+    ir(p, "/")
+    tocar(p, "Sair da conta")
+    na_entrada(p)
+
+
 def TST_E2E_40(p):
     """Toda tela cabe em qualquer largura, com letra legível, campos com nome e botões fáceis de tocar."""
-    p.goto("/entrar")
     for largura in (320, 390, 1280):
         p.set_viewport_size(dict(width=largura, height=740))
-        percorrer(p, PUBLICAS, lambda _: p.evaluate(MEDIR, 44))
+        percorrer_entrada(p, lambda _: p.evaluate(MEDIR, 44))
     ids = fazenda_de_exemplo(p)
     rotas = PRINCIPAIS + formularios(ids)
     for largura, altura in [(320, 640), (390, 844), (844, 390), (768, 1024), (1024, 768), (1280, 800)]:
@@ -128,9 +144,7 @@ def TST_E2E_41(p):
     """Letra do aparelho no dobro do tamanho: nada sai da tela nem fica cortado."""
     p.set_viewport_size(dict(width=360, height=740))
     dobro = "document.documentElement.style.fontSize = '200%'"
-    p.goto("/entrar")
-    p.evaluate(dobro)
-    percorrer(p, PUBLICAS, lambda _: p.evaluate(MEDIR, 0))
+    percorrer_entrada(p, lambda _: p.evaluate(MEDIR, 0), dobro)
     ids = fazenda_de_exemplo(p)
     p.evaluate(dobro)
     percorrer(p, PRINCIPAIS + formularios(ids), lambda _: p.evaluate(MEDIR, 0))
@@ -158,15 +172,15 @@ def TST_E2E_42(p):
     p.set_viewport_size(dict(width=320, height=640))
     for letra in ("100%", "200%"):
         p.evaluate("t => { document.documentElement.style.fontSize = t }", letra)
-        percorrer(p, [*PRINCIPAIS, "/talhoes/" + t], lambda _: p.evaluate("document.documentElement.scrollWidth > innerWidth ? ['sobra ' + (document.documentElement.scrollWidth - innerWidth)] : []"))
+        percorrer(p, [*PRINCIPAIS, "/talhoes/" + t], lambda _: p.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth ? ['sobra ' + (document.documentElement.scrollWidth - document.documentElement.clientWidth)] : []"))
 
 
 def TST_E2E_43(p):
     """Com o teclado aberto, o campo em uso e o botão Salvar continuam à vista."""
     ids = fazenda_de_exemplo(p)
     p.set_viewport_size(dict(width=360, height=400))
-    # A conta de exemplo já tem a única fazenda do plano Básico, e a última rota é só de consulta.
-    percorrer(p, [r for r in formularios(ids)[:-1] if r != "/fazendas/nova"], lambda _: p.evaluate("""() => {
+    # A última rota é só de consulta.
+    percorrer(p, formularios(ids)[:-1], lambda _: p.evaluate("""() => {
       const livre = (e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }
       const campos = [...document.querySelectorAll('form :is(input:not([type=file]), textarea, select)')].filter((e) => e.offsetWidth > 5)
       const cobertos = campos.filter((e) => { e.focus(); e.scrollIntoView({ block: 'nearest', behavior: 'instant' }); return !livre(e) }).map((e) => 'coberto: ' + e.id)
@@ -178,8 +192,8 @@ def TST_E2E_44(p):
     """Só com o teclado, no computador: entra, chega ao menu, abre a fazenda, desiste de apagar e volta ao mesmo lugar."""
     fazenda_de_exemplo(p)
     q = aparelho(p, **COMPUTADOR)
-    q.goto("/entrar")
-    q.locator("#email").wait_for()
+    q.goto("/")
+    na_entrada(q)
 
     def ate(seletor):
         for _ in range(60):
@@ -188,10 +202,13 @@ def TST_E2E_44(p):
                 return
         raise AssertionError("o Tab não chega em " + seletor)
 
-    ate("#email")
+    ate(".opcoes-entrada button")
+    assert q.evaluate("document.activeElement.innerText") == "Continuar com o Google"
+    q.keyboard.press("Enter")
+    q.get_by_role("heading", name="Google de teste").wait_for()
+    ate("[name=email]")
+    q.keyboard.press("Control+A")
     q.keyboard.type(p.email)
-    q.keyboard.press("Tab")
-    q.keyboard.type("Milho-Teste-32")
     q.keyboard.press("Enter")
     enviado(q)
     expect(q.locator('nav a[href="/envio"]:visible')).to_be_in_viewport(ratio=1)
@@ -213,10 +230,8 @@ def TST_E2E_44(p):
 
 def TST_E2E_45(p):
     """Todo texto passa no contraste mínimo da norma (4,5 ou 3 para letra grande), no celular e no computador, nos dois temas."""
-    p.goto("/entrar")
-    for escuro in (False, True):
-        p.evaluate("e => document.documentElement.classList.toggle('dark', e)", escuro)
-        percorrer(p, PUBLICAS, lambda _: p.evaluate(CONTRASTE))
+    for escuro in ("false", "true"):
+        percorrer_entrada(p, lambda _: p.evaluate(CONTRASTE), f"document.documentElement.classList.toggle('dark', {escuro})")
     ids = fazenda_de_exemplo(p)
     for escuro in (False, True):
         p.evaluate("e => document.documentElement.classList.toggle('dark', e)", escuro)
@@ -263,7 +278,7 @@ def TST_E2E_54(p):
     sair(p)
     assert p.evaluate(escuro)
     p.reload()
-    p.locator("#email").wait_for()
+    na_entrada(p)
     assert p.evaluate(escuro)
 
 
@@ -309,7 +324,7 @@ def TST_E2E_46(p):
     with tempfile.TemporaryDirectory() as pasta:
         copia = Path(pasta) / "app"
         shutil.copytree(DIST, copia)
-        with servidor(copia) as (endereco, _):
+        with servidor(copia) as endereco:
             q = abrir(p.context.browser, endereco)
             cadastrar(q)
             cdp = q.context.new_cdp_session(q)

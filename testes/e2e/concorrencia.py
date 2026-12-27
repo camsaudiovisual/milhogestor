@@ -129,13 +129,13 @@ def TST_E2E_84(p):
     ir(p, "/perfil")
     tocar(p, "Excluir minha conta")
     p.fill("#confirmar-exclusao", "EXCLUIR")
-    # Reproduz o intervalo entre a troca de sessão pelo Supabase e o aviso para recarregar as outras abas.
+    # Reproduz o intervalo entre a troca de sessão no navegador e o aviso para recarregar as outras abas.
     p.evaluate("""s => {
       localStorage[Object.keys(localStorage).find(k => /^sb-.*-auth-token$/.test(k))] = JSON.stringify(s)
     }""", segunda)
     assert sessao(p)["user"]["id"] != primeira["user"]["id"]
     tocar(p, "Excluir conta")
-    p.get_by_text("A conta não foi excluída").or_(p.locator("#email")).first.wait_for()
+    p.get_by_text("A conta não foi excluída").or_(p.get_by_role("button", name="Continuar com o Google")).first.wait_for()
     for conta in (primeira, segunda):
         assert [r["id"] for r in linhas(p, "perfis", conta)] == [conta["user"]["id"]]
 

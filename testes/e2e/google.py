@@ -1,18 +1,11 @@
-"""Entrada com o Google na versão web, com a tela de teste do servidor local no lugar do Google."""
-from base import enviado, executar, ir, linhas, novo_email, sair, salvar, sessao, tocar, ver
-
-
-def pelo_google(p, email, acao="Continuar"):
-    tocar(p, "Continuar com o Google")
-    p.get_by_role("heading", name="Google de teste").wait_for()
-    p.get_by_label("E-mail").fill(email)
-    tocar(p, acao)
+"""Entrada com o Google, com uma tela de teste no lugar da dele."""
+from base import aceitar, enviado, executar, ir, linhas, na_entrada, novo_email, pelo_google, sair, salvar, sessao, tocar, ver
 
 
 def TST_E2E_29(p):
     """Conta nova pelo Google: usa o nome dele, pede o aceite uma vez, guarda a data e volta aos mesmos registros."""
     email = novo_email()
-    p.goto("/cadastro")
+    p.goto("/")
     pelo_google(p, email)
     ver(p, "Falta só o seu aceite")
     ver(p, email)
@@ -26,6 +19,8 @@ def TST_E2E_29(p):
     enviado(p)
     [perfil] = linhas(p, "perfis")
     assert perfil["nome"] == "Maria do Teste" and perfil["termos_versao"] and perfil["termos_aceitos_em"]
+    ir(p, "/perfil")
+    ver(p, "Você aceitou a política em")
     ir(p, "/fazendas/nova")
     salvar(p, nome="Do Google", municipio="Vale", uf="CE", area_total_ha=10)
     sair(p)
@@ -38,25 +33,23 @@ def TST_E2E_29(p):
 
 def TST_E2E_38(p):
     """Desistir no Google volta com aviso e sem conta. Recusar o aceite sai da conta."""
-    p.goto("/entrar")
+    p.goto("/")
     pelo_google(p, novo_email(), "Cancelar")
     ver(p, "A entrada com o Google não foi concluída. Tente de novo.")
     assert not sessao(p) and "error" not in p.url
     pelo_google(p, novo_email())
     ver(p, "Falta só o seu aceite")
     tocar(p, "Sair da conta")
-    p.wait_for_selector("#email")
+    na_entrada(p)
     assert not sessao(p)
 
 
 def TST_E2E_39(p):
     """O acesso venceu com registro por enviar: entrar de novo pelo Google envia o que ficou no aparelho."""
     email = novo_email()
-    p.goto("/entrar")
+    p.goto("/")
     pelo_google(p, email)
-    p.get_by_role("checkbox").click()
-    tocar(p, "Continuar")
-    enviado(p)
+    aceitar(p)
     p.evaluate("navigator.serviceWorker.ready.then(() => 1)")
     p.evaluate("Object.keys(localStorage).filter(k => /^sb-/.test(k)).forEach(k => localStorage.removeItem(k))")
     ir(p, "/fazendas/nova")
@@ -75,7 +68,7 @@ def TST_E2E_39(p):
 def TST_E2E_49(p):
     """O acesso venceu antes da primeira busca: o app pede para entrar de novo e não pula o aceite."""
     email = novo_email()
-    p.goto("/entrar")
+    p.goto("/")
     p.route("**/rest/v1/**", lambda r: r.fulfill(status=500, json={"message": "fora do ar"}))
     pelo_google(p, email)
     ver(p, "Não deu para buscar seus dados")

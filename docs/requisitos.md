@@ -3,7 +3,7 @@
 Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos testes que o conferem.
 
 - **REQ** identifica a seção correspondente do documento.
-- **TST** identifica os testes. `TST-DOM` está em `testes/dominio.test.ts` e `testes/safra.test.ts`, `TST-DB` em `testes/banco.test.mjs`, `TST-SRV` em `testes/servidor.test.mjs` e `TST-E2E` em `testes/e2e`.
+- **TST** identifica os testes. `TST-DOM` está em `testes/dominio.test.ts` e `testes/safra.test.ts`, `TST-SRV` em `testes/servidor.test.mjs` e `TST-E2E` em `testes/e2e`.
 - **BKL** identifica as pendências no fim desta página.
 
 ## Pedidos
@@ -13,42 +13,42 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | REQ-01.1 | Nome, lema e as cinco cores da marca | Entrada, menu, ícone e PDF | TST-E2E-45, 70 |
 | REQ-01.2 | Logotipo de espiga com folhas verdes | Entrada, menu, ícone e PDF | TST-E2E-45, 70. Redesenhado em 27/12/2026, veja BKL-01 |
 | REQ-01.3 | Ícones e fotos do campo, botões arredondados, menu simples, sem excesso | Todas as telas | TST-E2E-40 a 43, 47, 48, 70 |
-| REQ-02.1 | Cadastro, login e recuperação de senha | `/cadastro`, `/entrar`, `/recuperar-senha`, `/nova-senha` | TST-DB-02, TST-E2E-20, 21 |
-| REQ-02.5 | Criar conta e entrar com o Google, se a pessoa quiser. Pedido de 26/12/2026 | `/entrar`, `/cadastro` e início do APK, depois de configurado. Veja BKL-15 | TST-DB-15 e 16, TST-SRV-01, 09, 13 e 14, TST-E2E-29, 38, 39, 49, 89, 93 a 95 |
+| REQ-02.1 | Cadastro, login e recuperação de senha. Desde 27/12/2026, só pela conta do Google, que cuida da senha | Entrada e `/entrar` | TST-SRV-01, 09, 13, 14, TST-E2E-29, 38, 39 |
+| REQ-02.5 | Criar conta e entrar com o Google, se a pessoa quiser. Pedido de 26/12/2026 | Entrada do site e do APK, depois de configurado. Veja BKL-15 | TST-SRV-01, 09, 13 e 14, TST-E2E-29, 38, 39, 49, 89, 93 a 95 |
 | REQ-02.6 | Levar para a conta os registros feitos sem conta, com as fotos. Pedido de 26/12/2026 | Aviso no início e em `/perfil`, no APK e no site de demonstração, depois de entrar | TST-E2E-99 |
 | REQ-02.2 | Perfil do produtor | `/perfil` | TST-E2E-30 |
 | REQ-02.3 | Uma ou mais propriedades | `/fazendas` | TST-DOM-05, TST-E2E-24, 71 |
-| REQ-02.4 | Cada produtor vê somente os próprios dados | Regras do banco. Na Cloudflare, um banco por produtor | TST-DB-01, 03, 04, 07, 08, 10, 14, TST-SRV-02, 05, 06, 08, 11, 15, TST-E2E-22, 28, 84, 86 |
+| REQ-02.4 | Cada produtor vê somente os próprios dados | Um banco por produtor na Cloudflare | TST-SRV-02, 05, 06, 08, 11, 15, TST-E2E-22, 28, 84, 86 |
 | REQ-03.1 | Área total e plantada, talhões, gastos, produção estimada, produtividade | `/` | TST-DOM-01 a 03, TST-E2E-01 a 04, 70, 71, 75 |
 | REQ-03.2 | Próximas atividades, alertas e notificações | `/`, `/alertas` | TST-DOM-07, 16, TST-E2E-72, 76 |
 | REQ-03.3 | Estágio por talhão, gráficos da safra e do financeiro | `/`, `/financeiro`, `/colheitas` | TST-DOM-05, TST-E2E-03, 04, 74 |
 | REQ-04 | Fazenda com município, estado e área; talhões com área, solo, histórico e observações | `/fazendas`, `/talhoes/...` | TST-E2E-01, 30, 32, 35, 70, 71 |
 | REQ-05 | Safra, ano agrícola, fazenda, talhão, data, cultivar ou híbrido, sementes/ha, espaçamento, população desejada, adubação, quantidade de fertilizante e previsão de colheita. Consulta e edição | `/safras`, `/plantios` | TST-DOM-11, 15, TST-E2E-01, 30, 32, 70 |
 | REQ-06.1 | Diário com dez tipos de operação, data, talhão, descrição, quantidade e observações | `/registrar`, `/diario` | TST-E2E-02, 10, 30, 72, 73 |
-| REQ-06.2 | Até seis fotos por registro no diário | `/diario/novo` | TST-DB-08, TST-E2E-10, 18, 19, 60 a 65, 80 a 83, 88 |
+| REQ-06.2 | Até seis fotos por registro no diário | `/diario/novo` | TST-SRV-06, 25, TST-E2E-10, 18, 19, 60 a 65, 80 a 83, 88 |
 | REQ-07 | Insumos com quantidade, unidade, preço, fornecedor e estoque disponível | `/insumos` | TST-DOM-06, 16, TST-E2E-02, 30, 72 |
-| REQ-08.1 | Despesas por fazenda, safra e talhão, em doze categorias | `/financeiro`, `/despesas/nova` | TST-DOM-04, 05, 12, TST-DB-12, 17, TST-SRV-19, 20, TST-E2E-02, 71 |
+| REQ-08.1 | Despesas por fazenda, safra e talhão, em doze categorias | `/financeiro`, `/despesas/nova` | TST-DOM-04, 05, 12, TST-SRV-19, 20, TST-E2E-02, 71 |
 | REQ-08.2 | Custo total, por hectare, por talhão e por saca, vendas e lucro ou prejuízo | `/financeiro` | TST-DOM-01, 02, 04, 13, TST-E2E-02 a 04, 75 |
 | REQ-08.3 | Preço da saca preenchido com o do estado da fazenda, pela Conab, e com o CEPEA do dia a um toque. Pedidos de 26/12/2026 | `/safras/nova` e `/safras/:id` | TST-DOM-23, 24, 25, TST-E2E-56, 57, 90, 96, 98 |
 | REQ-09 | Sete estágios da lavoura, com observações, fotos e ocorrências | `/lavoura` | TST-DOM-08, TST-E2E-30, 74 |
-| REQ-10.1 | Data, talhão, área colhida, sacas, quilos ou toneladas, peso da saca, sacas por hectare e preço de venda | `/colheitas` | TST-DOM-03, TST-DB-13, TST-E2E-03, 75 |
+| REQ-10.1 | Data, talhão, área colhida, sacas, quilos ou toneladas, peso da saca, sacas por hectare e preço de venda | `/colheitas` | TST-DOM-03, TST-SRV-07, 11, TST-E2E-03, 75 |
 | REQ-10.2 | Comparação entre talhões e entre safras | `/colheitas` | TST-E2E-03, 04 |
 | REQ-11.1 | Sete relatórios em PDF | `/relatorios` | TST-DOM-17, 20 a 22, TST-E2E-50, 52, 53 |
 | REQ-11.2 | Filtro por período, fazenda, safra e talhão | `/relatorios` | TST-DOM-18, 19, TST-E2E-51, 71 |
 | REQ-12.1 | Celular, tablet e computador | Todas as telas | TST-E2E-40 a 48 |
-| REQ-12.2 | Login, permissões por produtor e fotos privadas | `servidor`, `supabase/migrations`, `src/dados` | TST-DB-01 a 15, 20, TST-SRV-01 a 18, 23 a 25, TST-E2E-79, TST-E2E-13, 21, 84, 86 |
+| REQ-12.2 | Login, permissões por produtor e fotos privadas | `servidor`, `src/dados` | TST-SRV-01 a 18, 23 a 25, TST-E2E-13, 79, 84, 86 |
 | REQ-12.3 | Backup e restauração com confirmação | `/perfil` exporta os registros em JSON, ou em ZIP com as fotos. O servidor precisa de cópias próprias | TST-DOM-36, TST-E2E-25, 64, 102, 116 |
 | REQ-12.4 | Instalação no aparelho | Botão "Instalar no aparelho" em Mais e Meu perfil, se disponível | TST-E2E-45, 46, 77 |
 | REQ-12.5 | Uso sem internet, com envio depois | Todas as telas, `/envio` | TST-E2E-10 a 19, 23, 28, 60 a 65, 80 a 88 |
 | REQ-12.6 | Preparado para crescer | Busca em partes, índices, listas aos poucos | TST-E2E-36, 53 |
-| REQ-12.7 | Privacidade, aceite, acesso, cópia e exclusão dos dados. Revisão legal pendente | `/cadastro`, `/privacidade`, `/perfil` | TST-DB-10, 11, TST-E2E-20, 25, 26, 84 |
+| REQ-12.7 | Privacidade, aceite, acesso, cópia e exclusão dos dados. Revisão legal pendente | Aceite na primeira entrada, `/privacidade`, `/perfil` | TST-SRV-08, 09, 18, TST-E2E-25, 26, 29, 84 |
 | REQ-12.8 | Link para testar no navegador sem conta. Pedido de 26/12/2026 | Site de demonstração no GitHub Pages. Abre na tela de login, que também oferece o uso sem conta. Recarregar a aba mantém o perfil aberto | TST-E2E-96, 97 e 100 |
 | REQ-12.9 | Escolher entre modo claro e escuro. Pedido de 26/12/2026 | Aparência em Mais e Meu perfil, e botão no topo no computador. Abre claro, e a escolha fica no aparelho | TST-E2E-45, 54 |
 | REQ-12.10 | Visual inspirado nas cinco referências enviadas em 26/12/2026 | Barra flutuante, cartão de resultado, área colhida, faixa da semana no `/diario`, avisos e janelas | TST-DOM-10, TST-E2E-40 a 47, 55 |
 | REQ-12.11 | Atualização automática do site e do APK, sem interromper um registro. Pedido de 26/12/2026 | `src/lib/versao.ts`, `android/Atualizacoes.java` | TST-E2E-46. O APK foi conferido à mão no emulador, conforme o [guia](android.md) |
 | REQ-12.12 | Apresentar o app em movimento e explicar o custo por saca. Pedido de 27/12/2026 | [Apresentação](decisoes-design.md), ações com sombra, demonstração com pausa e ampliação, simulador sem perfil, custo no painel e busca em Registrar | TST-E2E-58, 59, 66 e 78 |
-| REQ-13 | Básico, Produtor e Profissional, limites, vencimento e pagamentos, sem cobrança real | `/plano`, tabelas `planos`, `assinaturas` e `pagamentos` | TST-DB-05, 06, TST-SRV-03, 04, TST-DOM-07, TST-E2E-24, 76 |
-| REQ-14.1 | Tudo ligado ao banco, com contas automáticas, conferência dos campos e confirmação | Todas as telas | TST-DOM-09, 10, 14, TST-DB-09, TST-E2E-01 a 05, 25, 30 a 35, 65 |
+| REQ-13 | Básico, Produtor e Profissional, limites, vencimento e pagamentos, sem cobrança real | `/plano`, tabelas `planos` e `contas` | TST-SRV-03, 04, TST-DOM-07, TST-E2E-24, 76 |
+| REQ-14.1 | Tudo ligado ao banco, com contas automáticas, conferência dos campos e confirmação | Todas as telas | TST-DOM-09, 10, 14, TST-SRV-07, TST-E2E-01 a 05, 25, 30 a 35, 65 |
 | REQ-14.2 | Simples para o produtor usar sozinho | Primeiros passos no início e botão Registrar | TST-E2E-01, 41, 44, 47, 48, 70, 73 |
 
 ## Testes bons
@@ -58,7 +58,9 @@ Estes testes falharam por um erro real do app, que foi corrigido em seguida. For
 | Teste | O que pegou |
 | --- | --- |
 | TST-E2E-16 | Uma mudança atrasava a gravação, e fechar o app logo após Salvar perdia o registro |
-| TST-E2E-40, 41, 48 | Letra de 10 px, área de toque pequena, texto cortado na borda e calendário 16 px para fora com a letra em 200% |
+| TST-E2E-40, 41, 48 | Letra de 10 px, área de toque pequena, texto cortado na borda calendário 16 px para fora e e-mail comprido estourando a tela do aceite com a letra em 200% |
+| TST-E2E-23 | Ao sair, o Início da conta aparecia por um instante, com a pergunta da localização |
+| TST-E2E-54 | Sair com duas abas abertas fazia a outra reabrir a conta |
 | TST-E2E-44 | No WebKit, o Tab não chegava aos links do menu |
 | TST-E2E-47 | A janela de confirmação se movia para quem pede menos movimento |
 | TST-E2E-50 | Erro de ResizeObserver na tela de relatórios |
@@ -78,8 +80,8 @@ O Modo Equipe ficou de fora por decisão do pedido.
 
 | REQ | Pedido | Onde está | Testes |
 | --- | --- | --- | --- |
-| REQ-15.1 | Vendas em lotes e contratos, com estoque, preço médio e simulação | `/vendas` | TST-DOM-27, 28, 40, TST-SRV-22, TST-DB-19, TST-E2E-104 |
-| REQ-15.2 | Contas a pagar com vencimento, alerta e valor em sacas | `/financeiro`, `/despesas/nova` | TST-DOM-29, TST-SRV-22, TST-DB-19, TST-E2E-105 |
+| REQ-15.1 | Vendas em lotes e contratos, com estoque, preço médio e simulação | `/vendas` | TST-DOM-27, 28, 40, TST-SRV-22, TST-E2E-104 |
+| REQ-15.2 | Contas a pagar com vencimento, alerta e valor em sacas | `/financeiro`, `/despesas/nova` | TST-DOM-29, TST-SRV-22, TST-E2E-105 |
 | REQ-15.3 | Ponto de equilíbrio e ranking de cultivares | `/`, `/financeiro`, `/colheitas` | TST-DOM-26, 27 |
 | REQ-15.4 | Romaneio com impureza, umidade e grãos ardidos | `/colheitas/nova` | TST-DOM-31, TST-E2E-106 |
 | REQ-15.5 | Fotos em despesas e colheitas | `/despesas/nova`, `/colheitas/nova` | TST-E2E-105 |
@@ -94,7 +96,7 @@ O Modo Equipe ficou de fora por decisão do pedido.
 | REQ-15.14 | Resumo e ocorrência pelo WhatsApp, e planilhas CSV | `/`, `/lavoura`, listas | TST-DOM-34, 35, TST-E2E-114 |
 | REQ-15.15 | Cadastro em uma tela, vindo do simulador ou do painel | `/comecar` | TST-E2E-115, 118 |
 | REQ-15.16 | Histórico de versões dentro do app | `/novidades` | TST-E2E-117 |
-| REQ-15.17 | Baixar só as tabelas que mudaram | `src/dados/armazem.ts`, servidores | TST-SRV-21, TST-DB-18, TST-E2E-101, 103 |
+| REQ-15.17 | Baixar só as tabelas que mudaram | `src/dados/armazem.ts`, `servidor` | TST-SRV-21, TST-E2E-101, 103 |
 
 ## O que o produtor pode registrar
 
@@ -128,11 +130,15 @@ O Modo Equipe ficou de fora por decisão do pedido.
 
 ## O que foi verificado
 
+Em 27/12/2026, a versão com e-mail e senha no Supabase saiu do projeto, porque nunca foi publicada. Os testes daquele banco saíram com ela. As mesmas regras continuam conferidas em `TST-SRV`, e os testes de navegador agora usam o servidor da Cloudflare rodando no computador. Passaram os 65 testes de cálculos e servidor, os 92 cenários principais do Chromium e os 19 dos pacotes do site e do APK, com e sem a conta do Google.
+
+Os parágrafos seguintes registram verificações anteriores a essa mudança.
+
 Em 27/12/2026, com as melhorias aprovadas nesse dia, passaram os 81 testes de cálculos, servidor e banco e os 93 cenários principais do Chromium. Passaram também os do pacote Android com a ponte simulada, os da conta do Google e os da demonstração. O código Java novo (compartilhamento, voz, localização e avisos) ainda não foi compilado nem testado em aparelho, veja BKL-22.
 
-Em 26/12/2026, passaram os 37 testes de cálculos e banco e os 66 cenários do Chromium da versão com contas. Também passaram a checagem de tipos, o lint e a geração dos pacotes local e de produção. O pacote de produção ainda precisa das quatro configurações indicadas no [guia](../README.md#publicar).
+Em 26/12/2026, passaram os 37 testes de cálculos e banco e os 66 cenários do Chromium da versão com contas. Também passaram a checagem de tipos, o lint e a geração dos pacotes local e de produção.
 
-O ambiente local usa a migração SQL do projeto no PGlite e uma API de teste. O Chromium executa os fluxos com toque simulado, teclado, perda de sinal, falhas no envio de fotos, duas abas, dois aparelhos simulados e contas distintas. A verificação de instalação cobre o manifesto, o serviço offline e a resposta a um evento de instalação simulado. A instalação pelo sistema operacional ainda exige um telefone real.
+O ambiente local usa o servidor da pasta `servidor`, com os dados em memória. O Chromium executa os fluxos com toque simulado, teclado, perda de sinal, falhas no envio de fotos, duas abas, dois aparelhos simulados e contas distintas. A verificação de instalação cobre o manifesto, o serviço offline e a resposta a um evento de instalação simulado. A instalação pelo sistema operacional ainda exige um telefone real.
 
 No [APK de teste](android.md), os cenários TST-E2E-90 a 92 verificam o isolamento dos perfis, a exclusão de um perfil, a abertura com preferências corrompidas, fotos e registros sem sincronização. No emulador Android 16, o APK assinado abriu a fazenda fictícia e guardou um lançamento com foto após fechar e reabrir sem rede. Também foram verificados o seletor de arquivos, o backup, o PDF, a troca de perfis e a abertura do compartilhamento do Android.
 
@@ -147,11 +153,9 @@ O WebKit no Windows passou por verificações parciais, incluindo anexos sem con
 | BKL | Pendência | Por quê |
 | --- | --- | --- |
 | BKL-01 | Conferir o logotipo com o da proposta | A espiga foi redesenhada, mas o arquivo da proposta não veio junto |
-| BKL-02 | Publicar o cadastro por e-mail e senha | Existe só na versão completa, que precisa de um projeto no Supabase com e-mail e endereço próprios. O servidor da Cloudflare atende só a conta do Google |
 | BKL-03 | Revisar a política de privacidade e informar o responsável | O texto é um rascunho |
 | BKL-04 | Definir preços e escolher o provedor de pagamento | O documento pede para não cobrar antes disso |
 | BKL-05 | Testar em aparelhos Android de verdade e, depois, no iPhone | As verificações usam emulador Android 16 e navegadores com toque e tamanhos de tela simulados |
-| BKL-12 | Link de e-mail à prova de antivírus que abre links sozinho | Alguns serviços de e-mail gastam o link antes da pessoa |
 | BKL-13 | Pedir novo aceite quando a política mudar | A versão aceita já fica gravada |
 | BKL-14 | Medir a sincronização em aparelhos reais com milhares de registros | O app agora baixa só as tabelas que mudaram. A primeira busca ainda traz tudo |
 | BKL-15 | Entrar com o Google em um celular físico | O servidor e o cadastro no Google estão no ar. O login completo pelo APK só foi feito com um Google simulado |
@@ -162,3 +166,5 @@ O WebKit no Windows passou por verificações parciais, incluindo anexos sem con
 | BKL-23 | Contratar o Open-Meteo ou trocar de fonte antes de cobrar pelo app | O acesso gratuito é [só para uso não comercial](https://open-meteo.com/en/terms), com menos de 10 mil consultas por dia. Os dados têm licença CC BY 4.0 |
 | BKL-24 | Modo Equipe | Adiado a pedido em 27/12/2026 |
 | BKL-19 | Registrar o app na [verificação de desenvolvedores do Android](https://developer.android.com/developer-verification) | O Google vai estender a regra a todos os apps em 2027. Sem o registro, instalar e atualizar o APK vai exigir o modo avançado do celular. A conta gratuita atende até 50 aparelhos |
+
+BKL-02 (publicar o cadastro por e-mail e senha) e BKL-12 (link de e-mail à prova de antivírus) foram encerrados em 27/12/2026, com a saída da versão com e-mail e senha.

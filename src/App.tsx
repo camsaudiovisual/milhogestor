@@ -7,10 +7,8 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 import { Skeleton } from "@/components/ui/skeleton"
 import { sincronizar, useArmazem } from "@/dados/armazem"
 import { useConta } from "@/dados/conta"
-import { configurado } from "@/dados/supabase"
 import { navegar, useEndereco } from "@/lib/rotas"
-import { AceitarTermos, Cadastro, Entrar, InicioSemConta, NovaSenha, RecuperarSenha, SemConfiguracao } from "@/telas/acesso"
-import { SEM_CONTA } from "@/lib/android"
+import { AceitarTermos, Entrar, InicioSemConta } from "@/telas/acesso"
 import { Colheitas, FormularioColheita } from "@/telas/colheitas"
 import { Chuva } from "@/telas/chuva"
 import { TempoDaFazenda } from "@/telas/tempo"
@@ -145,26 +143,18 @@ function Redirecionar({ para }: { para: string }) {
 export default function App() {
   const endereco = useEndereco()
   const caminho = endereco.split("?")[0]
-  const { situacao, trocandoSenha } = useConta()
+  const { situacao } = useConta()
   const armazem = useArmazem()
 
-  if (!configurado) return <SemConfiguracao />
   if (caminho === "/privacidade") return <Privacidade />
-  if (SEM_CONTA && situacao !== "dentro") return situacao === "abrindo" ? <Carregando /> : <InicioSemConta />
-  if (SEM_CONTA && (caminho === "/nova-senha" || (armazem.local && ["/entrar", "/plano"].includes(caminho)))) return <Redirecionar para="/" />
-  if (trocandoSenha || caminho === "/nova-senha") return situacao === "abrindo" ? <Carregando /> : <NovaSenha />
+  if (situacao !== "dentro") return situacao === "abrindo" ? <Carregando /> : <InicioSemConta />
+  if (armazem.local && ["/entrar", "/plano"].includes(caminho)) return <Redirecionar para="/" />
   if (caminho === "/entrar") return <Entrar />
-  if (situacao === "abrindo") return <Carregando />
-  if (situacao === "fora") {
-    if (caminho === "/cadastro") return <Cadastro />
-    if (caminho === "/recuperar-senha") return <RecuperarSenha />
-    return <Entrar />
-  }
 
   if (!armazem.aberto || (!armazem.atualizadoEm && armazem.sincronizando)) return <Carregando />
   if (!armazem.atualizadoEm && !armazem.semArmazenamento) return <PrimeiraBuscaFalhou venceu={armazem.conexao === "entrar"} />
 
-  // Conta criada pelo Google: o cadastro não passou pelo aceite.
+  // Conta nova: a entrada com o Google não passa pelo aceite.
   const [perfil] = armazem.dados.perfis
   if (!armazem.local && perfil && !perfil.termos_aceitos_em) return <AceitarTermos perfil={perfil} />
 

@@ -8,20 +8,12 @@ import type { Plugin } from "vite"
 
 const raiz = import.meta.dirname
 
-/** Para o build se a chave secreta for parar no app, que qualquer pessoa consegue ler. */
-function conferirChave(chave = "") {
-  // A chave antiga é um token com o papel escrito dentro.
-  const conteudo = Buffer.from(chave.split(".")[1] ?? "", "base64url").toString()
-  if (chave.startsWith("sb_secret_") || /"role"\s*:\s*"service_role"/.test(conteudo))
-    throw new Error("VITE_SUPABASE_PUBLISHABLE_KEY está com a chave secreta, que dá acesso aos dados de todos. Use a chave publicável (sb_publishable_...).")
-}
-
-/** Origem do Supabase para a política de segurança. Com o endereço errado, o app abriria sem falar com o banco. */
-function origemDoSupabase(endereco = "") {
+/** Origem do servidor da conta para a política de segurança. Com o endereço errado, o app abriria sem falar com ele. */
+function origemDoServidor(endereco = "") {
   if (!endereco) return ""
   const url = URL.canParse(endereco) ? new URL(endereco) : null
   if (url?.protocol === "https:" || url?.hostname === "localhost") return url.origin
-  throw new Error("VITE_SUPABASE_URL precisa ser o endereço completo do projeto, como https://seu-projeto.supabase.co.")
+  throw new Error("VITE_SUPABASE_URL precisa ser o endereço completo do servidor, como https://milhogestor.sua-conta.workers.dev.")
 }
 
 /** Gera o sw.js com a lista de arquivos do app, para ele abrir sem internet. */
@@ -51,14 +43,14 @@ function semInternet(base: string): Plugin {
   }
 }
 
-/** Só o próprio app roda código, e ele só conversa com o Supabase do projeto, com os dois endereços de onde lê o preço do milho e com os dois da previsão do tempo. */
-function politicaDeSeguranca(supabase = ""): Plugin {
+/** Só o próprio app roda código, e ele só conversa com o servidor da conta, com os dois endereços de onde lê o preço do milho e com os dois da previsão do tempo. */
+function politicaDeSeguranca(servidor = ""): Plugin {
   const politica = [
     "default-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self' data:",
-    `connect-src 'self' https://www.cepea.org.br https://raw.githubusercontent.com/camsaudiovisual/milhogestor/precos/milho-por-estado.json https://api.open-meteo.com/v1/forecast https://geocoding-api.open-meteo.com/v1/search ${supabase}`,
+    `connect-src 'self' https://www.cepea.org.br https://raw.githubusercontent.com/camsaudiovisual/milhogestor/precos/milho-por-estado.json https://api.open-meteo.com/v1/forecast https://geocoding-api.open-meteo.com/v1/search ${servidor}`,
     "object-src 'none'",
     "base-uri 'none'",
   ].join("; ")
@@ -79,19 +71,17 @@ const esperarTema: Plugin = {
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }) => {
   const android = mode === "android"
-  const semConta = android || mode === "demonstracao"
   const base = mode === "demonstracao" ? "/milhogestor/" : "/"
-  // O APK e a demonstração ignoram o .env.local, para nada deste computador ir junto. Quem publica informa os valores no ambiente.
-  const env = loadEnv(mode, semConta ? false : raiz)
-  conferirChave(env.VITE_SUPABASE_PUBLISHABLE_KEY)
-  const nuvem = !semConta || env.VITE_LOGIN_GOOGLE === "sim"
+  // O pacote pronto ignora o .env.local, para nada deste computador ir junto. Quem publica informa os valores no ambiente.
+  const pasta = command === "build" ? false : raiz
+  const env = loadEnv(mode, pasta)
+  const nuvem = env.VITE_LOGIN_GOOGLE === "sim"
   const faltando = ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY", "VITE_RESPONSAVEL", "VITE_CONTATO_PRIVACIDADE"].filter((v) => !env[v])
-  if (command === "build" && semConta && nuvem && faltando.length) throw new Error(`Para entrar com o Google, informe: ${faltando.join(", ")}`)
-  if (command === "build" && mode === "production" && faltando.length) console.warn(`Falta preencher no .env.local antes de publicar: ${faltando.join(", ")}`)
+  if (command === "build" && nuvem && faltando.length) throw new Error(`Para entrar com o Google, informe: ${faltando.join(", ")}`)
   return {
     base,
-    envDir: semConta ? false : raiz,
-    plugins: [react(), tailwindcss(), esperarTema, !android && semInternet(base), politicaDeSeguranca(nuvem ? origemDoSupabase(env.VITE_SUPABASE_URL) : "")],
+    envDir: pasta,
+    plugins: [react(), tailwindcss(), esperarTema, !android && semInternet(base), politicaDeSeguranca(nuvem ? origemDoServidor(env.VITE_SUPABASE_URL) : "")],
     resolve: { alias: { "@": resolve(raiz, "./src") } },
     build: {
       chunkSizeWarningLimit: 900,

@@ -2,7 +2,7 @@
 
 Para ver o app cheio, deixe "npm run local" aberto e rode em outro terminal:
 python -X utf8 testes/e2e/amostra.py http://localhost:4173
-Isso cria a conta produtor@exemplo.com, com a senha milho2026, só no seu computador.
+Isso cria a conta produtor@exemplo.com, que some quando o servidor para. Para abri-la, digite esse e-mail no Google de teste.
 """
 import json
 import sys
@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from base import abrir, cadastrar, enviado, gravar, sync_playwright
 
-EMAIL, SENHA = "produtor@exemplo.com", "milho2026"
+EMAIL = "produtor@exemplo.com"
 
 
 def linhas_de_exemplo():
@@ -36,7 +36,7 @@ if __name__ == "__main__":
     with sync_playwright() as pw:
         navegador = pw.chromium.launch()
         p = abrir(navegador, sys.argv[1].rstrip("/"))
-        cadastrar(p, EMAIL, "João Batista", SENHA)
+        cadastrar(p, EMAIL, "João Batista")
         criar(p)
         navegador.close()
-    print(f"Pronto. Entre com {EMAIL} e a senha {SENHA}.")
+    print(f"Pronto. No Google de teste, entre com {EMAIL}.")
