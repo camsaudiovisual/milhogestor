@@ -29,7 +29,7 @@ import { descartar, salvar, sincronizar, useArmazem, useDados } from "@/dados/ar
 import { criarBackup, criarBackupComFotos, prepararRestauracao } from "@/dados/backup"
 import { excluirConta, sair, useConta, VERSAO_DOS_TERMOS } from "@/dados/conta"
 import type { Gravavel } from "@/dados/local"
-import { comGoogle } from "@/dados/supabase"
+import { comEmail, comGoogle } from "@/dados/supabase"
 import { alertas, planoAtual } from "@/dominio/calculos"
 import { dataBR, dinheiro, hoje, paraCampo, plural } from "@/dominio/formato"
 import { NOVIDADES, VERSAO } from "@/dominio/novidades"
@@ -197,6 +197,7 @@ export function Envio() {
     </Pagina>
   )
   const envio = situacaoDoEnvio(armazem)
+  const semRede = armazem.conexao === "sem_conexao" && !navigator.onLine
   const nome = (tabela: Gravavel, id: string) => {
     const linha = (armazem.dados[tabela] as { id: string; nome?: string; descricao?: string }[]).find((l) => l.id === id)
     return [NOMES[tabela][0], linha?.nome ?? linha?.descricao].filter(Boolean).join(": ")
@@ -213,9 +214,9 @@ export function Envio() {
             Tudo o que você registra fica guardado no aparelho e é enviado sozinho quando há internet.
             {armazem.atualizadoEm && ` Última atualização: ${new Date(armazem.atualizadoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}.`}
           </p>
-          <Button variant="outline" disabled={armazem.sincronizando} onClick={() => void sincronizar({ baixar: true })}>
+          <Button variant="outline" disabled={armazem.sincronizando || semRede} onClick={() => void sincronizar({ baixar: true })}>
             {armazem.sincronizando ? <Spinner data-icon="inline-start" /> : <HugeiconsIcon icon={Refresh01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />}
-            Enviar e atualizar agora
+            {semRede ? "Aguardando conexão" : "Enviar e atualizar agora"}
           </Button>
         </CardContent>
       </Card>
@@ -315,20 +316,26 @@ function BotaoDeSair() {
 function ExcluirConta({ id, email }: { id: string; email: string }) {
   const [aberto, definirAberto] = useState(false)
   const [texto, setTexto] = useState("")
+  const [senha, setSenha] = useState("")
+  const [falha, setFalha] = useState("")
+  const porEmail = useConta().usuario?.porEmail
   const [excluindo, setExcluindo] = useState(false)
   const { local } = useArmazem()
   function setAberto(abrir: boolean) {
     if (excluindo) return
     setTexto("")
+    setSenha("")
+    setFalha("")
     definirAberto(abrir)
   }
   async function confirmar() {
     setExcluindo(true)
     try {
-      await excluirConta(id)
+      await excluirConta(id, porEmail ? senha : undefined)
       toast.add({ type: "success", title: local ? "Dados do perfil apagados" : "Conta excluída" })
     } catch (e) {
-      toast.add({ type: "error", title: "A conta não foi excluída", description: (e as Error).message })
+      if (porEmail) setFalha((e as Error).message)
+      else toast.add({ type: "error", title: "A conta não foi excluída", description: (e as Error).message })
     }
     setExcluindo(false)
   }
@@ -349,9 +356,17 @@ function ExcluirConta({ id, email }: { id: string; email: string }) {
             <FieldLabel htmlFor="confirmar-exclusao">Digite EXCLUIR para confirmar</FieldLabel>
             <Input id="confirmar-exclusao" value={texto} disabled={excluindo} autoComplete="off" autoCapitalize="characters" onChange={(e) => setTexto(e.target.value)} />
           </Field>
+          {porEmail && (
+            <Field>
+              <FieldLabel htmlFor="senha-exclusao">Senha atual</FieldLabel>
+              <Input id="senha-exclusao" type="password" value={senha} disabled={excluindo} autoComplete="current-password"
+                onChange={(e) => { setSenha(e.target.value); setFalha("") }} />
+              {falha && <p role="alert" className="text-destructive">{falha}</p>}
+            </Field>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={excluindo}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" disabled={texto.trim().toUpperCase() !== "EXCLUIR" || excluindo} onClick={() => void confirmar()}>
+            <AlertDialogAction variant="destructive" disabled={texto.trim().toUpperCase() !== "EXCLUIR" || (!!porEmail && !senha) || excluindo} onClick={() => void confirmar()}>
               {excluindo && <Spinner data-icon="inline-start" />}
               {local ? "Apagar perfil" : "Excluir conta"}
             </AlertDialogAction>
@@ -634,6 +649,7 @@ export function Privacidade() {
       <Topico titulo="Quais dados guardamos">
         <p>Guardamos seu nome, e-mail, celular opcional e a data de aceite desta política. Também guardamos as fazendas, os talhões, os plantios, o diário, as fotos, os insumos, as despesas e as colheitas que você registra.</p>
         <p>Se você entrar com o Google, recebemos dele seu nome e seu e-mail. Não recebemos sua senha nem guardamos sua foto de perfil.</p>
+        {comEmail && <p>No cadastro com senha, o servidor do MilhoGestor encaminha seu e-mail e sua senha ao Firebase Authentication, do Google. Esse serviço verifica sua identidade e envia os links de confirmação e recuperação. O MilhoGestor não guarda sua senha. A fazenda e as fotos ficam fora do Firebase.</p>}
         <p>As fotos são reduzidas no aparelho antes do envio, e a localização gravada pela câmera é removida.</p>
       </Topico>
       <Topico titulo="Para que usamos">
@@ -645,6 +661,7 @@ export function Privacidade() {
         <p>Cada produtor vê os registros da própria conta. Quem administra o servidor pode ter acesso aos dados. Em aparelho compartilhado, confira se tudo foi enviado e saia da conta após o uso.</p>
       </Topico>
       <Topico titulo="Onde ficam">
+        {comEmail && <p>O Firebase Authentication processa os dados de acesso por e-mail e senha e pode armazená-los fora do Brasil.</p>}
         <p>O {ANDROID ? "aplicativo" : "navegador"} guarda uma cópia no aparelho para você trabalhar sem internet. {local
           ? "Nesta demonstração, os registros e as fotos vão para o computador que está rodando o MilhoGestor."
           : "A Cloudflare hospeda as contas, os registros e as fotos. Eles podem ficar em servidores fora do Brasil."}</p>
@@ -654,6 +671,7 @@ export function Privacidade() {
         <p>{ANDROID ? "O app consulta o GitHub para buscar atualizações." : "O GitHub hospeda este site."} O GitHub recebe o endereço IP da conexão, e nenhum registro da lavoura vai para ele.</p>
       </Topico>
       <Topico titulo="Por quanto tempo">
+        {comEmail && <p>Ao excluir a conta com senha, o MilhoGestor também exclui o cadastro de acesso no Firebase. Se você iniciou o cadastro sem confirmar o e-mail, pode receber ajuda pelo contato de privacidade.</p>}
         <p>Os registros ficam no servidor enquanto a conta existir. A exclusão remove a conta, os registros e as fotos. Cópias de segurança, arquivos baixados e outros aparelhos podem conservar dados após a exclusão.</p>
       </Topico>
       <Topico titulo="Seus direitos">

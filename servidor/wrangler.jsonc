@@ -2,10 +2,12 @@
   "name": "milhogestor",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["fetch_redirect_error"],
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "logs": { "enabled": true, "invocation_logs": false }, "redact_query_string": true },
   // SEGREDO, GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET são secrets da Cloudflare e nunca entram neste arquivo.
+  // FIREBASE_API_KEY é opcional e fica somente no Worker, para contas com e-mail e senha.
   "vars": {
     "RETORNOS": ["br.com.camsaudiovisual.milhogestor://entrar", "https://camsaudiovisual.github.io/milhogestor/"],
     "ORIGENS": ["https://appassets.androidplatform.net", "https://camsaudiovisual.github.io"],
@@ -17,6 +19,7 @@
   "ratelimits": [
     { "name": "TENTATIVAS", "namespace_id": "2601", "simple": { "limit": 30, "period": 60 } },
     { "name": "API_LIMITES", "namespace_id": "2602", "simple": { "limit": 1200, "period": 60 } },
-    { "name": "POR_CONTA", "namespace_id": "2603", "simple": { "limit": 300, "period": 60 } }
+    { "name": "POR_CONTA", "namespace_id": "2603", "simple": { "limit": 300, "period": 60 } },
+    { "name": "POR_EMAIL", "namespace_id": "2604", "simple": { "limit": 5, "period": 60 } }
   ]
 }

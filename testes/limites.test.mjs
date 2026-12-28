@@ -9,6 +9,10 @@ test("cada limite interrompe os pedidos antes de acessar dados e permite tentar 
   for (const [rota, method, tipo, status] of [
     ["/auth/v1/authorize", "GET", "login", 429],
     ["/auth/v1/token?grant_type=pkce", "POST", "login", 429],
+    ["/auth/v1/signup", "POST", "login", 429],
+    ["/auth/v1/resend", "POST", "login", 429],
+    ["/auth/v1/recover", "POST", "login", 429],
+    ["/auth/v1/token?grant_type=password", "POST", "login", 429],
     ["/auth/v1/token?grant_type=refresh_token", "POST", "renovar", 503],
     ["/auth/v1/logout", "POST", "sair", 429],
     ["/rest/v1/fazendas", "GET", "origem", 429],
@@ -41,6 +45,27 @@ test("limite da conta usa a identidade autenticada independentemente do IP", asy
     assert.equal((await worker.fetch(req, env)).status, 429)
   }
   assert.deepEqual(chaves, ["conta:" + sub, "conta:" + sub])
+})
+
+test("um endereço compartilha limite de envio entre redes e mantém tentativas de entrada separadas", async () => {
+  const chaves = []
+  const env = {
+    TENTATIVAS: { limit: () => ({ success: true }) },
+    POR_EMAIL: { limit({ key }) { chaves.push(key); return { success: false } } },
+  }
+  for (const [i, acao] of ["signup", "resend", "recover", "token?grant_type=password"].entries()) {
+    const req = new Request(SERVIDOR + "/auth/v1/" + acao, {
+      method: "POST", headers: { "cf-connecting-ip": "192.0.2." + (i + 1) },
+      body: JSON.stringify({ email: i ? "  ANA@example.com " : "ana@example.com", password: "Frase para o teste" }),
+    })
+    const r = await worker.fetch(req, env)
+    assert.equal(r.status, 429)
+    assert.equal(r.headers.get("retry-after"), "60")
+  }
+  assert.equal(chaves.length, 4)
+  assert.ok(chaves.every(chave => !chave.includes("@")))
+  assert.deepEqual(chaves.slice(0, 3), Array(3).fill(chaves[0]))
+  assert.notEqual(chaves[0], chaves[3])
 })
 
 test("interrompe o fluxo ao ultrapassar o limite mesmo sem tamanho declarado", async () => {

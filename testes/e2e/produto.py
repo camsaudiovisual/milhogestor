@@ -12,17 +12,26 @@ def TST_E2E_115(p):
     """Uma tela só cadastra fazenda, talhões, safra e o que já foi gasto. O erro aparece no campo certo e nada entra pela metade."""
     cadastrar(p)
     p.goto("/")
-    p.get_by_role("link", name="Cadastrar tudo em uma tela").click()
+    p.get_by_role("link", name="Cadastrar fazenda, talhões e safra").click()
     campo(p, "quantos").fill("2")
     expect(campo(p, "talhao_1")).to_have_value("Talhão 2")
     assert "nome" in recusado(p, "talhao_1", nome="Cedro", municipio="Crato", uf="CE", talhao_0="Alto", area_0=6, talhao_1="alto", area_1=4)
     assert "10 ha" in recusado(p, "area_total", talhao_1="Baixo", area_total=9)
+    p.remove_locator_handler(p.pergunta)
+    p.set_viewport_size(dict(width=375, height=700))
     salvar(p, area_total="", preco=60, gastos="1.500")
+    ver(p, "3 de 4 concluídos")
+    expect(p.pergunta).to_have_count(0)
     enviado(p)
     [f], [s], [x] = linhas(p, "fazendas"), linhas(p, "safras"), linhas(p, "despesas")
     assert (f["nome"], f["area_total_ha"]) == ("Cedro", 10) and s["preco_saca_previsto"] == 60 and (x["valor"], x["safra_id"]) == (1500, s["id"])
     assert sorted((t["nome"], t["area_ha"]) for t in linhas(p, "talhoes")) == [("Alto", 6), ("Baixo", 4)]
     ver(p, "3 de 4 concluídos")
+    ver(p, "Safra criada. Agora registre o plantio.")
+    plantio = p.get_by_role("link", name="Lance o primeiro plantio")
+    expect(plantio).to_be_in_viewport(ratio=1)
+    plantio.tap(timeout=1300)
+    p.wait_for_url("**/plantios/novo")
 
 
 def TST_E2E_116(p):

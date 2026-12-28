@@ -1,4 +1,5 @@
-import { useRef, useState } from "react"
+import { useRef } from "react"
+import { useFiltroDaTela } from "@/lib/rotas"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { ArrowLeft01Icon, ArrowRight01Icon, DropletIcon } from "@hugeicons/core-free-icons"
 import { cn } from "cn"
@@ -10,7 +11,11 @@ const ARRASTO = 48
 
 /** Sete dias em uma faixa. O contador marca quantos registros há no dia: vermelho se algo atrasou, com a gota se choveu. Tocar em um dia filtra a lista. */
 export function Semana({ registros, dia, escolher }: { registros: Pick<Diario, "data" | "tipo" | "situacao">[]; dia: string; escolher: (dia: string) => void }) {
-  const [base, setBase] = useState(hoje)
+  const [base, mudarBase] = useFiltroDaTela("semana", hoje())
+  function setBase(data: string) {
+    if (dia) escolher("")
+    mudarBase(data)
+  }
   const semana = semanaDe(base)
   const atual = hoje()
   const toque = useRef<{ x: number; y: number } | null>(null)
@@ -80,6 +85,9 @@ export function Semana({ registros, dia, escolher }: { registros: Pick<Diario, "
           )
         })}
       </ul>
+      {!dia && !semana.includes(atual) && (
+        <p className="mt-2 text-center text-sm">Todos os dias. Toque em uma data para filtrar.</p>
+      )}
     </section>
   )
 }

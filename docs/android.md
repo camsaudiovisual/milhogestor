@@ -36,6 +36,17 @@ npm run android -- 0
 
 O arquivo `android/build/MilhoGestor-sem-assinatura.apk` ainda requer [assinatura com apksigner](https://developer.android.com/tools/apksigner). Para validar as telas do pacote com o Playwright instalado e Chromium disponível, rode `python -X utf8 testes/e2e/android.py`. Esses testes também funcionam depois de `npm run android:web`, sem SDK. O arquivo `testes/e2e/android_google.py` confere a conta do Google e mostra no início como gerar o pacote dele.
 
+### Repetir a revisão no Android 16
+
+Use um emulador de teste com o APK local assinado. Preserve a chave de teste entre versões para atualizar sem apagar registros. Não instale a versão pública sobre uma compilação com outra assinatura.
+
+No Android Studio, abra **Device Manager** e inicie o dispositivo virtual. A rodada de 28/12/2026 usou `MilhoGestor-Android16`, Pixel 7 com Android 16, API 36, Google APIs x86_64 e idioma pt-BR. A instalação mantida nesse emulador é local, com dados de teste. Para ativar o cadastro com senha no pacote conectado, veja [acesso por e-mail](acesso-email.md).
+
+1. Abra uma fazenda com talhão e altere o tamanho da fonte do Android para 200%. Volte ao topo de **Início**. Rode `python -X utf8 testes/android/fonte_grande.py emulator-5554` com o identificador mostrado por `adb devices`. O teste lê a tela e confere se cada rótulo cabe no próprio botão. Confira o saldo e **Registrar** visualmente. Restaure o tamanho original da fonte.
+2. Em **Mais > Relatórios**, toque em **Baixar PDF**, salve em Downloads e toque imediatamente em **Compartilhar PDF**. O Android deve abrir a lista de aplicativos no primeiro toque. Volte sem enviar. Ao cancelar um novo download, não deve aparecer outra confirmação de sucesso.
+3. Com uma versão de teste anterior à publicação e acesso à rede, toque em **Agora não** no pedido de atualização. Feche o processo e abra o app dentro de uma hora. O pedido não deve voltar. Acesse **Mais > Dados e atualizações > Verificar atualização** e confirme que o pedido reaparece. Repita fechando a pergunta com o botão Voltar do Android.
+4. Em um perfil de teste, salve uma chuva com foto sem rede. Exporte o ZIP pelo perfil e restaure-o em um perfil de teste vazio. Confira quantidade, foto, talhão e saldo. Instale um APK local mais novo com a mesma assinatura e confira os mesmos dados.
+
 ## Chave de distribuição
 
 A [assinatura de aplicativos Android](https://developer.android.com/studio/publish/app-signing) permite instalar uma nova versão sobre a anterior. O certificado público de distribuição tem impressão SHA-256 `6fe03bf0a2695e7f1f2e0173b6d7de2729eb3c64c48725cab05d4f6d2f42e9ea`.

@@ -1,16 +1,8 @@
 // Um banco por produtor. Tudo aqui dentro é de uma conta só, então nenhuma consulta alcança os dados de outra.
 // Fala o pedaço da API do Supabase que o app usa (supabase-js).
 
-export class Erro extends Error {
-  constructor(status, code, message = code) {
-    super(message)
-    Object.assign(this, { status, code })
-  }
-}
-
-export const json = (dados, status = 200) => Response.json(dados, { status })
-export const emJson = ({ status, code, message }) =>
-  json({ code, error_code: code, message, msg: message, statusCode: String(status), error: code }, status)
+import { emJson, Erro, json } from "./http.js"
+import { apagarIdentidade, renovarIdentidade } from "./email.js"
 
 export async function lerBytes(req, limite) {
   const stream = req.body
@@ -252,6 +244,13 @@ export const PASSOS = [
   create index if not exists idx_colheitas_safra_data on colheitas (safra_id, data);
   create index if not exists idx_vendas_safra_data on vendas (safra_id, data);
   `,
+  `
+  create table sessoes_email (
+    id text primary key references sessoes(id) on delete cascade,
+    firebase_refresh text not null
+  ) strict, without rowid;
+  alter table esquema add column excluindo integer not null default 0;
+  `,
 ]
 
 const CATEGORIAS_DESPESA = [
@@ -341,6 +340,7 @@ export class Conta {
     // Conta que nunca entrou, ou que foi excluída, não tem estrutura. Todo acesso a ela responde 401.
     this.pronta = this.sql("select 1 from sqlite_master where name = 'esquema'").length > 0
     if (this.pronta) this.atualizarEstrutura()
+    this.excluindo = this.pronta && this.sql("select excluindo from esquema")[0].excluindo === 1
   }
 
   sql(texto, ...valores) {
@@ -360,6 +360,10 @@ export class Conta {
     try {
       const { pathname, searchParams } = new URL(req.url)
       const [, area, , alvo, ...resto] = pathname.split("/")
+      if (this.excluindo && pathname !== "/rest/v1/rpc/excluir_minha_conta") {
+        if (area === "interno") return json({})
+        throw new Erro(401, "PGRST301", "Exclusão em andamento")
+      }
       // O endereço /interno só existe entre o Worker e a conta. O Worker não repassa pedido de fora para ele.
       if (area === "interno") return json(await this.interno(alvo, await lerJson(req)))
       this.conferirPronta()
@@ -382,6 +386,10 @@ export class Conta {
 
   async interno(acao, corpo) {
     if (acao === "verificar") return this.sql("select 1 as ok")[0]
+    if (acao === "email") {
+      this.inicializarPerfil(corpo)
+      return this.novaSessao(corpo.refresh)
+    }
     if (acao === "entrar") return this.entrar(corpo)
     if (!this.pronta) return {}
     if (acao === "trocar") return this.trocar(corpo)
@@ -390,23 +398,26 @@ export class Conta {
     return {}
   }
 
+  inicializarPerfil({ id, nome }) {
+    if (this.pronta) return
+    this.banco.transactionSync(() => {
+      this.sql("create table esquema (versao integer not null) strict")
+      this.sql("insert into esquema values (0)")
+      this.atualizarEstrutura()
+      const data = new Date().toISOString()
+      const chamado = [...String(nome ?? "").replaceAll("\0", "").trim()].slice(0, 200).join("") || "Produtor"
+      this.sql("insert into perfis (id, nome, criado_em, atualizado_em) values (?, ?, ?, ?)", id, chamado, data, data)
+    })
+    this.pronta = true
+  }
+
   /** O Google confirmou a pessoa. Cria a conta, se for nova, e guarda o código que o app troca pela sessão. */
   async entrar({ id, nome, desafio }) {
     const codigo = crypto.getRandomValues(new Uint8Array(32)).toHex()
     const guardado = await resumo(codigo)
-    this.banco.transactionSync(() => {
-      if (!this.pronta) {
-        this.sql("create table esquema (versao integer not null) strict")
-        this.sql("insert into esquema values (0)")
-        this.atualizarEstrutura()
-        const data = new Date().toISOString()
-        const chamado = [...String(nome ?? "").replaceAll("\0", "").trim()].slice(0, 200).join("") || "Produtor"
-        this.sql("insert into perfis (id, nome, criado_em, atualizado_em) values (?, ?, ?, ?)", id, chamado, data, data)
-      }
-      this.sql("delete from codigos where vence < ?", agora())
-      this.sql("insert into codigos values (?, ?, ?)", guardado, desafio, agora() + 600)
-    })
-    this.pronta = true
+    this.inicializarPerfil({ id, nome })
+    this.sql("delete from codigos where vence < ?", agora())
+    this.sql("insert into codigos values (?, ?, ?)", guardado, desafio, agora() + 600)
     return { codigo }
   }
 
@@ -415,9 +426,16 @@ export class Conta {
     const [guardado, desafio] = await Promise.all([resumo(codigo), resumo(verificador)])
     const [pedido] = this.sql("delete from codigos where resumo = ? returning desafio, vence", guardado)
     if (!pedido || pedido.vence < agora() || pedido.desafio !== desafio) return {}
+    return this.novaSessao()
+  }
+
+  novaSessao(refresh = null) {
     const sessao = crypto.randomUUID()
-    this.sql("insert into sessoes values (?, 1, ?)", sessao, agora())
-    this.sql("delete from sessoes where id not in (select id from sessoes order by usada_em desc, id = ? desc limit ?)", sessao, SESSOES)
+    this.banco.transactionSync(() => {
+      this.sql("insert into sessoes (id, n, usada_em) values (?, 1, ?)", sessao, agora())
+      if (refresh) this.sql("insert into sessoes_email (id, firebase_refresh) values (?, ?)", sessao, refresh)
+      this.sql("delete from sessoes where id not in (select id from sessoes order by usada_em desc, id = ? desc limit ?)", sessao, SESSOES)
+    })
     return { sessao, n: 1 }
   }
 
@@ -425,14 +443,25 @@ export class Conta {
    * Cada renovação troca o número da sessão. O número anterior ainda vale, porque no campo a resposta pode se perder.
    * Um mais antigo só aparece se alguém copiou o acesso: a sessão é encerrada.
    */
-  renovar({ sessao, n }) {
-    const [atual] = this.sql("select n from sessoes where id = ?", sessao)
-    if (atual?.n === n) this.sql("update sessoes set n = ?, usada_em = ? where id = ?", n + 1, agora(), sessao)
-    else if (atual?.n !== n + 1) {
+  async renovar({ sessao, n, uid, email }) {
+    const [atual] = this.sql("select n, firebase_refresh from sessoes left join sessoes_email using (id) where id = ?", sessao)
+    if (!atual || (atual.n !== n && atual.n !== n + 1) || Boolean(uid) !== Boolean(atual.firebase_refresh)) {
       this.sql("delete from sessoes where id = ?", sessao)
       return {}
     }
-    return { sessao, n: n + 1 }
+    const refresh = uid ? await renovarIdentidade(this.env, atual.firebase_refresh, uid, email) : null
+    if (uid && !refresh) {
+      this.sql("delete from sessoes where id = ?", sessao)
+      return {}
+    }
+    // O produtor pode ter saído em outro aparelho durante a consulta ao provedor.
+    return this.banco.transactionSync(() => {
+      if (this.excluindo || !this.pronta) return {}
+      if (!this.sql("update sessoes set n = ?, usada_em = ? where id = ? and n in (?, ?) returning id",
+        n + 1, agora(), sessao, n, n + 1).length) return {}
+      if (refresh) this.sql("update sessoes_email set firebase_refresh = ? where id = ?", refresh, sessao)
+      return { sessao, n: n + 1 }
+    })
   }
 
   // Tabelas ---------------------------------------------------------------------
@@ -558,10 +587,29 @@ export class Conta {
   /** LGPD: o próprio produtor apaga a conta. O app apaga as fotos antes, e aqui se confere que não sobrou nenhuma. */
   async excluir(rpc, req) {
     if (rpc !== "excluir_minha_conta" || req.method !== "POST") throw new Erro(404, "PGRST202", "Rota desconhecida")
-    const { conta_confirmada } = await lerJson(req)
+    const { conta_confirmada, senha } = await lerJson(req)
     const { id } = this.perfil()
     if (conta_confirmada !== id) throw new Erro(400, "P0001", "conta_mudou")
-    if (this.sql("select 1 from fotos limit 1").length) throw new Erro(400, "P0001", "fotos_restantes")
+    const [sessao] = this.sql("select firebase_refresh from sessoes left join sessoes_email using (id) where id = ?", req.headers.get("x-sessao") ?? "")
+    if (!sessao) throw new Erro(401, "PGRST301", "Sessão encerrada")
+    if (sessao.firebase_refresh) {
+      // Verifique a senha antes de apagar qualquer foto. deleteAll remove também os anexos.
+      if (!this.excluindo) {
+        await apagarIdentidade(this.env, id, senha)
+        this.excluindo = true
+        this.sql("update esquema set excluindo = 1")
+      }
+      // A senha já deixou de funcionar. A limpeza precisa terminar mesmo que a pessoa feche o app.
+      await this.banco.setAlarm(Date.now() + 60_000)
+    } else if (this.sql("select 1 from fotos limit 1").length) throw new Erro(400, "P0001", "fotos_restantes")
+    return this.concluirExclusao(id)
+  }
+
+  async alarm() {
+    if (this.pronta && this.excluindo) await this.concluirExclusao(this.perfil().id)
+  }
+
+  async concluirExclusao(id) {
     // Primeiro a lista central: se algo falhar no meio, a pessoa ainda consegue pedir de novo.
     await this.env.DB.prepare("delete from contas where id = ?").bind(id).run()
     this.pronta = false // nada mais entra enquanto apaga
@@ -571,6 +619,7 @@ export class Conta {
       this.pronta = true
       throw e
     }
+    if (this.excluindo) await this.banco.deleteAlarm()
   }
 
   // Fotos -----------------------------------------------------------------------

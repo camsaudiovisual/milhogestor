@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { toast } from "@/components/ui/toast"
+import { toast, useToastManager } from "@/components/ui/toast"
 import { useDados } from "@/dados/armazem"
 import { useRecorte } from "@/dados/recorte"
 import { dispensarLocalizacao, ehAtual, usarMinhaLocalizacao, usarMunicipio, usePrevisao } from "@/dados/tempo"
@@ -75,11 +75,14 @@ function useLocalizar(fazenda: Fazenda | null) {
 
 /** Pergunta uma vez, no painel. A permissão do aparelho só aparece depois do toque em Usar minha localização. */
 export function PedirLocalizacao() {
+  // Ao voltar de um cadastro, deixe a pessoa ler a confirmação e seguir para o próximo passo.
+  const { toasts } = useToastManager()
+  const [adiar] = useState(() => toasts.some((aviso) => aviso.type === "success"))
   const fazenda = useFazendaDoTempo()
   const { perguntarLocalizacao } = usePrevisao(fazenda)
   const { localizando, localizar } = useLocalizar(fazenda)
   return (
-    <AlertDialog open={perguntarLocalizacao} onOpenChange={(aberto) => !aberto && dispensarLocalizacao()}>
+    <AlertDialog open={perguntarLocalizacao && !adiar} onOpenChange={(aberto) => !aberto && dispensarLocalizacao()}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Usar sua localização na previsão do tempo?</AlertDialogTitle>

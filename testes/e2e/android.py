@@ -153,5 +153,43 @@ def TST_E2E_124(p):
     assert "herbicida" in ultima()
 
 
+def TST_E2E_130(p):
+    """Salvar o PDF no Android deixa Compartilhar PDF livre para o próximo toque."""
+    p.add_init_script(PONTE + """
+    window.pdfs = []
+    addEventListener('milho-arquivo', e => {
+      document.body.dataset.pdf = pdfs.length + '-' + e.detail
+    })
+    MilhoGestor.salvar = (nome, base64, compartilhar) => {
+      pdfs.push([nome, atob(base64.slice(0, 8)).startsWith('%PDF-'), compartilhar])
+      avisar('milho-arquivo', window.cancelar ? 'cancelado' : 'ok')
+    }""")
+    inicio(p, True)
+    ir(p, "/relatorios")
+    baixar = p.get_by_role("button", name="Baixar PDF")
+    enviar = p.get_by_role("button", name="Compartilhar PDF")
+    # A posição em que o aviso de download cobria o botão acima do menu inferior.
+    enviar.evaluate("""b => window.scrollBy({
+      top: b.getBoundingClientRect().bottom - innerHeight + 120, behavior: 'instant'
+    })""")
+    baixar.click()
+    salvo = p.get_by_role("status").filter(has_text="PDF salvo na pasta escolhida.")
+    expect(salvo).to_be_visible()
+    enviar.click(timeout=1200)
+    expect(p.locator("body")).to_have_attribute("data-pdf", "2-ok")
+    primeiro, segundo = p.evaluate("pdfs")
+    assert primeiro[0].endswith(".pdf") and primeiro[1:] == [True, False]
+    assert segundo == [primeiro[0], True, True]
+    p.evaluate("window.cancelar = true")
+    baixar.click()
+    expect(p.locator("body")).to_have_attribute("data-pdf", "3-cancelado")
+    expect(salvo).to_have_count(0)
+    p.evaluate("window.cancelar = false")
+    baixar.click()
+    expect(salvo).to_be_visible()
+    p.get_by_role("combobox", name="Relatório").select_option(index=1)
+    expect(salvo).to_have_count(0)
+
+
 if __name__ == "__main__":
     executar(globals(), app=RAIZ / "dist-android")

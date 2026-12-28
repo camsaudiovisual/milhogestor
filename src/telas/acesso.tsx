@@ -5,15 +5,17 @@ import { Paisagem } from "@/components/paisagem"
 import { Alert, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Field, FieldError, FieldGroup } from "@/components/ui/field"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { salvar } from "@/dados/armazem"
-import { abrirPerfilLocal, entrarComGoogle, sair, useConta, VERSAO_DOS_TERMOS } from "@/dados/conta"
-import { comGoogle } from "@/dados/supabase"
+import { abrirPerfilLocal, acessarPorEmail, entrarComGoogle, sair, useConta, VERSAO_DOS_TERMOS } from "@/dados/conta"
+import type { AcaoEmail } from "@/dados/conta"
+import { comEmail, comGoogle } from "@/dados/supabase"
 import type { Perfil } from "@/dominio/tipos"
 import { ANDROID } from "@/lib/android"
 import { useTelaLivre } from "@/lib/versao"
-import { enderecoDe, Link, navegar } from "@/lib/rotas"
+import { enderecoDe, Link, navegar, useEndereco } from "@/lib/rotas"
 import { cn } from "cn"
 import { Apresentacao } from "./apresentacao"
 
@@ -82,22 +84,34 @@ const Ou = () => comGoogle && (
 )
 
 export function InicioSemConta() {
-  useTelaLivre(true)
+  const rota = useEndereco().split("?")[0]
+  const porEmail = comEmail && (rota === "/criar-conta" || rota === "/entrar")
+  useTelaLivre(!porEmail)
   function abrir(exemplo: boolean, rota = "/") {
     navegar(rota, true)
     abrirPerfilLocal(exemplo)
   }
   const titulo = comGoogle ? "Entre na sua conta" : "Por onde quer começar?"
   useEffect(() => {
-    document.title = ANDROID ? `${titulo} - MilhoGestor` : "MilhoGestor - Caderno de campo para milho"
-  }, [titulo])
+    if (!porEmail) document.title = ANDROID ? `${titulo} - MilhoGestor` : "MilhoGestor - Caderno de campo para milho"
+  }, [titulo, porEmail])
 
+  if (porEmail) return <AcessoEmail criar={rota === "/criar-conta"} />
+
+  const criar = comEmail && <Button size="lg" onClick={() => navegar("/criar-conta")}>Criar conta</Button>
+  const entrar = comEmail && (
+    <Link para="/entrar" className="entrar-email inline-flex min-h-12 items-center justify-center font-semibold text-primary underline underline-offset-4">
+      Entrar com e-mail
+    </Link>
+  )
   const exemplo = <Button size="lg" variant={comGoogle ? "secondary" : "default"} onClick={() => abrir(true)}>Explorar fazenda de exemplo</Button>
   const registros = <Button size="lg" variant={comGoogle ? "secondary" : "outline"} onClick={() => abrir(false)}>Meus registros</Button>
   if (!ANDROID) return (
     <Apresentacao google={comGoogle} comecar={(valores) => abrir(false, `/comecar?${new URLSearchParams(valores)}`)}>
       <div className="opcoes-entrada">
         <BotaoGoogle />
+        {criar}
+        {entrar}
         {exemplo}
         {!comGoogle && registros}
       </div>
@@ -120,11 +134,15 @@ export function InicioSemConta() {
       <div className="mx-auto grid max-w-md gap-3 px-5 py-6">
         <h1 className="text-2xl leading-tight font-bold text-titulo">{titulo}</h1>
         <p className="mb-1 text-muted-foreground">
-          {comGoogle
+          {comEmail
+            ? "Use o Google ou crie uma conta com e-mail e senha para acessar sua lavoura em outro celular."
+            : comGoogle
             ? "Seus registros ficam salvos na conta e abrem em outro celular. Na primeira vez, a conta é criada na hora."
             : "Explore uma safra de milho pronta ou registre sua lavoura em um perfil separado."}
         </p>
         <BotaoGoogle />
+        {criar}
+        {entrar}
         <Ou />
         {exemplo}
         {registros}
@@ -147,9 +165,108 @@ const Falha = ({ texto }: { texto: string }) =>
     </Alert>
   ) : null
 
+const titulos = {
+  signup: "Criar conta", password: "Entrar com e-mail", recover: "Recuperar senha", resend: "Reenviar confirmação",
+}
+
+function AcessoEmail({ criar = false, conta }: { criar?: boolean; conta?: string }) {
+  const [modo, setModo] = useState<"password" | "resend" | "recover">("password")
+  const acao = criar ? "signup" : modo
+  const [email, setEmail] = useState(conta ?? "")
+  const [mostrar, setMostrar] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState("")
+  const [aviso, setAviso] = useState("")
+  const entrar = acao === "password"
+  const recuperar = acao === "recover"
+
+  function trocar(proxima: AcaoEmail, mensagem = "") {
+    setModo(proxima === "signup" ? "password" : proxima)
+    setErro("")
+    setAviso(mensagem)
+    setMostrar(false)
+    if (!conta) navegar(proxima === "signup" ? "/criar-conta" : "/entrar", true)
+  }
+
+  async function enviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (ocupado) return
+    const form = e.currentTarget
+    const senha = String(new FormData(form).get("password") ?? "")
+    setErro("")
+    setAviso("")
+    if (criar && ([...senha].length < 12 || [...senha].length > 128)) {
+      setErro("Escolha uma senha de 12 a 128 caracteres.")
+      form.querySelector<HTMLInputElement>("#senha")?.focus()
+      return
+    }
+    setOcupado(true)
+    try {
+      const resultado = await acessarPorEmail(acao, email, senha)
+      if (resultado === "pendente") {
+        setAviso("Confirme seu e-mail pelo link recebido e entre novamente. Confira também a pasta de spam.")
+      } else if (!entrar) {
+        trocar("password", recuperar
+          ? "Se houver uma conta com senha, você receberá um link para escolher uma nova senha."
+          : "Confira sua caixa de entrada e o spam. Abra o link de confirmação e volte para entrar. Se já tem conta, use sua forma de entrada habitual ou toque em “Esqueci minha senha”.")
+      }
+    } catch (falha) {
+      setErro((falha as Error).message)
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  return (
+    <Moldura titulo={conta && entrar ? "Entrar de novo" : titulos[acao]} texto={
+      criar ? "Use um e-mail que você possa acessar. Vamos enviar um link de confirmação."
+        : recuperar ? "Informe seu e-mail para receber um link de recuperação."
+          : acao === "resend" ? "Informe o e-mail e a senha do cadastro para pedir outro link." : undefined
+    }>
+      <form method="post" onSubmit={(e) => void enviar(e)} className="grid min-w-0 gap-4" aria-busy={ocupado}>
+        {aviso && <p role="status" className="rounded-xl bg-secondary p-3 text-secondary-foreground">{aviso}</p>}
+        <Field>
+          <FieldLabel htmlFor="email">E-mail</FieldLabel>
+          <Input id="email" name="email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
+            value={email} required maxLength={254} readOnly={!!conta || ocupado}
+            onChange={(e) => { setEmail(e.target.value); setErro(""); setAviso("") }} />
+        </Field>
+        {!recuperar && (
+          <Field>
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
+              <FieldLabel htmlFor="senha">Senha</FieldLabel>
+              <button type="button" aria-controls="senha" className="min-h-11 font-semibold text-primary underline underline-offset-4"
+                onClick={() => setMostrar(!mostrar)}>{mostrar ? "Ocultar senha" : "Mostrar senha"}</button>
+            </div>
+            <Input key={acao} id="senha" name="password" type={mostrar ? "text" : "password"} required readOnly={ocupado}
+              autoComplete={criar ? "new-password" : "current-password"} autoCapitalize="none" spellCheck={false}
+              aria-describedby={criar ? "ajuda-senha" : undefined} onChange={() => setErro("")} />
+            {criar && <p id="ajuda-senha" className="text-sm text-muted-foreground">Use de 12 a 128 caracteres. Pode ser uma frase.</p>}
+          </Field>
+        )}
+        <Falha texto={erro} />
+        <Button type="submit" size="lg" disabled={ocupado}>
+          {ocupado && <Spinner data-icon="inline-start" />}
+          {entrar ? "Entrar" : recuperar ? "Enviar link de recuperação" : titulos[acao]}
+        </Button>
+        <div className="flex flex-wrap justify-between gap-x-4 [&_button]:underline [&_button]:underline-offset-4">
+          {entrar && <Button type="button" variant="link" className="px-0" disabled={ocupado} onClick={() => trocar("recover")}>Esqueci minha senha</Button>}
+          {!conta && entrar && <Button type="button" variant="link" className="px-0" disabled={ocupado} onClick={() => trocar("resend")}>Reenviar confirmação</Button>}
+          {!conta && entrar && <Button type="button" variant="link" className="px-0" disabled={ocupado} onClick={() => trocar("signup")}>Criar conta</Button>}
+          {!entrar && <Button type="button" variant="link" className="px-0" disabled={ocupado} onClick={() => trocar("password")}>Entrar com e-mail</Button>}
+        </div>
+        <Button type="button" variant="outline" onClick={() => navegar("/", true)} disabled={ocupado}>
+          {conta ? "Voltar para o app" : "Voltar ao início"}
+        </Button>
+      </form>
+    </Moldura>
+  )
+}
+
 /** Aparece quando o acesso vence. */
 export function Entrar() {
   const { usuario } = useConta()
+  if (usuario?.porEmail && comEmail) return <AcessoEmail conta={usuario.email} />
   return (
     <Moldura titulo="Entrar de novo" texto={`Escolha ${usuario?.email ?? "sua conta"} para enviar os registros guardados neste aparelho.`}>
       <BotaoGoogle />

@@ -13,7 +13,7 @@ Cada linha liga um pedido do documento do MilhoGestor à tela que o atende e aos
 | REQ-01.1 | Nome, lema e as cinco cores da marca | Entrada, menu, ícone e PDF | TST-E2E-45, 70 |
 | REQ-01.2 | Logotipo de espiga com folhas verdes | Entrada, menu, ícone e PDF | TST-E2E-45, 70. Redesenhado em 27/12/2026, veja BKL-01 |
 | REQ-01.3 | Ícones e fotos do campo, botões arredondados, menu simples, sem excesso | Todas as telas | TST-E2E-40 a 43, 47, 48, 70 |
-| REQ-02.1 | Cadastro, login e recuperação de senha. Desde 27/12/2026, só pela conta do Google, que cuida da senha | Entrada e `/entrar` | TST-SRV-01, 09, 13, 14, TST-E2E-29, 38, 39 |
+| REQ-02.1 | Cadastro com e-mail e senha, confirmação obrigatória, reenvio e recuperação, além do Google | Entrada, `/criar-conta` e `/entrar`, após [ativação](acesso-email.md) | TST-SRV-01, 09, 13, 14, 28 a 33, TST-E2E-29, 38, 39, 131 a 133 |
 | REQ-02.5 | Criar conta e entrar com o Google, se a pessoa quiser. Pedido de 26/12/2026 | Entrada do site e do APK, depois de configurado. Veja BKL-15 | TST-SRV-01, 09, 13 e 14, TST-E2E-29, 38, 39, 49, 89, 93 a 95 |
 | REQ-02.6 | Levar para a conta os registros feitos sem conta, com as fotos. Pedido de 26/12/2026 | Aviso no início e em `/perfil`, no APK e no site de demonstração, depois de entrar | TST-E2E-99 |
 | REQ-02.2 | Perfil do produtor | `/perfil` | TST-E2E-30 |
@@ -73,6 +73,11 @@ Estes testes falharam por um erro real do app, que foi corrigido em seguida. For
 | TST-E2E-83 | A falha no envio de uma foto segurava o registro seguinte |
 | TST-E2E-84, 86 | Trocar de conta podia excluir a conta errada ou limpar registros por enviar |
 | TST-E2E-87 | Uma atualização interrompida deixava de buscar os dados do outro aparelho |
+| TST-E2E-104, 109 | O retorno da edição perdia a categoria e a mudança de semana mantinha um filtro de data invisível |
+| TST-E2E-115 | A pergunta de localização cobria a confirmação do cadastro rápido |
+| TST-E2E-127 | O botão de remover a quinta foto recebia o toque em Salvar |
+| TST-E2E-128 | Faltava cancelar uma edição sem recuperar a alteração depois. Em 200%, o rascunho empurrava Salvar para fora da tela |
+| TST-E2E-129 | Um novo registro podia usar talhões ou rascunhos de outra fazenda |
 
 ## Melhorias aprovadas em 27/12/2026
 
@@ -134,7 +139,9 @@ Em 27/12/2026, a versão com e-mail e senha no Supabase saiu do projeto, porque 
 
 Os parágrafos seguintes registram verificações anteriores a essa mudança.
 
-Em 27/12/2026, com as melhorias aprovadas nesse dia, passaram os 81 testes de cálculos, servidor e banco e os 93 cenários principais do Chromium. Passaram também os do pacote Android com a ponte simulada, os da conta do Google e os da demonstração. O código Java novo (compartilhamento, voz, localização e avisos) ainda não foi compilado nem testado em aparelho, veja BKL-22.
+Em 27/12/2026, com as melhorias aprovadas nesse dia, passaram os 81 testes de cálculos, servidor e banco e os 93 cenários principais do Chromium. Passaram também os do pacote Android com a ponte simulada, os da conta do Google e os da demonstração.
+
+Em 28/12/2026, o APK foi compilado e instalado no emulador Android 16. A [matriz por perfil](matriz-qa-personas.md) registra os cenários, correções e limites dessa rodada. O cadastro com confirmação usou o Firebase Auth Emulator e um servidor local.
 
 Em 26/12/2026, passaram os 37 testes de cálculos e banco e os 66 cenários do Chromium da versão com contas. Também passaram a checagem de tipos, o lint e a geração dos pacotes local e de produção.
 
@@ -155,16 +162,17 @@ O WebKit no Windows passou por verificações parciais, incluindo anexos sem con
 | BKL-01 | Conferir o logotipo com o da proposta | A espiga foi redesenhada, mas o arquivo da proposta não veio junto |
 | BKL-03 | Revisar a política de privacidade e informar o responsável | O texto é um rascunho |
 | BKL-04 | Definir preços e escolher o provedor de pagamento | O documento pede para não cobrar antes disso |
-| BKL-05 | Testar em aparelhos Android de verdade e, depois, no iPhone | As verificações usam emulador Android 16 e navegadores com toque e tamanhos de tela simulados |
+| BKL-05 | Testar em aparelhos Android físicos | As verificações usam emulador Android 16 e navegadores com toque e tamanhos de tela simulados |
 | BKL-13 | Pedir novo aceite quando a política mudar | A versão aceita já fica gravada |
 | BKL-14 | Medir a sincronização em aparelhos reais com milhares de registros | O app agora baixa só as tabelas que mudaram. A primeira busca ainda traz tudo |
 | BKL-15 | Entrar com o Google em um celular físico | O servidor e o cadastro no Google estão no ar. O login completo pelo APK só foi feito com um Google simulado |
 | BKL-21 | Pedir ao Google a verificação da marca | Até lá, a tela do Google mostra `camsaudiovisual.workers.dev` no lugar de MilhoGestor |
 | BKL-20 | Levar as fotos para o R2, restaurar uma conta e criar uma cópia de segurança fora da Cloudflare | O plano gratuito dá 5 GB para todas as contas juntas. O R2 pede cartão |
 | BKL-18 | Pedir autorização ao CEPEA antes de cobrar pelo app | Os dados têm licença CC BY-NC 4.0, sem uso comercial. A exceção do quadro para outros sites precisa ser confirmada com eles |
-| BKL-22 | Compilar o APK e testar em celular o compartilhamento com fotos, a voz, a localização, os avisos, o CSV e o ZIP | O código Java foi escrito em um computador sem JDK nem SDK do Android. Alguns fabricantes seguram avisos de apps em segundo plano |
+| BKL-22 | Conferir em Android físico a câmera, o compartilhamento, a transcrição por voz, o GPS, os avisos em segundo plano e os arquivos | O emulador permite testar permissões, câmera virtual, abertura dos serviços e arquivos. O comportamento do fabricante e os sensores reais ainda exigem aparelho |
+| BKL-25 | Ativar o cadastro com senha e validar a entrega de e-mail | A integração local passou. Falta a [configuração de produção](acesso-email.md), incluindo a migração 0003 |
 | BKL-23 | Contratar o Open-Meteo ou trocar de fonte antes de cobrar pelo app | O acesso gratuito é [só para uso não comercial](https://open-meteo.com/en/terms), com menos de 10 mil consultas por dia. Os dados têm licença CC BY 4.0 |
 | BKL-24 | Modo Equipe | Adiado a pedido em 27/12/2026 |
 | BKL-19 | Registrar o app na [verificação de desenvolvedores do Android](https://developer.android.com/developer-verification) | O Google vai estender a regra a todos os apps em 2027. Sem o registro, instalar e atualizar o APK vai exigir o modo avançado do celular. A conta gratuita atende até 50 aparelhos |
 
-BKL-02 (publicar o cadastro por e-mail e senha) e BKL-12 (link de e-mail à prova de antivírus) foram encerrados em 27/12/2026, com a saída da versão com e-mail e senha.
+BKL-02 e BKL-12 foram encerrados em 27/12/2026 com a retirada do cadastro por senha do Supabase. A integração de 28/12/2026 usa Firebase Authentication e está em BKL-25.

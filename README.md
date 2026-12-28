@@ -60,6 +60,8 @@ O site e o APK saem a cada envio para a `main`. Os passos abaixo ligam o botão 
 
 A conta fica no servidor da pasta [`servidor`](servidor), um Worker da Cloudflare que cabe no plano gratuito e responde às rotas que a biblioteca `supabase-js` usa no app. Por isso, as variáveis do passo 6 têm `SUPABASE` no nome. Nenhum projeto no Supabase é necessário. Cada produtor tem um banco só dele, com os registros e as fotos (Durable Object). Uma lista central guarda só as contas e os planos (D1).
 
+Para consultar os cadastros ou oferecer **Criar conta** e **Entrar com e-mail** junto do Google, siga o [guia de acesso por e-mail](docs/acesso-email.md). Em bancos existentes, confira duplicatas e aplique a migração 0003 antes de atualizar o Worker, mesmo que o botão ainda esteja desligado. A senha, a confirmação e a recuperação usam o Firebase Authentication.
+
 1. Na pasta `servidor`, com o [Wrangler](https://developers.cloudflare.com/workers/wrangler/) conectado à sua conta, rode `wrangler d1 create milhogestor`, copie o `database_id` para `wrangler.jsonc` e rode `wrangler d1 migrations apply milhogestor --remote`.
 2. Rode `wrangler deploy`. O endereço que aparecer no fim é o do servidor. Se ele, o site ou o APK mudarem de endereço, atualize `RETORNOS` e `ORIGENS` em `wrangler.jsonc`.
 3. No [Google Auth Platform](https://console.cloud.google.com/auth), crie um projeto e informe o nome do app e o e-mail de contato. Em **Clients**, crie um cliente do tipo **Web application**, inclusive para o APK. Em **Authorized redirect URIs**, use o endereço do servidor seguido de `/auth/v1/callback`. Peça só os escopos `openid`, `email` e `profile`.
@@ -112,6 +114,10 @@ python -X utf8 testes/e2e/demonstracao.py
 
 `npm test` confere os cálculos e o servidor da Cloudflare. Antes de publicar uma mudança em `servidor`, repita com `MINIFLARE` apontando para a pasta `node_modules/miniflare` de uma instalação do Wrangler, para usar o motor da Cloudflare: ele recusa coisas que o Node aceita. A suíte de navegador sobe esse mesmo servidor no computador, com dados temporários em memória. Ela exercita o Chromium com toque, vários tamanhos de tela, letra ampliada e cenários com e sem internet.
 
+## QA centrado no usuário
+
+A matriz priorizada por perfil está em [docs/matriz-qa-personas.md](docs/matriz-qa-personas.md). Os dados fictícios dos perfis ficam em `testes/fixtures/personas-qa.json`.
+
 ## Onde fica cada coisa
 
 | Pasta | O que tem |
@@ -120,7 +126,7 @@ python -X utf8 testes/e2e/demonstracao.py
 | `src/dados` | O que fica guardado no aparelho, a fila de envio, a conta e o backup |
 | `src/telas` | As telas |
 | `src/components` | Peças usadas em várias telas |
-| `servidor` | Conta do Google e registros na nuvem, na Cloudflare. Usado pelo APK e pelo site de demonstração |
+| `servidor` | Contas do Google ou com e-mail e senha, registros na Cloudflare. Usado pelo APK e pelo site de demonstração |
 | `scripts` | Servidor de teste para este computador e geração do APK |
 | `testes` | Cálculos, servidor e telas |
 

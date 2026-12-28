@@ -92,6 +92,10 @@ public final class MainActivity extends Activity {
         raiz.addView(web);
         setContentView(raiz);
         WebSettings config = web.getSettings();
+        // Aumente a fonte base para que os espaços e as colunas em rem acompanhem
+        // a letra do Android. O zoom de texto do WebView ampliaria a letra duas vezes.
+        config.setDefaultFontSize(Math.round(config.getDefaultFontSize() * getResources().getConfiguration().fontScale));
+        config.setTextZoom(100);
         config.setJavaScriptEnabled(true);
         config.setDomStorageEnabled(true);
         config.setAllowFileAccess(false);

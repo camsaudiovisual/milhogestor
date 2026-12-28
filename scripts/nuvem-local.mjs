@@ -17,9 +17,13 @@ const LOCAL = `http://localhost:${PORTA}`
 export const SERVIDOR = "https://milho.supabase.co"
 export const VOLTA = "br.com.camsaudiovisual.milhogestor://entrar"
 export const SEGREDO = "segredo-somente-dos-testes-0123456789"
-const ESQUEMA = (await Promise.all(["0001_inicial.sql", "0002_indices.sql"].map((nome) => readFile(new URL(`migracoes/${nome}`, PASTA), "utf8")))).join("\n")
+const ESQUEMA = (await Promise.all(["0001_inicial.sql", "0002_indices.sql", "0003_acesso_email.sql"].map((nome) => readFile(new URL(`migracoes/${nome}`, PASTA), "utf8")))).join("\n")
+const emulador = process.env.FIREBASE_AUTH_EMULATOR_HOST
+if (emulador && !/^127\.0\.0\.1:\d{1,5}$/.test(emulador)) throw new Error("Use o Firebase Auth Emulator em 127.0.0.1:PORTA.")
+const rede = globalThis.fetch
 const VARIAVEIS = {
   SEGREDO, GOOGLE_CLIENT_ID: "cliente", GOOGLE_CLIENT_SECRET: "chave",
+  ...(emulador ? { FIREBASE_API_KEY: "demo-milhogestor" } : {}),
   RETORNOS: [VOLTA, "https://site.exemplo/app/", `${LOCAL}/`, `${LOCAL}/milhogestor/`], ORIGENS: ["https://site.exemplo", LOCAL],
 }
 const b64 = (x) => Buffer.from(JSON.stringify(x)).toString("base64url")
@@ -27,6 +31,12 @@ const b64 = (x) => Buffer.from(JSON.stringify(x)).toString("base64url")
 /** O código do Google de mentira já leva a pessoa dentro dele. */
 export const codigoDoGoogle = (pessoa) => b64(pessoa)
 async function googleDeMentira(req) {
+  const url = new URL(req.url)
+  if (emulador && ["identitytoolkit.googleapis.com", "securetoken.googleapis.com"].includes(url.hostname)) {
+    return rede(`http://${emulador}/${url.hostname}${url.pathname}${url.search}`, {
+      method: "POST", headers: req.headers, body: await req.text(), redirect: "error",
+    })
+  }
   if (req.url !== "https://oauth2.googleapis.com/token") return new Response("fora do teste", { status: 500 })
   const q = new URLSearchParams(await req.text())
   if (q.get("client_secret") !== "chave" || q.get("redirect_uri") !== `${SERVIDOR}/auth/v1/callback`) return new Response("{}", { status: 400 })
@@ -73,6 +83,8 @@ export function armazenamento() {
         nivel--
       }
     },
+    async setAlarm(quando) { this.alarme = quando },
+    async deleteAlarm() { this.alarme = null },
     async deleteAll() {
       db = new DatabaseSync(":memory:")
     },
@@ -93,6 +105,7 @@ function comNode() {
     TENTATIVAS: { limit: async () => ({ success: true }) },
     API_LIMITES: { limit: async () => ({ success: true }) },
     POR_CONTA: { limit: async () => ({ success: true }) },
+    POR_EMAIL: { limit: async () => ({ success: true }) },
     CONTAS: {
       idFromName: (nome) => nome,
       get(nome) {
@@ -107,8 +120,9 @@ function comNode() {
 async function comMiniflare(pasta) {
   const { Miniflare, convertV4MiniflareOptions } = await import(pathToFileURL(join(pasta, "dist/src/index.js")))
   const mf = new Miniflare(convertV4MiniflareOptions({
-    modules: await Promise.all(["index.js", "conta.js"].map(async (nome) => ({ type: "ESModule", path: nome, contents: await readFile(new URL(`src/${nome}`, PASTA), "utf8") }))),
+    modules: await Promise.all(["index.js", "conta.js", "http.js", "email.js"].map(async (nome) => ({ type: "ESModule", path: nome, contents: await readFile(new URL(`src/${nome}`, PASTA), "utf8") }))),
     compatibilityDate: "2026-12-01",
+    compatibilityFlags: ["fetch_redirect_error"],
     bindings: VARIAVEIS,
     durableObjects: { CONTAS: { className: "Conta", useSQLite: true } },
     d1Databases: ["DB"],
@@ -116,6 +130,7 @@ async function comMiniflare(pasta) {
       TENTATIVAS: { namespace_id: "1", simple: { limit: 100_000, period: 60 } },
       API_LIMITES: { namespace_id: "2", simple: { limit: 100_000, period: 60 } },
       POR_CONTA: { namespace_id: "3", simple: { limit: 100_000, period: 60 } },
+      POR_EMAIL: { namespace_id: "4", simple: { limit: 100_000, period: 60 } },
     },
     outboundService: googleDeMentira,
   }))

@@ -39,6 +39,15 @@ def TST_E2E_104(p):
     ir(p, "/financeiro")
     conferir(texto(p), "R$ 18.600,00")
     assert sorted(v["situacao"] for v in linhas(p, "vendas")) == ["contrato", "entregue"]
+    categoria = p.get_by_role("combobox", name="Categoria")
+    categoria.select_option("fretes")
+    p.get_by_role("link", name="Frete", exact=True).tap()
+    tocar(p, "Voltar")
+    expect(categoria).to_have_value("fretes")
+    ir(p, "/colheitas")
+    assert "sem preço de venda" not in texto(p)
+    p.get_by_role("link", name="Ver vendas por lote da safra").tap()
+    ver(p, "Cerealista")
 
 
 def TST_E2E_105(p):
@@ -160,6 +169,8 @@ def TST_E2E_109(p):
     [x] = linhas(p, "diario")
     assert (x["situacao"], x["data"]) == ("planejada", dia(-8)), x
     semana = p.get_by_role("region", name="Semana")
+    semana.locator("[aria-current=date]").tap()
+    ver(p, "Nenhum registro em")
     arrastar = """(e, dx) => {
       const toque = x => new Touch({identifier: 1, target: e, clientX: x, clientY: 50})
       e.dispatchEvent(new TouchEvent('touchstart', {bubbles: true, touches: [toque(200)], changedTouches: [toque(200)]}))
@@ -169,7 +180,14 @@ def TST_E2E_109(p):
         if semana.get_by_role("button", name="com atraso").count():
             break
         semana.evaluate(arrastar, 100)
-    semana.get_by_role("button", name="com atraso, 1 registro").wait_for()
+    expect(p.get_by_role("link", name="Capinar")).to_be_visible(timeout=1500)
+    semana.get_by_role("button", name="com atraso, 1 registro").tap()
+    expect(semana.locator("[aria-pressed=true]")).to_have_count(1)
+    tocar(p, "Voltar para a semana de hoje")
+    semana.locator("[aria-current=date]").tap()
+    tocar(p, "Semana anterior")
+    expect(p.get_by_role("link", name="Capinar")).to_be_visible(timeout=1500)
+    expect(semana.locator("[aria-pressed=true]")).to_have_count(0)
     tocar(p, "Voltar para a semana de hoje")
     expect(semana.locator("[aria-current=date]")).to_have_count(1)
     expect(p.get_by_role("button", name="Voltar para a semana de hoje")).to_have_count(0)

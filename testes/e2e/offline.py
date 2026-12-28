@@ -210,8 +210,12 @@ def TST_E2E_16(p):
     q.base = p.base
     q.goto("/diario")
     ver(q, "Fechar")
+    q.locator('header a[href="/envio"]').tap()
+    ver(q, "Esperando envio")
+    expect(q.get_by_role("button", name="Aguardando conexão")).to_be_disabled(timeout=1200)
     com_internet(q)
     enviado(q)
+    expect(q.get_by_role("button", name="Enviar e atualizar agora")).to_be_enabled()
     chegaram(q, "Fechar")
 
 

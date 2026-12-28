@@ -2,12 +2,11 @@ import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { ArrowRight01Icon, BarnsIcon, Cancel01Icon, Search01Icon } from "@hugeicons/core-free-icons"
+import { ArrowRight01Icon, Cancel01Icon, Search01Icon } from "@hugeicons/core-free-icons"
 import { Espiga } from "@/components/marca"
 import { ICONES_DIARIO } from "@/components/icones-diario"
-import { Vazio } from "@/components/lista"
+import { FaltaTalhao } from "@/components/registro"
 import { Pagina } from "@/components/pagina"
-import { BotaoLink } from "@/components/botao-link"
 import { BotaoDeVoz } from "@/components/botao-voz"
 import { useDados } from "@/dados/armazem"
 import { useRecorte } from "@/dados/recorte"
@@ -19,6 +18,7 @@ const destaques = [
   {
     rota: "/despesas/nova",
     nome: "Despesa",
+    termos: "gastos custos",
     arte: (
       <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
         <g transform="rotate(-10 30 32)">
@@ -74,24 +74,27 @@ function semAcentos(texto: string) {
   return texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 }
 
+const termosDoCampo: Partial<Record<TipoDiario, string>> = {
+  adubacao: "adubos fertilizantes",
+  defensivo: "pulverização",
+  plantio: "plantação semeadura",
+}
+
 export function Registrar() {
   const [busca, setBusca] = useState("")
   const campo = useRef<HTMLInputElement>(null)
   const termos = semAcentos(busca.trim()).split(/\s+/)
-  const inclui = (nome: string) => termos.every((termo) => semAcentos(nome).includes(termo))
-  const principais = destaques.filter(({ nome }) => inclui(nome))
-  const atividades = (Object.keys(ICONES_DIARIO) as TipoDiario[]).filter((tipo) => inclui(TIPOS_DIARIO[tipo]))
+  function inclui(nome: string, outros = "") {
+    const texto = semAcentos(`${nome} ${outros}`)
+    return termos.every((termo) => texto.includes(termo) ||
+      (termo.length > 3 && texto.includes(termo.replace(/oes$/, "ao").replace(/s$/, ""))))
+  }
+  const principais = destaques.filter((d) => inclui(d.nome, d.termos))
+  const atividades = (Object.keys(ICONES_DIARIO) as TipoDiario[]).filter((tipo) => inclui(TIPOS_DIARIO[tipo], termosDoCampo[tipo]))
   const quantidade = principais.length + atividades.length
   const { fazenda, safra } = useRecorte()
   const { talhoes } = useDados()
-  if (!talhoes.length)
-    return (
-      <Pagina titulo="Registrar">
-        <Vazio icone={BarnsIcon} titulo="Primeiro, cadastre um talhão" texto="Todo registro do campo fica ligado a um talhão da fazenda.">
-          <BotaoLink para="/fazendas">Ir para fazendas e talhões</BotaoLink>
-        </Vazio>
-      </Pagina>
-    )
+  if (!talhoes.some((t) => !fazenda || t.fazenda_id === fazenda.id)) return <FaltaTalhao titulo="Registrar" />
   return (
     <Pagina titulo="O que você fez hoje?">
       {(fazenda || safra) && (

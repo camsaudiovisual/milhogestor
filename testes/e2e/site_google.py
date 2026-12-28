@@ -28,6 +28,7 @@ def TST_E2E_66(p):
         p.set_viewport_size(dict(width=largura, height=850))
         for tema in ("escuro", "claro"):
             tocar(p, "Usar modo " + tema)
+            expect(titulo.get_by_text("saca de milho", exact=True)).to_have_css("color", "rgb(255, 201, 40)")
             for acao in acoes:
                 expect(acao).to_be_visible()
                 expect(acao).not_to_have_css("box-shadow", "none")

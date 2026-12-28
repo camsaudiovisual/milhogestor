@@ -43,6 +43,7 @@ final class Atualizacoes {
     private static final String APK = "MilhoGestor.apk";
     private static final String PREFIXO = "atualizacao-";
     private static final String CONFIRMAR = "confirmar-versao";
+    private static final String ULTIMA_CONSULTA = "ultima-consulta-concluida";
     private static final long TAMANHO_MAXIMO = 60_000_000L;
     private static final long UMA_HORA = 60 * 60 * 1000L;
     private final Activity tela;
@@ -75,6 +76,7 @@ final class Atualizacoes {
     Atualizacoes(Activity tela) {
         this.tela = tela;
         preferencias = tela.getPreferences(Context.MODE_PRIVATE);
+        ultima = preferencias.getLong(ULTIMA_CONSULTA, 0);
         // Antes do Android 13 outro app poderia forjar esta resposta. O sorteio impede.
         resposta = tela.getPackageName() + ".INSTALACAO." + UUID.randomUUID();
         try {
@@ -111,7 +113,7 @@ final class Atualizacoes {
         if (aviso != null && aviso.isShowing()) return;
         solicitada |= manual;
         long agora = System.currentTimeMillis();
-        if (consultando || (!manual && agora - ultima < intervalo)) return;
+        if (consultando || (!manual && agora >= ultima && agora - ultima < intervalo)) return;
         consultando = true;
         ultima = agora;
         if (manual) mensagem("Procurando atualização…");
@@ -188,8 +190,11 @@ final class Atualizacoes {
         String[] partes = achada.split(" ");
         if (!maisNova(partes[0])) {
             falhou("Você já usa a versão mais recente.");
+            aguardarProximaConsulta();
             return;
         }
+        // O Android pode fechar o app ao liberar a instalação. Nesse caso, retome ao abrir.
+        preferencias.edit().remove(ULTIMA_CONSULTA).apply();
         nova = partes[0];
         tamanho = Long.parseLong(partes[1]);
         semPermissao = !tela.getPackageManager().canRequestPackageInstalls();
@@ -203,11 +208,18 @@ final class Atualizacoes {
         solicitada = false;
     }
 
+    private void aguardarProximaConsulta() {
+        solicitada = false;
+        ultima = System.currentTimeMillis();
+        preferencias.edit().putLong(ULTIMA_CONSULTA, ultima).apply();
+    }
+
     private void pedirPermissao() {
         aviso = new AlertDialog.Builder(tela)
             .setTitle("Receber as novidades sozinho?")
             .setMessage("A versão " + nova + " está disponível. Na próxima tela, permita que o MilhoGestor instale as próprias atualizações. É só desta vez. Depois, elas entram sozinhas e seus registros continuam no celular.")
-            .setNegativeButton("Agora não", (d, i) -> solicitada = false)
+            .setNegativeButton("Agora não", (d, i) -> aguardarProximaConsulta())
+            .setOnCancelListener(d -> aguardarProximaConsulta())
             .setNeutralButton("Baixar", (d, i) -> navegador())
             .setPositiveButton("Permitir", (d, i) -> {
                 try {

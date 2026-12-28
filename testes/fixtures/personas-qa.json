@@ -1,0 +1,16 @@
+{
+  "produto": "MilhoGestor",
+  "uso": "Dados fictícios para execução manual e E2E. Não representam contas reais.",
+  "perfis": [
+    {"id":"joao-produtor","nome":"João Batista","papel":"produtor","email":"qa.joao.produtor@exemplo.com","contexto":"35 ha, Android intermediário, sinal irregular","tarefas":["primeiro-uso","registrar-diario","offline-com-fila","corrigir-registro"]},
+    {"id":"aline-gestora","nome":"Aline Souza","papel":"gestora da operação","email":"qa.aline.gestora@exemplo.com","contexto":"120 ha, alterna celular e computador","tarefas":["painel-por-talhao","custos","relatorios-pdf","comparar-safras"]},
+    {"id":"carlos-operador","nome":"Carlos Mendes","papel":"operador de máquinas","email":"qa.carlos.operador@exemplo.com","contexto":"Registra entre talhões, pouco teclado","tarefas":["registro-rapido","atividade-planejada","confirmar-salvamento"]},
+    {"id":"tereza-iniciante","nome":"Tereza Lima","papel":"produtora iniciante","email":"qa.tereza.iniciante@exemplo.com","contexto":"Baixa familiaridade digital, celular para mensagens","tarefas":["primeiro-uso","registrar-ocorrencia","desfazer-com-seguranca"]},
+    {"id":"rafael-tecnico","nome":"Rafael Nascimento","papel":"tecnico agricola","email":"qa.rafael.tecnico@exemplo.com","contexto":"Atende varias propriedades","tarefas":["trocar-propriedade","historico-talhao","sincronizar-outro-aparelho"]},
+    {"id":"beatriz-conformidade","nome":"Beatriz Rocha","papel":"agronoma de conformidade","email":"qa.beatriz.conformidade@exemplo.com","contexto":"Precisa de rastreabilidade","tarefas":["historico-registro","fotos-do-diario","relatorio-operacoes"]},
+    {"id":"lucas-financeiro","nome":"Lucas Ferreira","papel":"gestor financeiro","email":"qa.lucas.financeiro@exemplo.com","contexto":"Não acompanha o campo diariamente","tarefas":["custo-por-talhao","custo-por-saca","resultado-financeiro"]},
+    {"id":"julia-administrativa","nome":"Julia Martins","papel":"assistente administrativa","email":"qa.julia.administrativa@exemplo.com","contexto":"Lança dados de papel, audio e mensagens","tarefas":["editar-sem-apagar-historico","backup-json","restaurar-backup"]},
+    {"id":"samuel-baixa-visao","nome":"Samuel Oliveira","papel":"produtor com baixa visão","email":"qa.samuel.baixavisao@exemplo.com","contexto":"Usa zoom do sistema e contraste elevado","tarefas":["primeiro-uso-ampliado","navegacao-teclado","confirmar-dialogo"]},
+    {"id":"camila-cooperativa","nome":"Camila Torres","papel":"usuaria de cooperativa","email":"qa.camila.cooperativa@exemplo.com","contexto":"Consulta dados delegados de varios produtores","tarefas":["troca-de-conta","isolamento-de-dados","exportacao"]}
+  ]
+}

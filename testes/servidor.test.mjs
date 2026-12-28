@@ -579,6 +579,35 @@ test("TST-SRV-27 limite do JSON considera bytes e rejeita UTF-8 inválido", asyn
   await recusar(chamar(ana, "POST", "/rest/v1/fazendas", invalido), 400, "PGRST102")
 })
 
+test("TST-SRV-28 Google não vincula nem substitui uma identidade por e-mail", async () => {
+  const id = randomUUID(), data = new Date().toISOString()
+  const email = "isolada@example.com"
+  await nuvem.DB.prepare("insert into contas (id, firebase_uid, email, criado_em, atualizado_em) values (?, ?, ?, ?, ?)")
+    .bind(id, "teste-por-email", email, data, data).run()
+  for (const sub of ["outra-pessoa", "ana@exemplo.com"]) {
+    const volta = await passarPeloGoogle({ sub, email: email.toUpperCase() })
+    assert.equal(volta.get("error_code"), "identity_conflict")
+    assert.equal(volta.has("code"), false)
+  }
+  const isolada = await nuvem.DB.prepare("select id, google from contas where email = ?").bind(email).first()
+  assert.equal(isolada.id, id)
+  assert.equal(isolada.google, null)
+  const original = await nuvem.DB.prepare("select email from contas where id = ?").bind(ana.id).first()
+  assert.equal(original.email, "ana@exemplo.com")
+  assert.equal((await ler(ana, "fazendas")).length, 1)
+})
+
+test("TST-SRV-29 dados de cadastro inválidos não criam conta nem devolvem a senha", async () => {
+  for (const [email, senha, codigo] of [["sem-endereco", "Senha de teste local", "email_address_invalid"],
+    ["teste-curto@example.com", "curta", "weak_password"], ["teste-grande@example.com", "a".repeat(129), "weak_password"]]) {
+    const r = await chamar(null, "POST", "/auth/v1/signup", { email, password: senha })
+    assert.equal(r.status, 400)
+    assert.equal(r.corpo.code, codigo)
+    assert.ok(!JSON.stringify(r.corpo).includes(senha))
+    assert.equal(await nuvem.DB.prepare("select id from contas where email = ?").bind(email).first(), null)
+  }
+})
+
 // Por último: quebra a lista central.
 test("TST-SRV-16 falha do servidor responde 503, e nem a sessão nem a conta se perdem", async () => {
   await nuvem.DB.prepare("alter table contas rename to contas_fora").run()

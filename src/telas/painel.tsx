@@ -81,23 +81,27 @@ function PrimeirosPassos() {
     { feito: d.plantios.length > 0, titulo: "Lance o primeiro plantio", texto: "Talhão, data e cultivar", rota: "/plantios/novo", lista: "/plantios" },
   ]
   const atual = passos.findIndex((p) => !p.feito)
+  // No celular, depois do primeiro passo, dê espaço à próxima ação acima do aviso de sucesso.
+  const emAndamento = d.fazendas.length > 0
   return (
     <Card className="overflow-hidden pt-0 @5xl/app:grid @5xl/app:grid-cols-2 @5xl/app:gap-0 @5xl/app:py-0">
-      <img src={enderecoDe("/fotos/plantio.webp")} alt="" width={900} height={428} className="h-[clamp(6rem,38vw,14rem)] @max-[23rem]/tela:h-[29vw] w-full object-cover @5xl/app:h-full" />
+      <img src={enderecoDe("/fotos/plantio.webp")} alt="" width={900} height={428} className={cn("h-[clamp(6rem,38vw,14rem)] @max-[23rem]/tela:h-[29vw] w-full object-cover @5xl/app:h-full", emAndamento && "@max-5xl/app:hidden")} />
       <CardContent className="@5xl/app:py-6">
-        <h2 className="max-w-xl text-xl leading-tight font-bold tracking-tight text-titulo @5xl/app:text-2xl">
-          Saiba quanto custa cada saca
-        </h2>
-        <p className="mt-1.5 max-w-xl text-sm text-muted-foreground @5xl/app:text-base">
-          O MilhoGestor junta o diário, os insumos, os gastos e a colheita, mesmo sem sinal, e calcula o resultado da safra.
-        </p>
+        <div className={emAndamento ? "@max-5xl/app:hidden" : undefined}>
+          <h2 className="max-w-xl text-xl leading-tight font-bold tracking-tight text-titulo @5xl/app:text-2xl">
+            Saiba quanto custa cada saca
+          </h2>
+          <p className="mt-1.5 max-w-xl text-sm text-muted-foreground @5xl/app:text-base">
+            O MilhoGestor junta o diário, os insumos, os gastos e a colheita, mesmo sem sinal, e calcula o resultado da safra.
+          </p>
+        </div>
         <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-xl">Comece por aqui</CardTitle>
           <span className="text-sm font-semibold text-primary">{passos.filter((p) => p.feito).length} de {passos.length} concluídos</span>
         </div>
         {!d.fazendas.length && (
           <BotaoLink para="/comecar" variant="secondary" className="mt-3 w-full">
-            Cadastrar tudo em uma tela
+            Cadastrar fazenda, talhões e safra
           </BotaoLink>
         )}
         <ol className="passos mt-3">

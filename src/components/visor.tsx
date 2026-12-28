@@ -97,7 +97,14 @@ function Ampliavel({ caminho, vista, mudar, passar }: { caminho: string; vista: 
 }
 
 /** Miniaturas que abrem a foto em tela cheia. O z-10 deixa o toque passar por cima do link do cartão. */
-export function Fotos({ caminhos, mostrar = caminhos.length, texto, className }: { caminhos: string[]; mostrar?: number; /** Vai junto quando a foto é compartilhada. */ texto: string; className?: string }) {
+export function Fotos({ caminhos, mostrar = caminhos.length, texto, className, envolver }: {
+  caminhos: string[]
+  mostrar?: number
+  /** Vai junto quando a foto é compartilhada. */
+  texto: string
+  className?: string
+  envolver?: (botao: React.ReactNode, caminho: string, indice: number) => React.ReactNode
+}) {
   const [aberta, setAberta] = useState<number | null>(null)
   const [vista, setVista] = useState(INTEIRA)
   const [enviando, setEnviando] = useState(false)
@@ -136,19 +143,22 @@ export function Fotos({ caminhos, mostrar = caminhos.length, texto, className }:
 
   return (
     <>
-      {caminhos.slice(0, mostrar).map((c, i) => (
-        <button key={c} type="button" className="relative z-10 rounded-lg" aria-label={`Ampliar foto ${i + 1} de ${total}`} onClick={() => abrir(i)}>
-          <Foto caminho={c} className={cn("size-20 rounded-lg", className)} />
-          {i === mostrar - 1 && total > mostrar && (
-            <span className="absolute inset-0 grid place-items-center rounded-lg bg-black/55 font-bold text-white" aria-hidden="true">+{total - mostrar}</span>
-          )}
-        </button>
-      ))}
+      {caminhos.slice(0, mostrar).map((c, i) => {
+        const botao = (
+          <button key={c} type="button" className="relative z-10 rounded-lg" aria-label={`Ampliar foto ${i + 1} de ${total}`} onClick={() => abrir(i)}>
+            <Foto caminho={c} className={cn("size-20 rounded-lg", className)} />
+            {i === mostrar - 1 && total > mostrar && (
+              <span className="absolute inset-0 grid place-items-center rounded-lg bg-black/55 font-bold text-white" aria-hidden="true">+{total - mostrar}</span>
+            )}
+          </button>
+        )
+        return envolver ? envolver(botao, c, i) : botao
+      })}
       <Dialog.Root open={visivel} onOpenChange={(abre) => { if (!abre) history.back() }}>
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-50 bg-black" />
           <Dialog.Popup
-            className="fixed inset-0 z-50 text-white outline-none"
+            className="fixed inset-0 z-50 text-white outline-none [--spacing:min(0.25rem,4px)]"
             onKeyDown={(e) => { if (total > 1 && e.key === "ArrowRight") passar(1); else if (total > 1 && e.key === "ArrowLeft") passar(-1) }}
           >
             <Dialog.Title className="sr-only">{visivel ? `Foto ${aberta + 1} de ${total}` : "Foto"}</Dialog.Title>
@@ -157,10 +167,10 @@ export function Fotos({ caminhos, mostrar = caminhos.length, texto, className }:
               <Dialog.Close render={<Button variant="ghost" size="icon" className={botao} aria-label="Fechar foto" />}>
                 <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} aria-hidden="true" />
               </Dialog.Close>
-              {total > 1 && visivel && <span className="rounded-full bg-black/55 px-3 py-1 text-sm font-semibold tabular-nums" aria-hidden="true">{aberta + 1} de {total}</span>}
-              <Button variant="ghost" className={cn("ml-auto", botao)} disabled={enviando} onClick={() => void enviar()}>
-                <HugeiconsIcon icon={Share08Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
-                Compartilhar
+              {total > 1 && visivel && <span className="rounded-full bg-black/55 px-3 py-1 text-sm font-semibold whitespace-nowrap tabular-nums" aria-hidden="true">{aberta + 1} de {total}</span>}
+              <Button variant="ghost" className={cn("ml-auto @max-[20rem]/app:size-12 @max-[20rem]/app:px-0", botao)} disabled={enviando} onClick={() => void enviar()}>
+                <HugeiconsIcon icon={Share08Icon} strokeWidth={2} aria-hidden="true" />
+                <span className="@max-[20rem]/app:sr-only">Compartilhar</span>
               </Button>
             </div>
             <div className="absolute inset-x-0 bottom-0 flex justify-center gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

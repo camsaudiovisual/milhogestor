@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react"
+import { useState, useSyncExternalStore } from "react"
 import type { ComponentProps } from "react"
 import { toast } from "@/components/ui/toast"
 
@@ -12,6 +12,17 @@ const ouvir = (f: () => void) => {
 }
 
 export const useEndereco = () => useSyncExternalStore(ouvir, () => location.pathname.slice(RAIZ.length) + location.search)
+
+/** Voltar da edição recupera os filtros desta visita. Abrir pelo menu começa uma visita nova. */
+export function useFiltroDaTela<T extends string | number | boolean>(chave: string, inicial: T) {
+  const [valor, setValor] = useState<T>(() => history.state?.filtros?.[chave] ?? inicial)
+  function mudar(novo: T) {
+    const filtros = { ...history.state?.filtros, [chave]: novo }
+    history.replaceState({ ...history.state, filtros }, "")
+    setValor(novo)
+  }
+  return [valor, mudar] as const
+}
 
 export function navegar(para: string, substituir = false) {
   if (substituir) history.replaceState(history.state, "", enderecoDe(para))

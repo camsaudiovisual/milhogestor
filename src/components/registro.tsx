@@ -1,4 +1,7 @@
 import { useState } from "react"
+import { BarnsIcon } from "@hugeicons/core-free-icons"
+import { Vazio } from "@/components/lista"
+import { useRecorte } from "@/dados/recorte"
 import { Formulario } from "@/components/formulario"
 import type { PropsDoFormulario } from "@/components/formulario"
 import type { FotoNova } from "@/components/campo-fotos"
@@ -16,6 +19,22 @@ import { dependentes } from "@/dominio/ligacoes"
 function paraValores(linha: object): Valores {
   return Object.fromEntries(
     Object.entries(linha).map(([k, v]) => [k, typeof v === "number" ? paraCampo(v) : typeof v === "boolean" ? (v ? "sim" : "") : typeof v === "string" ? v : ""])
+  )
+}
+
+export function FaltaTalhao({ titulo, voltarPara }: { titulo: string; voltarPara?: string }) {
+  const { fazenda, safra } = useRecorte()
+  return (
+    <Pagina titulo={titulo} voltarPara={voltarPara}>
+      <Vazio icone={BarnsIcon} titulo="Primeiro, cadastre um talhão" texto={fazenda ? `A fazenda ${fazenda.nome} ainda não tem talhões.` : "Todo registro do campo fica ligado a um talhão da fazenda."}>
+        {fazenda ? (
+          <BotaoLink para={`/talhoes/novo?fazenda=${fazenda.id}`}>Cadastrar talhão</BotaoLink>
+        ) : (
+          <BotaoLink para="/fazendas">Ir para fazendas e talhões</BotaoLink>
+        )}
+        {!voltarPara && fazenda && safra && <BotaoLink para="/despesas/nova" variant="outline">Registrar despesa da fazenda</BotaoLink>}
+      </Vazio>
+    </Pagina>
   )
 }
 
@@ -91,10 +110,13 @@ function RegistroEditavel<T extends Exclude<Gravavel, "perfis">>({
   const [aoAbrir] = useState(linha)
   // Um só para esta tela: tentar salvar de novo nunca cria outro registro.
   const [idNovo] = useState(novoId)
+  const { recorte } = useRecorte()
+  const porSafra = !linha && ["diario", "plantios", "colheitas", "despesas", "vendas", "acompanhamentos"].includes(tabela)
   const Nome = nome[0].toUpperCase() + nome.slice(1)
   return (
     <Formulario
       {...resto}
+      escopoRascunho={porSafra ? `${recorte.fazendaId ?? "todas"}-${recorte.safraId ?? "sem-safra"}` : undefined}
       titulo={linha ? `Editar ${nome}` : `${genero === "a" ? "Nova" : "Novo"} ${nome}`}
       voltarPara={voltarPara}
       inicial={linha ? { ...paraValores(linha), ...deLinha?.(linha) } : { ...padrao, ...doEndereco(resto.campos(padrao)) }}

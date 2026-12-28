@@ -3,7 +3,7 @@ import { Add01Icon } from "@hugeicons/core-free-icons"
 import { SementesIcon } from "@/components/icones"
 import { Lista, Vazio } from "@/components/lista"
 import { Pagina } from "@/components/pagina"
-import { TelaDeRegistro } from "@/components/registro"
+import { FaltaTalhao, TelaDeRegistro } from "@/components/registro"
 import { BotaoLink } from "@/components/botao-link"
 import { salvarNovos, useDados } from "@/dados/armazem"
 import { novoId } from "@/dados/local"
@@ -63,7 +63,8 @@ const lembretes = (dataPlantio: unknown) => (/^20\d\d-\d\d-\d\d$/.test(String(da
 export function FormularioPlantio({ id }: { id?: string }) {
   const d = useDados()
   const { safra } = useRecorte()
-  const opcoes = useOpcoes()
+  const opcoes = useOpcoes({ novoNoCampo: !id })
+  if (!id && !opcoes.talhoes.length) return <FaltaTalhao titulo="Novo plantio" voltarPara="/plantios" />
   /** Área do talhão que ainda não foi plantada na safra. */
   const livre = (talhaoId: unknown, safraId: unknown) => {
     const t = d.talhoes.find((x) => x.id === talhaoId)

@@ -88,6 +88,57 @@ def TST_E2E_71(p):
             assert junto(f"Frete {lote}") in conteudo and junto(f"Frete {outro}") not in conteudo
 
 
+def TST_E2E_129(p):
+    """Talhões e rascunhos respeitam a fazenda selecionada, até quando ainda não há talhão."""
+    cadastrar(p, "rascunhos@exemplo.com")
+    gravar(p, "safras", epoca="verao", ano_agricola="2025/2026")
+    serra = gravar(p, "fazendas", nome="Serra", municipio="Crato", uf="CE", area_total_ha=8)
+    lagoa = gravar(p, "fazendas", nome="Lagoa", municipio="Crato", uf="CE", area_total_ha=3)
+    alto = gravar(p, "talhoes", nome="Alto", area_ha=6, fazenda_id=serra)
+    p.reload()
+    enviado(p)
+    escolher(p, "Fazenda", "Serra")
+    ir(p, "/diario/novo?tipo=chuva")
+    preencher(p, descricao="Chuva na Serra", quantidade="14")
+    ir(p, "/diario")
+    escolher(p, "Fazenda", "Lagoa")
+    ir(p, "/registrar")
+    p.get_by_role("link", name="Cadastrar talhão").tap(timeout=1800)
+    expect(campo(p, "fazenda_id")).to_have_value(lagoa)
+    salvar(p, nome="Baixo", area_ha=2)
+    enviado(p)
+    ir(p, "/diario/novo?tipo=chuva")
+    expect(campo(p, "descricao")).to_have_value("Chuva")
+    expect(campo(p, "quantidade")).to_be_empty()
+    assert campo(p, "talhao_id").locator("option").all_inner_texts() == ["Baixo"]
+    expect(campo(p, "talhao_id")).to_have_accessible_description("Fazenda Lagoa")
+    expect(campo(p, "quantidade")).to_have_accessible_description("mm")
+    expect(p.get_by_role("checkbox", name="Alto")).to_have_count(0)
+    salvar(p, quantidade="7")
+    enviado(p)
+    [chuva] = linhas(p, "diario")
+    assert chuva["talhao_id"] != alto and chuva["quantidade"] == 7
+    ir(p, f"/plantios/novo?talhao={alto}")
+    expect(campo(p, "talhao_id")).to_have_value(alto)
+    ir(p, "/diario")
+    escolher(p, "Fazenda", "Serra")
+    ir(p, "/diario/novo?tipo=chuva")
+    expect(campo(p, "descricao")).to_have_value("Chuva na Serra")
+    expect(campo(p, "quantidade")).to_have_value("14")
+    gravar(p, "safras", epoca="safrinha", ano_agricola="2025/2026")
+    p.reload()
+    enviado(p)
+    ir(p, "/diario")
+    escolher(p, "Safra", "Safrinha 2025/2026")
+    ir(p, "/diario/novo?tipo=chuva")
+    expect(campo(p, "quantidade")).to_be_empty()
+    expect(campo(p, "descricao")).to_have_value("Chuva")
+    ir(p, "/diario")
+    escolher(p, "Fazenda", "Todas as fazendas")
+    ir(p, "/diario/novo?tipo=chuva")
+    assert {"Alto", "Baixo"} <= set(campo(p, "talhao_id").locator("option").all_inner_texts())
+
+
 def TST_E2E_72(p):
     """Uma tarefa atrasada aparece no sino e no painel. Concluir dá baixa no estoque uma só vez."""
     _, t, s = fazenda_pronta(p, plantio=True)

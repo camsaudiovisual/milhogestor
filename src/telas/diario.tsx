@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Add01Icon, CheckmarkCircle02Icon, NotebookTextIcon } from "@hugeicons/core-free-icons"
 import { Pendencia } from "@/components/envio"
@@ -7,7 +6,7 @@ import { cn } from "cn"
 import { ICONES_DIARIO } from "@/components/icones-diario"
 import { Vazio } from "@/components/lista"
 import { Pagina } from "@/components/pagina"
-import { TelaDeRegistro } from "@/components/registro"
+import { FaltaTalhao, TelaDeRegistro } from "@/components/registro"
 import { Semana } from "@/components/semana"
 import { Fotos } from "@/components/visor"
 import { Button } from "@/components/ui/button"
@@ -31,7 +30,7 @@ import { SITUACOES_DIARIO, TIPOS_DIARIO } from "@/dominio/listas"
 import type { Diario, TipoDiario } from "@/dominio/tipos"
 import { SemaforoDePulverizacao } from "@/telas/tempo"
 import { useTelaLarga } from "@/lib/hooks"
-import { Link } from "@/lib/rotas"
+import { Link, useFiltroDaTela } from "@/lib/rotas"
 
 const POR_VEZ = 40
 const FICHA = "h-11 shrink-0 rounded-full bg-card px-4 whitespace-nowrap"
@@ -81,9 +80,9 @@ function Registro({ x, talhao }: { x: Diario; talhao: string }) {
 export function DiarioDeCampo() {
   const d = useDados()
   const { recorte } = useRecorte()
-  const [tipo, setTipo] = useState("")
-  const [dia, setDia] = useState("")
-  const [limite, setLimite] = useState(POR_VEZ)
+  const [tipo, setTipo] = useFiltroDaTela<string>("tipo", "")
+  const [dia, setDia] = useFiltroDaTela<string>("dia", "")
+  const [limite, setLimite] = useFiltroDaTela<number>("limite", POR_VEZ)
   // No celular, o botão Registrar da barra de baixo já faz isso.
   const telaLarga = useTelaLarga()
   const talhoes = new Map(d.talhoes.map((t) => [t.id, t.nome]))
@@ -151,6 +150,7 @@ export function DiarioDeCampo() {
       {!telaLarga && fichas}
       <div className="flex flex-col gap-5">
         {doRecorte.length > 0 && <Semana registros={doTipo} dia={dia} escolher={setDia} />}
+        {dia && registros.length > 0 && <Button variant="outline" onClick={() => setDia("")}>Ver todos os dias</Button>}
         {aFazer.length > 0 && bloco("Para fazer", aFazer)}
         {[...new Set(visiveis.map((x) => x.data))].map((data) =>
           bloco(data >= hoje() ? "Hoje" : `${dataBR(data)}, ${quando(data)}`, visiveis.filter((x) => x.data === data))
@@ -190,16 +190,18 @@ const UNIDADES_LIVRES: Partial<Record<TipoDiario, string[]>> = {
 export function FormularioDiario({ id }: { id?: string }) {
   const d = useDados()
   const { safra } = useRecorte()
-  const opcoes = useOpcoes()
+  const opcoes = useOpcoes({ novoNoCampo: !id })
   const parametros = new URLSearchParams(location.search)
   const tipoInicial = (parametros.get("tipo") ?? "") as TipoDiario | ""
   const { usuario } = useConta()
+  if (!id && !opcoes.talhoes.length) return <FaltaTalhao titulo="Novo registro no diário" voltarPara="/diario" />
   const insumo = (iid: string) => d.insumos.find((i) => i.id === iid)
   const talhao = (tid: string) => d.talhoes.find((t) => t.id === tid)
   const unidadeDe = (l: Lido) => (l.quantidade == null ? null : (insumo(String(l.insumo_id))?.unidade ?? (l.tipo === "chuva" ? "mm" : (l.unidade as string | null))))
   /** O que fica em cada talhão, com a quantidade dele. */
   const porTalhao = (l: Lido) => {
-    const ids = [...new Set([String(l.talhao_id), ...lerVarios(l.outros)])]
+    const outros = lerVarios(l.outros).filter((tid) => opcoes.idsTalhoes.has(tid))
+    const ids = [...new Set([String(l.talhao_id), ...outros])]
     const partes = repartir(l.quantidade as number | null, unidadeDe(l), l.por === "ha", ids.map((t) => talhao(t)?.area_ha ?? 0))
     return ids.map((t, i) => ({ id: t, quantidade: partes[i] }))
   }

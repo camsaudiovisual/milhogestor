@@ -73,7 +73,8 @@ export function CampoDoFormulario({
   const [digitando, setDigitando] = useState(false)
   const id = `campo-${c.nome}`
   const aviso = erro || digitando ? undefined : avisoDoCampo(c, valor)
-  const descricoes = [erro && `${id}-erro`, aviso && `${id}-aviso`, c.ajuda && `${id}-ajuda`].filter(Boolean).join(" ") || undefined
+  const grupo = c.tipo === "escolha" && c.nome === "talhao_id" ? c.opcoes?.find((o) => o.valor === valor)?.grupo : undefined
+  const descricoes = [erro && `${id}-erro`, c.unidade && `${id}-unidade`, grupo && `${id}-grupo`, aviso && `${id}-aviso`, c.ajuda && `${id}-ajuda`].filter(Boolean).join(" ") || undefined
   const comum = { id, name: c.nome, "aria-invalid": erro ? true : undefined, "aria-describedby": descricoes, "aria-required": c.obrigatorio || undefined }
   const numerico = c.tipo === "numero" || c.tipo === "inteiro"
   const emReais = c.unidade === "R$"
@@ -168,7 +169,7 @@ export function CampoDoFormulario({
             if (n != null && lerNumero(paraCampo(n)) === n) aoMudar(paraCampo(n))
           }}
         />
-        {c.unidade && <span className={cn("pointer-events-none absolute inset-y-0 flex items-center text-muted-foreground", emReais ? "left-4" : "right-4")}>{c.unidade}</span>}
+        {c.unidade && <span id={`${id}-unidade`} className={cn("pointer-events-none absolute inset-y-0 flex items-center text-muted-foreground", emReais ? "left-4" : "right-4")}>{c.unidade}</span>}
         {c.sugestoes && c.sugestoes.length > 0 && (
           <datalist id={`${id}-lista`}>
             {c.sugestoes.map((s) => (
@@ -186,6 +187,7 @@ export function CampoDoFormulario({
         {!c.obrigatorio && <span className="font-normal text-muted-foreground">(opcional)</span>}
       </FieldLabel>
       {controle}
+      {grupo && <FieldDescription id={`${id}-grupo`}>Fazenda {grupo}</FieldDescription>}
       {c.prontos?.filter((o) => o.valor !== valor).map((o) => (
         <Button key={o.rotulo} type="button" variant="secondary" className="h-auto min-h-11 w-full whitespace-normal" onClick={() => aoMudar(o.valor)}>
           {o.rotulo}
@@ -216,6 +218,7 @@ function lerRascunho(chave: string): Valores | null {
 
 export type PropsDoFormulario = {
   titulo: string
+  escopoRascunho?: string
   voltarPara: string
   inicial: Valores
   campos: (v: Valores) => Campo[]
@@ -239,7 +242,7 @@ const AVISO = "registro"
 
 export function Formulario(p: PropsDoFormulario) {
   const { usuario } = useConta()
-  const chave = `milhogestor-rascunho-${usuario?.id}-${location.pathname}${location.search}`
+  const [chave] = useState(() => `milhogestor-rascunho-${usuario?.id}-${p.escopoRascunho ?? ""}${location.pathname}${location.search}`)
   const [rascunho] = useState(() => lerRascunho(chave))
   const [recuperado, setRecuperado] = useState(rascunho !== null)
   const [valores, setValores] = useState<Valores>(() => ({ ...p.inicial, ...rascunho }))
@@ -319,27 +322,28 @@ export function Formulario(p: PropsDoFormulario) {
 
   return (
     <Pagina titulo={p.titulo} voltarPara={p.voltarPara} estreita>
-      {recuperado && (
-        <Alert className="mb-4">
-          <AlertTitle>Recuperamos o que você tinha começado</AlertTitle>
-          <AlertDescription>
-            <Button
-              type="button"
-              variant="link"
-              className="h-11 px-0"
-              onClick={() => {
-                setValores(inicial)
-                setErros({})
-                setRecuperado(false)
-              }}
-            >
-              Limpar e começar de novo
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-      {p.topo?.(valores)}
       <form ref={form} noValidate onFocusCapture={() => toast.close(AVISO)} onSubmit={(e) => void enviar(e)}>
+        {recuperado && (
+          <Alert className="mb-4">
+            <AlertTitle>Recuperamos o que você tinha começado</AlertTitle>
+            <AlertDescription>
+              {p.apagar && <p>O registro só muda quando você salva.</p>}
+              <Button
+                type="button"
+                variant="link"
+                className="min-h-11 px-0 text-left underline"
+                onClick={() => {
+                  setValores(inicial)
+                  setErros({})
+                  setRecuperado(false)
+                }}
+              >
+                Descartar rascunho
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+        {p.topo?.(valores)}
         <Card>
           <CardContent>
             <FieldGroup className="grid items-start gap-5 @min-[40rem]/app:grid-cols-2">
@@ -373,8 +377,16 @@ export function Formulario(p: PropsDoFormulario) {
             </CardContent>
           </Card>
         )}
-        <div className="sticky bottom-0 z-10 -mx-4 mt-4 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] @5xl/app:static @5xl/app:mx-0 @5xl/app:border-0 @5xl/app:px-0">
-          <Button type="submit" size="lg" className="w-full @5xl/app:w-auto @5xl/app:min-w-48" disabled={salvando || preparandoFotos}>
+        <div className="sticky bottom-0 z-10 -mx-4 mt-4 flex flex-wrap gap-2 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] @5xl/app:static @5xl/app:mx-0 @5xl/app:border-0 @5xl/app:px-0">
+          {p.apagar && (
+            <Button type="button" variant="outline" aria-label="Cancelar edição" className="px-3 @max-[20rem]/tela:px-2" disabled={salvando || preparandoFotos} onClick={() => {
+              localStorage.removeItem(chave)
+              voltar(p.voltarPara)
+            }}>
+              Cancelar
+            </Button>
+          )}
+          <Button type="submit" size="lg" className="grow @max-[20rem]/tela:px-1 @5xl/app:min-w-48 @5xl/app:grow-0" disabled={salvando || preparandoFotos}>
             {(salvando || preparandoFotos) && <Spinner data-icon="inline-start" />}
             {preparandoFotos ? "Preparando fotos" : "Salvar"}
           </Button>

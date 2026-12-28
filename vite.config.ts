@@ -77,6 +77,8 @@ export default defineConfig(({ command, mode }) => {
   const pasta = command === "build" ? false : raiz
   const env = loadEnv(mode, pasta)
   const nuvem = env.VITE_LOGIN_GOOGLE === "sim"
+  if (env.VITE_LOGIN_EMAIL === "sim" && !nuvem && mode !== "teste")
+    throw new Error("Ative o servidor de contas com VITE_LOGIN_GOOGLE=sim antes de oferecer e-mail e senha.")
   const faltando = ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY", "VITE_RESPONSAVEL", "VITE_CONTATO_PRIVACIDADE"].filter((v) => !env[v])
   if (command === "build" && nuvem && faltando.length) throw new Error(`Para entrar com o Google, informe: ${faltando.join(", ")}`)
   return {

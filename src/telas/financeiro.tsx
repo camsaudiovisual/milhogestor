@@ -1,4 +1,3 @@
-import { useState } from "react"
 import type { ReactNode } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
 import type { IconSvgElement } from "@hugeicons/react"
@@ -28,7 +27,7 @@ import { opcoesDe } from "@/dominio/formulario"
 import type { Valores } from "@/dominio/formulario"
 import { CATEGORIAS_DESPESA } from "@/dominio/listas"
 import type { CategoriaDespesa, CategoriaInsumo } from "@/dominio/tipos"
-import { Link } from "@/lib/rotas"
+import { Link, useFiltroDaTela } from "@/lib/rotas"
 
 const ICONES: Record<CategoriaDespesa, IconSvgElement> = {
   analise_solo: TestTube01Icon,
@@ -85,8 +84,8 @@ export function FaltaParaEstimar({ r, safraId }: { r: Resumo; safraId: string })
 export function Financeiro() {
   const d = useDados()
   const { safra, recorte } = useRecorte()
-  const [categoria, setCategoria] = useState("")
-  const [soAPagar, setSoAPagar] = useState(false)
+  const [categoria, setCategoria] = useFiltroDaTela<string>("categoria", "")
+  const [soAPagar, setSoAPagar] = useFiltroDaTela<boolean>("soAPagar", false)
   const r = resumo(d, recorte)
   const { despesas } = filtrar(d, recorte)
   const pontos = evolucao(d, recorte)

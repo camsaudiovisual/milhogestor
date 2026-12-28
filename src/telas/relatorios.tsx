@@ -289,6 +289,7 @@ export default function Relatorios() {
   const d = useDados()
   const { safras, recorte } = useRecorte()
   const [tipo, setTipo] = useState<TipoDeRelatorio>("resumo")
+  const [pdfSalvo, setPdfSalvo] = useState(false)
   const [f, setF] = useState<Filtros>({
     safraId: recorte.safraId ?? "",
     fazendaId: d.fazendas.length > 1 ? (recorte.fazendaId ?? "") : "",
@@ -296,12 +297,14 @@ export default function Relatorios() {
     de: "",
     ate: "",
   })
-  const mudar = (parte: Partial<Filtros>) =>
+  const mudar = (parte: Partial<Filtros>) => {
+    setPdfSalvo(false)
     setF((antes) => ({ ...antes, ...parte }))
+  }
 
   if (!d.safras.length)
     return (
-      <Pagina titulo="Relatórios">
+      <Pagina titulo="Relatórios" voltarPara="/mais">
         <Vazio
           icone={FileChartColumnIcon}
           titulo="Crie uma safra para ver os relatórios"
@@ -336,6 +339,7 @@ export default function Relatorios() {
   }
 
   async function entregar(como: "baixar" | "compartilhar") {
+    if (como === "baixar") setPdfSalvo(false)
     try {
       const arquivo = await gerar()
       if (como === "compartilhar" && ANDROID)
@@ -343,11 +347,12 @@ export default function Relatorios() {
       if (como === "compartilhar")
         return await navigator.share({ files: [arquivo], title: r.titulo })
       await baixarArquivo(arquivo, arquivo.name)
+      if (ANDROID) return setPdfSalvo(true)
       toast.add({
         id: "pdf-baixado",
         type: "success",
         title: "PDF baixado",
-        description: ANDROID ? "Salvo na pasta escolhida." : "Está nos downloads do aparelho.",
+        description: "Está nos downloads do aparelho.",
       })
     } catch (erro) {
       // A pessoa fechou a janela de compartilhar.
@@ -362,7 +367,7 @@ export default function Relatorios() {
   }
 
   return (
-    <Pagina titulo="Relatórios">
+    <Pagina titulo="Relatórios" voltarPara="/mais">
       <div className="flex flex-col gap-4">
         <Card>
           <CardContent className="flex flex-col gap-6">
@@ -371,7 +376,10 @@ export default function Relatorios() {
                 rotulo="Relatório"
                 valor={tipo}
                 opcoes={opcoesDe(RELATORIOS)}
-                aoMudar={(v) => setTipo(v as TipoDeRelatorio)}
+                aoMudar={(v) => {
+                  setPdfSalvo(false)
+                  setTipo(v as TipoDeRelatorio)
+                }}
               />
               <Escolha
                 rotulo="Safra"
@@ -455,6 +463,11 @@ export default function Relatorios() {
                 </Button>
               )}
             </div>
+            {pdfSalvo && (
+              <p role="status" className="text-muted-foreground -mt-4 text-sm">
+                PDF salvo na pasta escolhida.
+              </p>
+            )}
           </CardContent>
         </Card>
         {!datasTrocadas && (

@@ -76,7 +76,7 @@ export function Comecar() {
         ])
         escolher({ safraId, fazendaId: ids.fazenda })
       }}
-      avisoDeSalvo="Fazenda pronta para usar"
+      avisoDeSalvo="Safra criada. Agora registre o plantio."
     />
   )
 }

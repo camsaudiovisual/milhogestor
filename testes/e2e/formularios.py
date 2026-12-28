@@ -318,5 +318,44 @@ def TST_E2E_57(p):
     expect(usar).to_have_text(["Usar R$\xa070,20, Conab em CE"])
 
 
+def TST_E2E_128(p):
+    """Busca como o produtor escreve, cancela a correção e volta ao mesmo dia do diário."""
+    fazenda_pronta(p)
+    ir(p, "/registrar")
+    busca = p.get_by_role("textbox", name="Buscar atividade")
+    for termo, nome in [("gastos", "Despesa"), ("adubacoes", "Adubação"), ("CHUVAS", "Chuva")]:
+        busca.fill(termo)
+        expect(p.get_by_role("link", name=nome, exact=True)).to_be_visible(timeout=1500)
+    p.get_by_role("link", name="Chuva", exact=True).tap()
+    salvar(p, descricao="Pancada", quantidade="12,5")
+    enviado(p)
+    ir(p, "/diario")
+    hoje = p.locator('[aria-current="date"]')
+    hoje.tap()
+    registro = p.get_by_role("link", name="Pancada")
+    registro.tap()
+    campo(p, "quantidade").fill("55")
+    tocar(p, "Cancelar edição")
+    expect(hoje).to_have_attribute("aria-pressed", "true")
+    registro.tap()
+    expect(campo(p, "quantidade")).to_have_value("12,5")
+    campo(p, "quantidade").fill("13")
+    p.reload()
+    ver(p, "Recuperamos o que você tinha começado")
+    p.set_viewport_size(dict(width=320, height=568))
+    p.evaluate("document.documentElement.style.fontSize='200%'")
+    descartar = p.get_by_role("button", name="Descartar rascunho")
+    expect(p.get_by_role("button", name="Salvar", exact=True)).to_be_in_viewport(ratio=1, timeout=1200)
+    assert descartar.evaluate("b => b.scrollHeight <= b.clientHeight + 1")
+    descartar.tap()
+    expect(campo(p, "quantidade")).to_have_value("12,5")
+    tocar(p, "Apagar registro no diário")
+    janela = p.get_by_role("alertdialog")
+    expect(janela).to_be_visible()
+    assert janela.evaluate("j => !j.scrollTop && j.scrollWidth <= j.clientWidth")
+    p.keyboard.press("Escape")
+    expect(janela).to_have_count(0)
+
+
 if __name__ == "__main__":
     executar(globals())

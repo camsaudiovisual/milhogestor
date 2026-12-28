@@ -4,11 +4,12 @@ import { ANDROID } from "@/lib/android"
 
 // No modo "teste" (npm run local), o servidor local entrega o app e a API no mesmo endereço.
 const local = import.meta.env.MODE === "teste"
-const url: string | undefined = local ? location.origin : import.meta.env.VITE_SUPABASE_URL
+export const url: string | undefined = local ? location.origin : import.meta.env.VITE_SUPABASE_URL
 const chave: string | undefined = local ? "local" : import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 
 /** Sem o endereço do servidor e o Google ligado, o app funciona só com os perfis locais. */
 export const comGoogle = window.top === window.self && (local || (Boolean(url && chave) && import.meta.env.VITE_LOGIN_GOOGLE === "sim"))
+export const comEmail = comGoogle && import.meta.env.VITE_LOGIN_EMAIL === "sim"
 
 // Com PKCE, o código que volta do login só vale no aparelho que o pediu, mesmo que outro aplicativo capture o endereço.
 export const supabase = comGoogle ? createClient(url!, chave!, { auth: { flowType: "pkce", detectSessionInUrl: !ANDROID } }) : null!

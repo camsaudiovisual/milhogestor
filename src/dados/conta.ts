@@ -6,12 +6,12 @@ import { EXEMPLO, perfilLocal, PESSOAL } from "./android"
 import { ANDROID } from "@/lib/android"
 import { fecharTempo } from "./tempo"
 import { enderecoDe, navegar } from "@/lib/rotas"
-import { comGoogle, supabase } from "./supabase"
+import { comEmail, comGoogle, supabase, url } from "./supabase"
 
 /** Muda quando o texto da tela de privacidade mudar; fica gravada junto do aceite. */
-export const VERSAO_DOS_TERMOS = "2026-12-27"
+export const VERSAO_DOS_TERMOS = "2026-12-28"
 
-type Usuario = { id: string; email: string }
+type Usuario = { id: string; email: string; porEmail?: boolean }
 type Conta = {
   situacao: "abrindo" | "fora" | "dentro"
   usuario: Usuario | null
@@ -78,7 +78,10 @@ export function iniciarConta() {
     if (perfilLocal(conta.usuario?.id) && evento !== "SIGNED_IN") return
     if (sessao) {
       // Fora do callback: dentro dele, o supabase-js trava se for chamado de novo.
-      setTimeout(() => abrirConta({ id: sessao.user.id, email: sessao.user.email ?? "" }))
+      setTimeout(() => abrirConta({
+        id: sessao.user.id, email: sessao.user.email ?? "",
+        ...(sessao.user.app_metadata.provider === "email" && { porEmail: true }),
+      }))
     } else if (evento === "INITIAL_SESSION" && !salvo) definir({ situacao: "fora" })
   })
 
@@ -88,7 +91,7 @@ export function iniciarConta() {
   }
   const volta = new URLSearchParams(location.search)
   if (volta.has("error")) {
-    definir({ falha: FALHA_NA_VOLTA })
+    definir({ falha: erroDeRetorno(volta) })
     history.replaceState(history.state, "", location.pathname)
   } else if (volta.has("code"))
     // O supabase-js troca o código sozinho ao abrir, mas não avisa quando ele já não vale.
@@ -132,13 +135,48 @@ export async function entrarComGoogle() {
 }
 
 const FALHA_NA_VOLTA = "A entrada com o Google não foi concluída. Tente de novo."
+const erroDeRetorno = (volta: URLSearchParams) =>
+  volta.get("error_code") === "identity_conflict" ? "Este endereço já usa outra forma de entrada. Entre com e-mail e senha." : FALHA_NA_VOLTA
+
+export type AcaoEmail = "signup" | "password" | "recover" | "resend"
+
+export async function acessarPorEmail(acao: AcaoEmail, email: string, senha: string) {
+  if (!comEmail || !url) throw new Error("O acesso por e-mail não está disponível nesta versão.")
+  if (!navigator.onLine) throw new Error("Sem internet. Confira a conexão e tente de novo.")
+  const dados = { email: email.trim(), ...(acao !== "recover" && { password: senha }) }
+  let codigo: string | undefined
+  if (acao === "password") {
+    const { data, error } = await supabase.auth.signInWithPassword({ email: dados.email, password: senha })
+    if (!error) {
+      navegar("/", true)
+      if (conta.usuario?.id === data.user.id) void sincronizar({ baixar: true, entrou: true })
+      return
+    }
+    codigo = error.code
+    if (error.status === 429) codigo = "over_request_rate_limit"
+  } else {
+    const resposta = await fetch(`${url.replace(/\/$/, "")}/auth/v1/${acao}`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(dados),
+      redirect: "error", signal: AbortSignal.timeout(16_000),
+    }).catch(() => null)
+    if (resposta?.ok) return
+    codigo = resposta?.status === 429 ? "over_request_rate_limit" : (await resposta?.json().catch(() => null))?.code
+  }
+  if (codigo === "email_not_confirmed") return "pendente"
+  if (codigo === "identity_conflict") throw new Error("Este endereço já usa outra forma de entrada. Tente continuar com o Google.")
+  if (codigo === "invalid_credentials") throw new Error("Confira o e-mail e a senha. Se criou a conta pelo Google, use o botão do Google.")
+  if (codigo === "weak_password") throw new Error("Escolha uma senha mais forte, de 12 a 128 caracteres.")
+  if (codigo === "email_address_invalid") throw new Error("Confira o endereço de e-mail.")
+  if (codigo === "over_request_rate_limit") throw new Error("Muitos pedidos seguidos. Espere alguns minutos e tente de novo.")
+  throw new Error("Não foi possível acessar o serviço de e-mail. Confira a conexão e tente de novo.")
+}
 
 /** Android: o navegador devolveu a pessoa ao app. Troca o código pela sessão, e o aviso de login abre a conta. */
 async function receberRetorno() {
   const volta = new URLSearchParams(window.MilhoGestor?.retorno())
   if (!volta.size) return
   try {
-    if (!volta.get("code")) throw new Error(FALHA_NA_VOLTA)
+    if (!volta.get("code")) throw new Error(erroDeRetorno(volta))
     const { error } = await supabase.auth.exchangeCodeForSession(volta.get("code")!)
     if (error && !isAuthRetryableFetchError(error)) throw new Error(FALHA_NA_VOLTA)
     conferir(error)
@@ -188,7 +226,7 @@ export async function sair() {
 }
 
 /** LGPD: apaga as fotos, a conta e, em cascata, todos os registros no servidor. */
-export async function excluirConta(id: string) {
+export async function excluirConta(id: string, senha?: string) {
   if (perfilLocal(id)) {
     if (id !== conta.usuario?.id) throw new Error("O perfil aberto mudou.")
     fecharArmazem()
@@ -203,7 +241,7 @@ export async function excluirConta(id: string) {
   const pasta = supabase.storage.from("fotos")
   const excluir = async () => {
     await conferirConta(id)
-    return supabase.rpc("excluir_minha_conta", { conta_confirmada: id })
+    return supabase.rpc("excluir_minha_conta", { conta_confirmada: id, ...(senha && { senha }) })
   }
   // A trava impede que uma sincronização mande foto nova no meio da exclusão.
   await comTrava(id, async () => {
@@ -220,6 +258,9 @@ export async function excluirConta(id: string) {
       }
       ;({ error } = await excluir())
     }
+    if (error?.code === "invalid_credentials") throw new Error("Confira a senha da conta. Nada foi apagado.")
+    if (error?.code === "over_request_rate_limit") throw new Error("Muitas tentativas. Espere alguns minutos e tente de novo.")
+    if (error && senha) throw new Error("Não foi possível confirmar o fim da exclusão. Confira a conexão e tente de novo.")
     if (error)
       throw new Error(
         comFotos

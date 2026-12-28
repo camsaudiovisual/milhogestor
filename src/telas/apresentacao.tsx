@@ -146,10 +146,10 @@ export function Apresentacao({ google, comecar, children }: { google: boolean; c
           </Duvida>
           <Duvida titulo="Funciona sem internet?">
             Abra o site uma vez com internet. Depois você pode registrar atividades sem sinal no mesmo navegador.
-            {google && " Se entrou pelo Google, abra o app com internet para enviar os registros pendentes."}
+            {google && " Se entrou na sua conta, abra o app com internet para enviar os registros pendentes."}
           </Duvida>
           <Duvida titulo="Onde ficam meus registros?">
-            {google && "Ao entrar com o Google, você cria ou acessa sua conta e pode abrir os registros em outro aparelho. "}
+            {google && "Com uma conta, você pode abrir os registros em outro aparelho. "}
             Em “Meus registros”, os dados ficam só neste navegador. Limpar os dados do site apaga os registros. Salve um backup em Meu perfil,
             com ou sem as fotos.
           </Duvida>

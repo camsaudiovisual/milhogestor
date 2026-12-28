@@ -382,6 +382,18 @@ body:has(.aviso-entrada) [data-slot="toast-viewport"] {
   min-height: 1.875em;
 }
 
+/* As confirmações ficam fora de .conteudo, em um portal no corpo da página. */
+@container app (width < 20rem) {
+  [data-slot="alert-dialog-content"] {
+    --spacing: 4px;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
+    gap: 16px;
+    padding: 20px 16px max(16px, env(safe-area-inset-bottom));
+    border-radius: 24px 24px 0 0;
+  }
+}
+
 @container tela (width < 20rem) {
   .cabecalho, .conteudo {
     --spacing: 4px;

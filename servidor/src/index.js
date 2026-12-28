@@ -1,5 +1,7 @@
 // Porta de entrada: login com o Google e conferência do acesso. Os dados ficam em conta.js, um banco por produtor.
-import { agora, Conta, emJson, Erro, json, lerJson, resumo, UUID } from "./conta.js"
+import { agora, Conta, lerJson, resumo, UUID } from "./conta.js"
+import { emJson, Erro, json } from "./http.js"
+import { credenciais, entrarPorEmail, pedirMensagem } from "./email.js"
 
 export { Conta }
 
@@ -64,7 +66,7 @@ async function interno(env, id, acao, corpo) {
   return r.json()
 }
 
-const lerConta = (env, id) => env.DB.prepare("select id, email, criado_em from contas where id = ?").bind(id).first()
+const lerConta = (env, id) => env.DB.prepare("select id, email, criado_em, firebase_uid from contas where id = ?").bind(id).first()
 
 async function responderSessao(env, conta, { sessao, n }) {
   if (!sessao) throw new Erro(400, "refresh_token_not_found", "Acesso vencido")
@@ -76,7 +78,7 @@ async function responderSessao(env, conta, { sessao, n }) {
     token_type: "bearer", expires_in: VALIDADE, expires_at,
     user: {
       id: conta.id, aud: "authenticated", role: "authenticated", email: conta.email,
-      user_metadata: {}, app_metadata: { provider: "google" }, identities: [], created_at: conta.criado_em,
+      user_metadata: {}, app_metadata: { provider: conta.firebase_uid ? "email" : "google" }, identities: [], created_at: conta.criado_em,
     },
   })
 }
@@ -142,12 +144,16 @@ async function callback(req, env, url) {
     const g = lerParte((await r.json()).id_token.split(".")[1])
     if (!["https://accounts.google.com", "accounts.google.com"].includes(g.iss) || g.aud !== env.GOOGLE_CLIENT_ID || !(g.exp > agora()) || g.nonce !== estado.nonce)
       throw new Error("Token do Google não confere")
-    if (!g.sub || !g.email || g.email_verified !== true) return voltar({ error: "access_denied", error_code: "email_not_confirmed" })
+    if (!g.sub || !g.email?.trim() || g.email_verified !== true) return voltar({ error: "access_denied", error_code: "email_not_confirmed" })
     const data = new Date().toISOString()
-    const { id } = await env.DB.prepare(
+    const registro = await env.DB.prepare(
       `insert into contas (id, google, email, criado_em, atualizado_em) values (?, ?, ?, ?, ?)
-       on conflict (google) do update set email = excluded.email returning id`
-    ).bind(crypto.randomUUID(), g.sub, g.email, data, data).first()
+       on conflict (google) do update set email = excluded.email
+       where not exists (select 1 from contas c where c.email = excluded.email and c.google is not excluded.google)
+       on conflict (email) do nothing returning id`
+    ).bind(crypto.randomUUID(), g.sub, g.email.trim().toLowerCase(), data, data).first()
+    if (!registro) return voltar({ error: "access_denied", error_code: "identity_conflict" })
+    const { id } = registro
     const { codigo } = await interno(env, id, "entrar", { id, nome: g.name, desafio: estado.desafio })
     return voltar({ code: `${id}.${codigo}` })
   } catch {
@@ -156,8 +162,24 @@ async function callback(req, env, url) {
   }
 }
 
+async function porEmail(env, corpo, acao) {
+  const dados = credenciais(corpo, acao)
+  await limitar(env.POR_EMAIL, acao === "password" ? "senha" : "mensagem", await resumo(dados.email))
+  if (acao !== "password") {
+    await pedirMensagem(env, acao, dados)
+    return json({ ok: true })
+  }
+  const { conta, refresh } = await entrarPorEmail(env, dados)
+  return responderSessao(env, conta, await interno(env, conta.id, "email", { id: conta.id, refresh }))
+}
+
+async function mensagem(req, env, url) {
+  return porEmail(env, await lerJson(req), url.pathname.slice(9))
+}
+
 async function token(req, env, url) {
   const corpo = await lerJson(req)
+  if (url.searchParams.get("grant_type") === "password") return porEmail(env, corpo, "password")
   if (url.searchParams.get("grant_type") === "pkce") {
     const [id, codigo] = String(corpo.auth_code ?? "").split(".")
     const conta = UUID.test(id) && codigo ? await lerConta(env, id) : null
@@ -167,7 +189,8 @@ async function token(req, env, url) {
   if (url.searchParams.get("grant_type") !== "refresh_token") throw new Erro(400, "unsupported_grant_type")
   const pedido = await abrir(env, "renovar", corpo.refresh_token)
   const conta = pedido && (await lerConta(env, pedido.id))
-  return responderSessao(env, conta, conta ? await interno(env, pedido.id, "renovar", pedido) : {})
+  return responderSessao(env, conta, conta ? await interno(env, pedido.id, "renovar",
+    { ...pedido, uid: conta.firebase_uid, email: conta.email }) : {})
 }
 
 async function logout(req, env) {
@@ -180,15 +203,18 @@ async function saude(req, env, pronto) {
   if (req.method !== "GET") throw new Erro(405, "metodo_invalido")
   if (pronto) {
     await limitar(env.TENTATIVAS, "saude", ipDoPedido(req))
-    if (!(env.SEGREDO?.length >= 32 && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.API_LIMITES?.limit && env.POR_CONTA?.limit))
+    if (!(env.SEGREDO?.length >= 32 && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.API_LIMITES?.limit && env.POR_CONTA?.limit && env.POR_EMAIL?.limit))
       throw new Erro(503, "indisponivel")
-    const plano = await env.DB.prepare("select 1 as ok, exists(select 1 from contas) from planos where id = 'basico'").first()
+    const plano = await env.DB.prepare("select 1 as ok, exists(select firebase_uid from contas) from planos where id = 'basico'").first()
     if (!plano?.ok || !(await interno(env, "saude", "verificar", {})).ok) throw new Erro(503, "indisponivel")
   }
   return json({ status: "ok", servico: "milhogestor" })
 }
 
-const LOGIN = { "GET authorize": authorize, "GET callback": callback, "POST token": token, "POST logout": logout }
+const LOGIN = {
+  "GET authorize": authorize, "GET callback": callback, "POST token": token, "POST logout": logout,
+  "POST signup": mensagem, "POST resend": mensagem, "POST recover": mensagem,
+}
 
 async function atender(req, env, url) {
   const comprimento = Number(req.headers.get("content-length"))
@@ -213,6 +239,7 @@ async function atender(req, env, url) {
   await limitar(env.API_LIMITES, "origem", ipDoPedido(req))
   const { sub, session_id } = await lerAcesso(req, env)
   await limitar(env.POR_CONTA, "conta", sub)
+  if (url.pathname === "/rest/v1/rpc/excluir_minha_conta") await limitar(env.POR_EMAIL, "excluir", sub)
   // A conta confere a sessão: sem isso, o acesso ainda valeria até uma hora depois de sair.
   const pedido = new Request(req)
   pedido.headers.set("x-sessao", session_id)

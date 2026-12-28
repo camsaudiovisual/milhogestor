@@ -23,7 +23,7 @@ const scHa = (n: number) => `${numero(n, 1)} sc/ha`
 export function Colheitas() {
   const d = useDados()
   const { recorte } = useRecorte()
-  const { colheitas, plantios } = filtrar(d, recorte)
+  const { colheitas, plantios, vendas } = filtrar(d, recorte)
   const r = resumo(d, recorte)
   const talhao = (id: string) => d.talhoes.find((t) => t.id === id)?.nome ?? "Talhão apagado"
   const porTalhao = porSafraETalhao(plantios, colheitas)
@@ -48,7 +48,7 @@ export function Colheitas() {
             icone={() => EspigaIcon}
             nome="Talhão"
             titulo={(c) => talhao(c.talhao_id)}
-            detalhe={(c) => `${dataBR(c.data)}, ${numero(c.area_colhida_ha)} ha${c.preco_saca == null ? ", sem preço de venda" : ""}`}
+            detalhe={(c) => `${dataBR(c.data)}, ${numero(c.area_colhida_ha)} ha`}
             valor={(c) => (
               <>
                 {sc(sacas(c))}
@@ -60,8 +60,8 @@ export function Colheitas() {
               { titulo: "Área", valor: (c) => `${numero(c.area_colhida_ha)} ha`, numero: true },
               { titulo: "Sacas", valor: (c) => sc(sacas(c)), numero: true },
               { titulo: "Produtividade", valor: (c) => scHa(sacas(c) / c.area_colhida_ha), numero: true },
-              { titulo: "Preço da saca", valor: (c) => (c.preco_saca == null ? "Não vendida" : dinheiro(c.preco_saca)), numero: true },
-              { titulo: "Receita", valor: (c) => (c.preco_saca == null ? "Não vendida" : dinheiro(receita(c))), numero: true },
+              { titulo: "Preço na colheita", valor: (c) => (c.preco_saca == null ? "Não informado" : dinheiro(c.preco_saca)), numero: true },
+              { titulo: "Receita na colheita", valor: (c) => (c.preco_saca == null ? "—" : dinheiro(receita(c))), numero: true },
             ]}
           />
         ) : (
@@ -69,6 +69,7 @@ export function Colheitas() {
             {nova}
           </Vazio>
         )}
+        {vendas.length > 0 && <BotaoLink para="/vendas" variant="outline">Ver vendas por lote da safra</BotaoLink>}
         {(porTalhao.length > 0 || porSafra.length > 1) && (
           <div className="grid items-start gap-4 @5xl/app:grid-cols-2">
             {porTalhao.length > 0 && (
@@ -164,7 +165,7 @@ const emQuilos = (l: Lido) => {
 export function FormularioColheita({ id }: { id?: string }) {
   const d = useDados()
   const { safra } = useRecorte()
-  const opcoes = useOpcoes()
+  const opcoes = useOpcoes({ novoNoCampo: !id })
   const editando = d.colheitas.find((c) => c.id === id)
 
   /** Área plantada no talhão que ainda não foi colhida na safra. */
@@ -179,7 +180,7 @@ export function FormularioColheita({ id }: { id?: string }) {
   const pedido = new URLSearchParams(location.search).get("talhao")
   const inicial = daSafra.find((o) => o.valor === pedido)?.valor ?? (daSafra.length === 1 ? daSafra[0].valor : "")
 
-  if (!id && !d.plantios.length)
+  if (!id && !d.plantios.some((p) => opcoes.idsTalhoes.has(p.talhao_id)))
     return (
       <Pagina titulo="Nova colheita" voltarPara="/colheitas" estreita>
         <Vazio icone={EspigaIcon} titulo="Falta lançar o plantio" texto="A colheita é ligada ao plantio do talhão. Lance o plantio e volte aqui.">
@@ -219,7 +220,7 @@ export function FormularioColheita({ id }: { id?: string }) {
       }}
       campos={(v) => {
         const talhoes = comMilho(v.safra_id)
-        const plantou = d.plantios.some((p) => p.safra_id === v.safra_id)
+        const plantou = d.plantios.some((p) => p.safra_id === v.safra_id && opcoes.idsTalhoes.has(p.talhao_id))
         return [
           { nome: "safra_id", rotulo: "Safra", tipo: "escolha", obrigatorio: true, opcoes: opcoes.safras, meia: true },
           { nome: "talhao_id", rotulo: "Talhão", tipo: "escolha", obrigatorio: true, opcoes: talhoes, meia: true, ajuda: talhoes.length ? undefined : plantou ? "Tudo o que foi plantado nesta safra já foi colhido." : "Nenhum talhão plantado nesta safra." },

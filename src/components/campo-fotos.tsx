@@ -65,25 +65,27 @@ export function CampoFotos({
     }
   }
 
-  const miniatura = (chave: string, conteudo: React.ReactNode, tirar: () => void) => (
+  const miniatura = (chave: string, indice: number, conteudo: React.ReactNode, tirar: () => void) => (
     <li key={chave} className="relative">
       {conteudo}
-      <Button type="button" variant="secondary" size="icon-sm" className="absolute -top-2 -right-2 z-20 ring-2 ring-card" aria-label="Remover foto" disabled={abrindo} onClick={tirar}>
+      <Button type="button" variant="secondary" size="icon-sm" className="absolute -top-2 -right-2 z-20 ring-2 ring-card" aria-label={total > 1 ? `Remover foto ${indice + 1} de ${total}` : "Remover foto"} disabled={abrindo} onClick={tirar}>
         <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2.5} aria-hidden="true" />
       </Button>
     </li>
   )
   const quadro = "aspect-square w-full rounded-xl"
-  const abrir = (c: string) => <div className="*:w-full"><Fotos caminhos={[c]} texto="" className={quadro} /></div>
 
   return (
     <Field data-invalid={erro ? true : undefined}>
-      <FieldTitle className="text-base">Fotos</FieldTitle>
+      <FieldTitle className="text-base">Fotos ({total} de {MAXIMO_DE_FOTOS})</FieldTitle>
       {total > 0 && (
-        <ul className="grid grid-cols-3 gap-4 pt-2 pr-2 @min-[40rem]/app:grid-cols-4">
-          {guardadas.map((c) => miniatura(c, abrir(c), () => aoMudar(guardadas.filter((x) => x !== c), novas)))}
-          {novas.map((f) =>
-            miniatura(f.caminho, <Previa bytes={f.bytes} className={quadro} />, () => aoMudar(guardadas, novas.filter((x) => x !== f)))
+        // O X fica sobre a miniatura, mas nunca sobre Salvar ou o cabeçalho fixo.
+        <ul className="isolate grid grid-cols-3 gap-4 pt-2 pr-2 @min-[40rem]/app:grid-cols-4">
+          <Fotos caminhos={guardadas} texto="" className={quadro} envolver={(botao, c, i) =>
+            miniatura(c, i, <div className="*:w-full">{botao}</div>, () => aoMudar(guardadas.filter((x) => x !== c), novas))
+          } />
+          {novas.map((f, i) =>
+            miniatura(f.caminho, guardadas.length + i, <Previa bytes={f.bytes} className={quadro} />, () => aoMudar(guardadas, novas.filter((x) => x !== f)))
           )}
         </ul>
       )}

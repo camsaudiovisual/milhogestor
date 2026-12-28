@@ -205,5 +205,52 @@ def TST_E2E_65(p):
     assert no_servidor(p, foto)
 
 
+def TST_E2E_127(p):
+    """Quando as fotos passam atrás de Salvar, o toque salva todas, inclusive na edição."""
+    p.set_viewport_size(dict(width=375, height=700))
+    _, t, _ = fazenda_pronta(p)
+    anotar(p, "Chuva com seis fotos", t)
+    imagem = p.screenshot()
+    p.locator("input[multiple]").set_input_files([
+        dict(name=f"chuva-{i}.png", mimeType="image/png", buffer=imagem) for i in range(6)
+    ])
+    remover = p.get_by_role("button", name="Remover foto")
+    for edicao in (False, True):
+        expect(remover).to_have_count(6)
+        expect(p.locator('button[type="submit"]')).to_be_enabled()
+        if edicao:
+            tocar(p, "Ampliar foto 3 de 6")
+            tocar(p, "Próxima foto")
+            expect(p.get_by_role("dialog")).to_have_accessible_name("Foto 4 de 6")
+            p.set_viewport_size(dict(width=320, height=568))
+            p.evaluate("document.documentElement.style.fontSize = '200%'")
+            assert p.get_by_role("dialog").evaluate("""d => [...d.querySelectorAll('button')].every(b => {
+                const r = b.getBoundingClientRect()
+                return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight
+            })""")
+            p.evaluate("document.documentElement.style.fontSize = ''")
+            p.set_viewport_size(dict(width=375, height=700))
+            tocar(p, "Fechar foto")
+            expect(p.get_by_role("dialog")).to_have_count(0)
+        # Reproduz o ponto onde o X da quinta miniatura coincide com a barra fixa.
+        x, y = remover.nth(4).evaluate("""botao => {
+            const salvar = document.querySelector('button[type=submit]')
+            const centro = el => el.getBoundingClientRect().top + el.offsetHeight / 2
+            scrollTo({top: 0, behavior: 'instant'})
+            scrollBy({top: centro(botao) - centro(salvar), behavior: 'instant'})
+            const x = botao.getBoundingClientRect().left + botao.offsetWidth / 2
+            const y = centro(botao)
+            const r = salvar.getBoundingClientRect()
+            if (x < r.left || x > r.right || y < r.top || y > r.bottom) throw Error("Sem interseção")
+            return [x, y]
+        }""")
+        p.touchscreen.tap(x, y)
+        expect(p.get_by_role("link", name="Chuva com seis fotos")).to_be_visible(timeout=2500)
+        enviado(p)
+        assert len(fotos_do_registro(p)) == 6
+        if not edicao:
+            p.get_by_role("link", name="Chuva com seis fotos").click()
+
+
 if __name__ == "__main__":
     executar(globals())

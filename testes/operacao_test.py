@@ -102,6 +102,8 @@ class Operacao(unittest.TestCase):
             "import { PASSOS } from './servidor/src/conta.js'; console.log(PASSOS.join('\\n'))"], cwd=RAIZ).decode()
         bruto = io.BytesIO()
         with closing(sqlite3.connect(self.pasta / "main.sqlite")) as db:
+            db.execute("create table esquema (versao integer not null) strict")
+            db.execute("insert into esquema values (0)")
             db.executescript(passos)
             db.execute("PRAGMA journal_mode=WAL")
             db.execute("insert into perfis(id,nome,criado_em,atualizado_em) values(?, 'Teste','a','b')", (usuario,))
@@ -110,7 +112,8 @@ class Operacao(unittest.TestCase):
             db.execute("insert into diario(id,tipo,data,talhao_id,descricao,fotos,criado_em,atualizado_em) values(?,'chuva','2026-01-01',?,'Chuva',?,'a','b')",
                        (usuario, usuario, json.dumps([nome])))
             db.execute("insert into fotos values(?,?)", (nome, jpeg))
-            db.execute("insert into sessoes values('sessao-privada',1,1)")
+            db.execute("insert into sessoes (id,n,usada_em) values('sessao-privada',1,1)")
+            db.execute("insert into sessoes_email (id,firebase_refresh) values('sessao-privada','renovacao-privada')")
             db.commit()
             with zipfile.ZipFile(bruto, "w") as z:
                 for arquivo in ("main.sqlite", "main.sqlite-wal"):
@@ -121,8 +124,12 @@ class Operacao(unittest.TestCase):
             self.assertEqual(z.read("central.sql"), self.sql.read_bytes())
             produtor = z.read(f"contas/{usuario}.zip")
             self.assertNotIn(b"sessao-privada", produtor)
+            self.assertNotIn(b"renovacao-privada", produtor)
         with zipfile.ZipFile(io.BytesIO(produtor)) as z:
+            self.assertCountEqual(z.namelist(), ["milhogestor.json", "fotos/" + nome])
             dados = json.loads(z.read("milhogestor.json"))
+            self.assertNotIn("sessoes", dados["dados"])
+            self.assertNotIn("sessoes_email", dados["dados"])
             self.assertEqual(dados["usuario"], usuario)
             self.assertEqual(dados["dados"]["diario"][0]["fotos"], [nome])
             self.assertEqual(z.read("fotos/" + nome), jpeg)
