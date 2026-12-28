@@ -10,6 +10,8 @@
 
 ## Ativar a operação
 
+O ambiente de produção do GitHub Actions se chama `backup-producao` e só aceita a branch `main`. Mantenha os segredos `D1_TOKEN` e `DO_TOKEN` nesse ambiente. A chave pública de recuperação pode ficar nos segredos do repositório.
+
 As rotinas ficam em [operacao.yml](../.github/workflows/operacao.yml). O agendamento só roda na branch `main` quando habilitado. A verificação de alterações fica em [verificar.yml](../.github/workflows/verificar.yml). Restringir escrita na branch e revisão de mudanças nos workflows é essencial, pois o trabalho de backup recebe acesso ao banco.
 
 1. Confirme o ambiente, a franquia incluída de minutos e armazenamento e os limites do provedor. Deixe a execução automática desligada até o primeiro ensaio. Use bancos e credenciais diferentes para homologação e produção.
@@ -27,7 +29,7 @@ Trabalhe em uma pasta privada fora do repositório. Extraia o artefato do Action
 O banco central contém contas e planos. Cada produtor tem um banco próprio. O script faz uma [exportação individual de cada objeto](https://developers.cloudflare.com/durable-objects/observability/export-database/). É um recurso de inspeção pontual com possível atraso no armazenamento frio. Use em piloto pequeno e acompanhe limites de tempo. Não há fotografia atômica do conjunto. Para expansão comercial é preciso uma rotina incremental suportada em escala, além da recuperação por ponto no tempo do provedor.
 
 1. Abra `estado.json`. Uma conta com falha deixa o trabalho vermelho e mantém a parte cifrada recuperável das demais. Não descarte a última cópia completa. `contas_ausentes` registra os IDs a recuperar separadamente. `fotos_pendentes` conta imagens ainda indisponíveis no servidor. Preserve o aparelho de origem e sincronize antes de repetir o backup.
-2. Em um D1 vazio, importe `central.sql` com `wrangler d1 execute NOME_NOVO --remote --file central.sql`. Não recrie os usuários manualmente. Confira UUIDs, planos e índice de migrações. Confira exclusões posteriores à cópia e remova os dados correspondentes antes de religar o serviço.
+2. Prepare uma configuração separada chamada `wrangler-recuperacao.jsonc` que contenha somente o ID de um D1 novo e vazio. Confirme que o ID difere da produção e que não há tabelas da aplicação. Importe `central.sql` com `wrangler d1 execute NOME_NOVO --config wrangler-recuperacao.jsonc --remote --file central.sql`. O arquivo inclui o esquema e o histórico de migrações. Não aplique as migrações antes da importação nem recrie os usuários manualmente. Confira UUIDs, planos e índice de migrações. Confira exclusões posteriores à cópia e remova os dados correspondentes antes de religar o serviço.
 3. Use o D1 restaurado com uma nova instância isolada do Worker e um namespace novo. Confirme cada identidade Google e o UUID resultante antes de restaurar. O pacote `contas/<uuid>.zip` segue o importador de **Meu perfil**. Disponibilize cada ZIP apenas ao respectivo produtor, em canal protegido. Recupere pelo app, confira o resumo, os registros, as fotos e a sincronização em outro aparelho. Nenhum pacote de produtor contém sessões ou códigos de login.
 4. Só após validar, troque os bindings, confira `/readyz` e reconcilie gravações feitas desde a cópia. Se falhar, volte à versão compatível e aos bindings preservados. Não reduza a versão das tabelas dos objetos. Para o site e APK, publique uma versão corretiva compatível com os clientes já distribuídos.
 

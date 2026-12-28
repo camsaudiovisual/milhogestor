@@ -52,7 +52,11 @@ class Operacao(unittest.TestCase):
 
     def test_sonda(self):
         def medir(conteudo):
-            monitorar.medir("api", "https://teste.invalid/readyz", lambda *a, **k: Resposta(conteudo))
+            def abrir(pedido, timeout):
+                self.assertTrue(pedido.get_header("User-agent").startswith("CAMS-Monitor/"))
+                self.assertEqual(timeout, 10)
+                return Resposta(conteudo)
+            monitorar.medir("api", "https://teste.invalid/readyz", abrir)
 
         ok = json.dumps({"servico": backup.APP, "status": "ok"}).encode()
         medir(ok)

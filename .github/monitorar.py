@@ -20,7 +20,8 @@ def medir(nome, url, abrir):
     if partes.scheme != "https" or not partes.hostname or partes.username or partes.password or partes.query or partes.fragment:
         raise ValueError("URL inválida")
     inicio = time.monotonic()
-    with abrir(Request(url, headers={"Cache-Control": "no-cache"}), timeout=10) as r:
+    pedido = Request(url, headers={"Cache-Control": "no-cache", "User-Agent": "CAMS-Monitor/1.0 (+https://camsaudiovisual.com/)"})
+    with abrir(pedido, timeout=10) as r:
         conteudo = r.read(1024 * 128).decode("utf-8")
         tipo = r.headers.get("Content-Type", "").lower()
         if r.status != 200:

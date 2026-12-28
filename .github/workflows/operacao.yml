@@ -37,6 +37,7 @@ jobs:
 
   backup:
     if: github.ref == 'refs/heads/main' && (inputs.tarefa == 'backup' || (github.event.schedule == '33 6 * * *' && vars.BACKUP_ATIVO == 'sim'))
+    environment: backup-producao
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency: backup-milhogestor
