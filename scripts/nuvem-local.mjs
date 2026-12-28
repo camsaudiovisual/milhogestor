@@ -17,8 +17,11 @@ const LOCAL = `http://localhost:${PORTA}`
 export const SERVIDOR = "https://milho.supabase.co"
 export const VOLTA = "br.com.camsaudiovisual.milhogestor://entrar"
 export const SEGREDO = "segredo-somente-dos-testes-0123456789"
-const ESQUEMA = await readFile(new URL("migracoes/0001_inicial.sql", PASTA), "utf8")
-const VARIAVEIS = { SEGREDO, GOOGLE_CLIENT_ID: "cliente", GOOGLE_CLIENT_SECRET: "chave", RETORNOS: [VOLTA, "https://site.exemplo/app/", `${LOCAL}/`, `${LOCAL}/milhogestor/`], ORIGENS: ["https://site.exemplo", LOCAL] }
+const ESQUEMA = (await Promise.all(["0001_inicial.sql", "0002_indices.sql"].map((nome) => readFile(new URL(`migracoes/${nome}`, PASTA), "utf8")))).join("\n")
+const VARIAVEIS = {
+  SEGREDO, GOOGLE_CLIENT_ID: "cliente", GOOGLE_CLIENT_SECRET: "chave",
+  RETORNOS: [VOLTA, "https://site.exemplo/app/", `${LOCAL}/`, `${LOCAL}/milhogestor/`], ORIGENS: ["https://site.exemplo", LOCAL],
+}
 const b64 = (x) => Buffer.from(JSON.stringify(x)).toString("base64url")
 
 /** O código do Google de mentira já leva a pessoa dentro dele. */
@@ -88,6 +91,8 @@ function comNode() {
     ...VARIAVEIS,
     DB: d1(central),
     TENTATIVAS: { limit: async () => ({ success: true }) },
+    API_LIMITES: { limit: async () => ({ success: true }) },
+    POR_CONTA: { limit: async () => ({ success: true }) },
     CONTAS: {
       idFromName: (nome) => nome,
       get(nome) {
@@ -107,7 +112,11 @@ async function comMiniflare(pasta) {
     bindings: VARIAVEIS,
     durableObjects: { CONTAS: { className: "Conta", useSQLite: true } },
     d1Databases: ["DB"],
-    ratelimits: { TENTATIVAS: { namespace_id: "1", simple: { limit: 100_000, period: 60 } } },
+    ratelimits: {
+      TENTATIVAS: { namespace_id: "1", simple: { limit: 100_000, period: 60 } },
+      API_LIMITES: { namespace_id: "2", simple: { limit: 100_000, period: 60 } },
+      POR_CONTA: { namespace_id: "3", simple: { limit: 100_000, period: 60 } },
+    },
     outboundService: googleDeMentira,
   }))
   return { DB: await mf.getD1Database("DB"), pedir: (caminho, opcoes) => mf.dispatchFetch(SERVIDOR + caminho, { redirect: "manual", ...opcoes }), fechar: () => mf.dispose() }
@@ -155,7 +164,7 @@ export function iniciarServidor(nuvem) {
     for await (const p of req) partes.push(p)
     try {
       const r = /^\/auth\/v1\/(authorize|google-de-teste)$/.test(url.pathname) ? await login(nuvem, url)
-        : /^\/(auth|rest|storage)\/v1\//.test(url.pathname) ? await nuvem.pedir(url.pathname + url.search, {
+        : /^\/(auth|rest|storage)\/v1\/|^\/(readyz|healthz)$/.test(url.pathname) ? await nuvem.pedir(url.pathname + url.search, {
             method: req.method, body: partes.length ? Buffer.concat(partes) : undefined,
             headers: Object.fromEntries(Object.entries(req.headers).filter(([k]) => ["authorization", "content-type", "prefer", "origin", "access-control-request-headers"].includes(k))),
           })

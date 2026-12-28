@@ -15,6 +15,14 @@ const chave = (env) => {
   return crypto.subtle.importKey("raw", new TextEncoder().encode(env.SEGREDO), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"])
 }
 
+const ipDoPedido = (req) => req.headers.get("cf-connecting-ip") ?? "desconhecido"
+
+async function limitar(binding, tipo, chave) {
+  const { success } = await binding.limit({ key: `${tipo}:${chave}` })
+  // O cliente de autenticação descarta a sessão se a renovação falhar com 4xx.
+  if (!success) throw new Erro(tipo === "renovar" ? 503 : 429, "over_request_rate_limit", "Muitos pedidos seguidos")
+}
+
 /** O tipo entra na assinatura, para um código de renovação nunca servir no lugar de outro. Com o CABECALHO, o resultado é um JWT. */
 async function selar(env, tipo, dados) {
   const corpo = new TextEncoder().encode(JSON.stringify(dados)).toBase64(BASE64)
@@ -42,7 +50,7 @@ async function lerAcesso(req, env) {
   const [, cabecalho, selo] = /^Bearer ([^.]+)\.(.+)$/.exec(req.headers.get("authorization")) ?? []
   const acesso = cabecalho === CABECALHO ? await abrir(env, CABECALHO, selo) : null
   if (!acesso) throw new Erro(401, "PGRST301", "JWT invalid")
-  if (acesso.exp < agora()) throw new Erro(401, "PGRST303", "JWT expired")
+  if (!(acesso.exp > agora())) throw new Erro(401, "PGRST303", "JWT expired")
   return acesso
 }
 
@@ -142,8 +150,8 @@ async function callback(req, env, url) {
     ).bind(crypto.randomUUID(), g.sub, g.email, data, data).first()
     const { codigo } = await interno(env, id, "entrar", { id, nome: g.name, desafio: estado.desafio })
     return voltar({ code: `${id}.${codigo}` })
-  } catch (e) {
-    console.error("callback:", e.message)
+  } catch {
+    console.error(JSON.stringify({ evento: "falha_login" }))
     return voltar({ error: "server_error" })
   }
 }
@@ -168,27 +176,43 @@ async function logout(req, env) {
   return new Response(null, { status: 204 })
 }
 
+async function saude(req, env, pronto) {
+  if (req.method !== "GET") throw new Erro(405, "metodo_invalido")
+  if (pronto) {
+    await limitar(env.TENTATIVAS, "saude", ipDoPedido(req))
+    if (!(env.SEGREDO?.length >= 32 && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.API_LIMITES?.limit && env.POR_CONTA?.limit))
+      throw new Erro(503, "indisponivel")
+    const plano = await env.DB.prepare("select 1 as ok, exists(select 1 from contas) from planos where id = 'basico'").first()
+    if (!plano?.ok || !(await interno(env, "saude", "verificar", {})).ok) throw new Erro(503, "indisponivel")
+  }
+  return json({ status: "ok", servico: "milhogestor" })
+}
+
 const LOGIN = { "GET authorize": authorize, "GET callback": callback, "POST token": token, "POST logout": logout }
 
 async function atender(req, env, url) {
-  if (Number(req.headers.get("content-length")) > 6 * 1024 * 1024) throw new Erro(413, "muito_grande")
+  const comprimento = Number(req.headers.get("content-length"))
+  if (Number.isFinite(comprimento) && comprimento > 6 * 1024 * 1024) throw new Erro(413, "muito_grande")
+  if (url.pathname === "/healthz" || url.pathname === "/readyz") return saude(req, env, url.pathname === "/readyz")
   if (url.pathname.startsWith("/auth/v1/")) {
     const nome = `${req.method} ${url.pathname.slice(9)}`
     const rota = Object.hasOwn(LOGIN, nome) ? LOGIN[nome] : null
     if (!rota) throw new Erro(404, "rota_desconhecida")
     const naTela = req.method === "GET"
-    // A renovação fica fora do limite: ela já exige um código assinado, e uma recusa tiraria a pessoa da conta.
-    if (naTela || url.searchParams.get("grant_type") === "pkce") {
-      const { success } = await env.TENTATIVAS.limit({ key: req.headers.get("cf-connecting-ip") ?? "" })
-      if (!success) {
-        if (naTela) return pagina(429)
-        throw new Erro(429, "over_request_rate_limit", "Muitos pedidos seguidos")
-      }
+    const renovar = rota === token && url.searchParams.get("grant_type") === "refresh_token"
+    try {
+      if (renovar || rota === logout) await limitar(env.API_LIMITES, renovar ? "renovar" : "sair", ipDoPedido(req))
+      else await limitar(env.TENTATIVAS, "login", ipDoPedido(req))
+    } catch (e) {
+      if (naTela && e instanceof Erro && e.status === 429) return pagina(429)
+      throw e
     }
     return rota(req, env, url)
   }
   if (!/^\/(rest\/v1|storage\/v1\/object)\/./.test(url.pathname)) throw new Erro(404, "rota_desconhecida")
+  await limitar(env.API_LIMITES, "origem", ipDoPedido(req))
   const { sub, session_id } = await lerAcesso(req, env)
+  await limitar(env.POR_CONTA, "conta", sub)
   // A conta confere a sessão: sem isso, o acesso ainda valeria até uma hora depois de sair.
   const pedido = new Request(req)
   pedido.headers.set("x-sessao", session_id)
@@ -199,6 +223,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url)
     const origem = req.headers.get("origin")
+    const inicio = performance.now()
     let resposta
     if (req.method === "OPTIONS") resposta = new Response(null, { status: 204 })
     else
@@ -206,11 +231,25 @@ export default {
         resposta = await atender(req, env, url)
       } catch (e) {
         // Falha nossa responde 503: o app guarda a fila e a sessão e tenta depois. Um 4xx aqui descartaria as duas.
-        if (!(e instanceof Erro)) console.error(req.method, url.pathname.split("/").slice(0, 4).join("/"), e?.message)
         resposta = e instanceof Erro ? emJson(e) : url.pathname.startsWith("/auth/v1/") && req.method === "GET" ? pagina(503) : emJson(new Erro(503, "indisponivel", "Tente de novo em instantes"))
+        if (e instanceof Erro && e.code === "over_request_rate_limit") resposta.headers.set("retry-after", "60")
       }
-    if (!env.ORIGENS.includes(origem)) return resposta
     resposta = new Response(resposta.body, resposta)
+    if (!resposta.headers.has("cache-control")) resposta.headers.set("cache-control", "no-store")
+    if (resposta.status === 429) resposta.headers.set("retry-after", "60")
+    resposta.headers.set("x-frame-options", "DENY")
+    resposta.headers.set("x-content-type-options", "nosniff")
+    resposta.headers.set("referrer-policy", "no-referrer")
+    resposta.headers.set("permissions-policy", "geolocation=(), camera=(), microphone=()")
+    resposta.headers.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+    if (url.protocol === "https:") resposta.headers.set("strict-transport-security", "max-age=31536000; includeSubDomains")
+    const ms = Math.round(performance.now() - inicio)
+    resposta.headers.set("server-timing", `app;dur=${ms}`)
+    const rota = /^\/(auth|storage|rest|healthz|readyz)\b/.exec(url.pathname)?.[1] ?? "outra"
+    const log = JSON.stringify({ evento: "pedido", rota, status: resposta.status, ms })
+    if (resposta.status >= 500) console.error(log)
+    else if (resposta.status === 429 || ms >= 1500 || env.LOG_REQUESTS === "true") console.log(log)
+    if (!env.ORIGENS?.includes(origem)) return resposta
     resposta.headers.set("access-control-allow-origin", origem)
     resposta.headers.append("vary", "Origin")
     if (req.method === "OPTIONS") {

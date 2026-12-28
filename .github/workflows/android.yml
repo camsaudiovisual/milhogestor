@@ -44,6 +44,8 @@ jobs:
         run: echo "numero=$(git rev-list --first-parent --count HEAD)" >> "$GITHUB_OUTPUT"
       - name: Instalar dependências
         run: npm ci --ignore-scripts
+      - name: Verificar dependências antes de publicar
+        run: npm audit --audit-level=high
       - name: Validar e gerar o APK e o site em paralelo
         env:
           NUMERO: ${{ steps.versao.outputs.numero }}

@@ -42,3 +42,10 @@ local.properties
 
 .wrangler/
 .dev.vars*
+__pycache__/
+*.zip.gpg
+/central.sql
+/dados.zip
+/contas/
+*.sqlite*
+*.asc

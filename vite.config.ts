@@ -53,6 +53,7 @@ function politicaDeSeguranca(servidor = ""): Plugin {
     `connect-src 'self' https://www.cepea.org.br https://raw.githubusercontent.com/camsaudiovisual/milhogestor/precos/milho-por-estado.json https://api.open-meteo.com/v1/forecast https://geocoding-api.open-meteo.com/v1/search ${servidor}`,
     "object-src 'none'",
     "base-uri 'none'",
+    "form-action 'self'",
   ].join("; ")
   return {
     name: "milhogestor-politica-de-seguranca",

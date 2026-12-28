@@ -9,6 +9,9 @@ import { iniciarConta } from "@/dados/conta"
 import { iniciarServico } from "@/lib/versao"
 import { ANDROID } from "@/lib/android"
 
+// O site também é publicado em hospedagens sem configuração de cabeçalhos HTTP.
+if (window.top !== window.self) throw new Error("Abra o MilhoGestor diretamente.")
+
 iniciarConta()
 if (!ANDROID) void iniciarServico().catch(console.error)
 

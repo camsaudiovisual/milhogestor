@@ -272,6 +272,7 @@ test("TST-SRV-09 o aceite dos termos vale uma vez, com a data do servidor, e lib
   const novo = await perfil()
   assert.deepEqual([novo.termos_versao, novo.termos_aceitos_em], [null, null])
   for (const tabela of DO_PRODUTOR) await recusar(gravar(ivo, tabela, { id: randomUUID() }), 403, "42501", tabela)
+  await recusar(apagar(ivo, "fazendas", randomUUID()), 403, "42501")
   await recusar(enviarFoto(ivo, `${ivo.id}/${randomUUID()}.jpg`), 403, "42501")
   for (const campos of [{ termos_aceitos_em: "2001-01-01" }, { termos_versao: " ", termos_aceitos_em: "2001-01-01" }]) {
     await mudar(ivo, "perfis", ivo.id, campos)
@@ -545,14 +546,44 @@ test("TST-SRV-25 a lista de fotos só aceita endereço de foto", async () => {
   const { talhao: talhao_id } = await preencher(eva)
   const linha = (fotos) => ({ id: randomUUID(), tipo: "chuva", data: "2026-10-01", talhao_id, descricao: "Chuva", fotos })
   const boa = `${eva.id}/${randomUUID()}.jpg`
+  await recusar(gravar(eva, "diario", linha([`${beto.id}/${randomUUID()}.jpg`])), 403, "42501")
   for (const ruim of ["qualquer coisa", "", `../${boa}`, `${boa}/x`, boa.replace(".jpg", ".svg"), boa.replace("/", "-")])
     await recusar(gravar(eva, "diario", linha([boa, ruim])), 400, "22P02", ruim)
   assert.equal((await gravar(eva, "diario", linha([boa]))).status, 200)
 })
 
+test("TST-SRV-26 sondas só leem, sem expor conta, cache ou rota administrativa", async () => {
+  for (const caminho of ["/healthz", "/readyz"]) {
+    const r = await nuvem.pedir(caminho)
+    assert.equal(r.status, 200)
+    assert.deepEqual(await r.json(), { status: "ok", servico: "milhogestor" })
+    assert.equal((await nuvem.pedir(caminho, { method: "POST" })).status, 405)
+  }
+  assert.equal((await chamar(ana, "POST", "/ops/pitr", {})).status, 404)
+  assert.equal((await chamar(ana, "POST", "/interno/v1/verificar", {})).status, 404)
+  for (const caminho of ["/readyz", "/rest/v1/perfis", "/auth/v1/authorize", "/inexistente"]) {
+    const r = await nuvem.pedir(caminho)
+    assert.equal(r.headers.get("cache-control"), "no-store")
+    assert.equal(r.headers.get("x-content-type-options"), "nosniff")
+    assert.equal(r.headers.get("x-frame-options"), "DENY")
+    assert.match(r.headers.get("content-security-policy"), /frame-ancestors 'none'/)
+    assert.match(r.headers.get("strict-transport-security"), /max-age=/)
+    assert.match(r.headers.get("server-timing"), /^app;dur=/)
+  }
+})
+
+test("TST-SRV-27 limite do JSON considera bytes e rejeita UTF-8 inválido", async () => {
+  const grande = { nome: "á".repeat(100_001) }
+  await recusar(gravar(ana, "fazendas", grande), 413, "muito_grande")
+  const invalido = Buffer.concat([Buffer.from('{"nome":"'), Buffer.from([0xff]), Buffer.from('"}')])
+  await recusar(chamar(ana, "POST", "/rest/v1/fazendas", invalido), 400, "PGRST102")
+})
+
 // Por último: quebra a lista central.
 test("TST-SRV-16 falha do servidor responde 503, e nem a sessão nem a conta se perdem", async () => {
   await nuvem.DB.prepare("alter table contas rename to contas_fora").run()
+  assert.equal((await nuvem.pedir("/readyz")).status, 503)
+  assert.equal((await nuvem.pedir("/healthz")).status, 200)
   const r = await renovar(ana.refresh_token)
   assert.equal(r.status, 503)
   assert.equal((await gravar(ana, "fazendas", fazenda())).status, 503)

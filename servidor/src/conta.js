@@ -12,11 +12,40 @@ export const json = (dados, status = 200) => Response.json(dados, { status })
 export const emJson = ({ status, code, message }) =>
   json({ code, error_code: code, message, msg: message, statusCode: String(status), error: code }, status)
 
-export async function lerJson(req) {
-  const texto = await req.text()
-  if (texto.length > 200_000) throw new Erro(413, "muito_grande")
+export async function lerBytes(req, limite) {
+  const stream = req.body
+  if (!stream) return new Uint8Array()
+  const leitor = stream.getReader()
+  // Um limite em bytes também restringe pedidos sem Content-Length e com muitos pedaços pequenos.
+  let dados = new Uint8Array(Math.min(limite, 8192))
+  let total = 0
   try {
-    const corpo = JSON.parse(texto)
+    while (true) {
+      const { done, value } = await leitor.read()
+      if (done) break
+      const fim = total + value.byteLength
+      if (fim > limite) {
+        await leitor.cancel().catch(() => {})
+        throw new Erro(413, "muito_grande")
+      }
+      if (fim > dados.length) {
+        const maior = new Uint8Array(Math.min(limite, Math.max(fim, dados.length * 2)))
+        maior.set(dados)
+        dados = maior
+      }
+      dados.set(value, total)
+      total = fim
+    }
+  } finally {
+    leitor.releaseLock()
+  }
+  return dados.subarray(0, total)
+}
+
+export async function lerJson(req) {
+  const bytes = await lerBytes(req, 200_000)
+  try {
+    const corpo = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes))
     if (corpo && typeof corpo === "object" && !Array.isArray(corpo)) return corpo
   } catch {
     // Cai no erro abaixo.
@@ -213,6 +242,16 @@ export const PASSOS = [
   alter table colheitas add column ${FOTOS};
   alter table acompanhamentos add column outras_ocorrencias text not null default '[]' check (json_array_length(outras_ocorrencias) <= 8);
   `,
+  `
+  create index if not exists idx_talhoes_fazenda on talhoes (fazenda_id);
+  create index if not exists idx_plantios_safra on plantios (safra_id);
+  create index if not exists idx_plantios_talhao on plantios (talhao_id);
+  create index if not exists idx_diario_talhao_data on diario (talhao_id, data);
+  create index if not exists idx_despesas_safra_data on despesas (safra_id, data);
+  create index if not exists idx_acompanhamentos_plantio_data on acompanhamentos (plantio_id, data);
+  create index if not exists idx_colheitas_safra_data on colheitas (safra_id, data);
+  create index if not exists idx_vendas_safra_data on vendas (safra_id, data);
+  `,
 ]
 
 const CATEGORIAS_DESPESA = [
@@ -342,6 +381,7 @@ export class Conta {
   // Login -----------------------------------------------------------------------
 
   async interno(acao, corpo) {
+    if (acao === "verificar") return this.sql("select 1 as ok")[0]
     if (acao === "entrar") return this.entrar(corpo)
     if (!this.pronta) return {}
     if (acao === "trocar") return this.trocar(corpo)
@@ -426,7 +466,10 @@ export class Conta {
 
     const alvo = metodo === "POST" ? null : busca.get("id")?.replace("eq.", "")
     if (metodo !== "POST" && !UUID.test(alvo)) throw new Erro(400, "22P02", "Falta o id")
-    if (metodo === "DELETE") return void this.sql(`delete from ${tabela} where id = ?`, alvo)
+    if (metodo === "DELETE") {
+      this.exigirAceite(this.perfil())
+      return void this.sql(`delete from ${tabela} where id = ?`, alvo)
+    }
 
     if (this.banco.sql.databaseSize > CONTA_MAXIMA) throw new Erro(413, "conta_cheia")
     const corpo = await lerJson(req)
@@ -445,6 +488,8 @@ export class Conta {
         if (!existentes.has(coluna)) throw new Erro(400, "PGRST204", "Coluna desconhecida")
         if (!DO_SERVIDOR.includes(coluna)) linha[coluna] = paraGuardar(coluna, valor)
       }
+      if (campos.fotos?.some((f) => !f.startsWith(`${perfil.id}/`)))
+        throw new Erro(403, "42501", "Esta foto pertence a outra conta")
       if (tabela === "despesas" && linha.categoria != null && !CATEGORIAS_DESPESA.includes(linha.categoria))
         throw new Erro(400, "23514", "Categoria desconhecida")
       const data = new Date().toISOString()
@@ -554,8 +599,7 @@ export class Conta {
     if (req.method !== "POST") throw new Erro(405, "metodo_invalido")
     if (!minha(nome)) throw new Erro(403, "42501", "Esta foto pertence a outra conta")
     this.exigirAceite(perfil)
-    const dados = new Uint8Array(await req.arrayBuffer())
-    if (dados.length > FOTO_MAXIMA) throw new Erro(413, "muito_grande")
+    const dados = await lerBytes(req, FOTO_MAXIMA)
     if (dados[0] !== 0xff || dados[1] !== 0xd8 || dados[2] !== 0xff) throw new Erro(415, "invalid_mime_type", "A foto precisa ser JPEG")
     if (this.banco.sql.databaseSize + dados.length > CONTA_MAXIMA) throw new Erro(413, "conta_cheia")
     this.conferirPronta() // a conta pode ter sido excluída enquanto a foto chegava

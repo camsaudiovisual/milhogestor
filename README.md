@@ -70,7 +70,7 @@ A conta fica no servidor da pasta [`servidor`](servidor), um Worker da Cloudflar
 
 ### Antes de abrir para clientes
 
-- **Backup do servidor.** Na Cloudflare, cada banco guarda [os últimos 30 dias](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api), mas o projeto ainda não tem como restaurá-los nem uma cópia fora dela.
+- **Backup do servidor.** Siga o [guia de operação e recuperação](docs/operacao.md) para configurar o piloto, confirmar os alertas e ensaiar a recuperação de contas e fotos. A exportação individual dos objetos precisa de outra estratégia para uso em escala.
 - **Privacidade.** A política é um rascunho. Revise com um profissional a base legal, o atendimento ao titular, o acesso administrativo e a retenção. A cada mudança no texto, atualize `VERSAO_DOS_TERMOS` em `src/dados/conta.ts`.
 - **Planos.** Os limites provisórios são uma fazenda e cinco talhões no Básico, três fazendas e 30 talhões no Produtor e uso sem esses limites no Profissional. Durante os testes, o Básico do servidor da Cloudflare está sem limite. Os preços ainda serão definidos. Não há cobrança real nem integração com meios de pagamento.
 
