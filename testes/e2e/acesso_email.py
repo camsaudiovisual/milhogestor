@@ -56,6 +56,17 @@ def TST_E2E_131(p):
     expect(p.locator("#senha")).to_have_attribute("type", "text")
     tocar(p, "Ocultar senha")
     p.fill("#senha", senha)
+    if android:
+        for documento in ("Termos de uso", "Política de privacidade"):
+            p.get_by_role("link", name=documento).click()
+            expect(p.get_by_role("dialog")).to_be_visible()
+            tocar(p, "Voltar ao cadastro")
+            expect(p.get_by_role("dialog")).not_to_be_visible()
+            expect(p.locator("#senha")).to_have_value(senha)
+    tocar(p, "Criar conta")
+    ver(p, "Para criar a conta, confirme")
+    expect(p.get_by_role("checkbox")).not_to_be_checked()
+    p.get_by_role("checkbox").click()
     tocar(p, "Criar conta")
     ver(p, "Confira sua caixa")
     expect(p.locator("#senha")).to_have_value("")
@@ -75,7 +86,8 @@ def TST_E2E_131(p):
     assert not usar_link(p, segundo).ok
     p.fill("#senha", senha)
     tocar(p, "Entrar")
-    aceitar(p)
+    enviado(p)
+    assert linhas(p, "perfis")[0]["termos_aceitos_em"]
     um = sessao(p)
     assert um["user"]["app_metadata"]["provider"] == "email"
     assert "firebase" not in str(um).lower()
@@ -111,12 +123,14 @@ def TST_E2E_132(p):
     tocar(p, "Criar conta")
     p.fill("#email", email)
     p.fill("#senha", velha)
+    p.get_by_role("checkbox").click()
     tocar(p, "Criar conta")
     ver(p, "Confira sua caixa")
     assert usar_link(p, carta(p, email, "VERIFY_EMAIL")).ok
     p.fill("#senha", velha)
     tocar(p, "Entrar")
-    aceitar(p)
+    enviado(p)
+    assert linhas(p, "perfis")[0]["termos_aceitos_em"]
     antes = sessao(p)
     ir(p, "/mais")
     tocar(p, "Sair da conta")
@@ -155,6 +169,10 @@ def TST_E2E_133(p):
     tocar(p, "Criar conta")
     p.fill("#email", email)
     p.fill("#senha", senha)
+    tocar(p, "Criar conta")
+    ver(p, "Para criar a conta, confirme")
+    expect(p.get_by_role("checkbox")).not_to_be_checked()
+    p.get_by_role("checkbox").click()
     tocar(p, "Criar conta")
     ver(p, "Confira sua caixa")
     link = carta(p, email, "VERIFY_EMAIL")

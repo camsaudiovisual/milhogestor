@@ -43,7 +43,7 @@ async function entrar(email, { nome = "Produtor de teste", aceitar = true } = {}
   const s = await token("pkce", { auth_code: volta.get("code"), code_verifier: "v".repeat(50) })
   assert.equal(s.status, 200, s.message)
   const conta = { ...s, id: s.user.id }
-  if (aceitar) assert.equal((await mudar(conta, "perfis", conta.id, { termos_versao: "v1" })).status, 200)
+  if (aceitar) assert.equal((await mudar(conta, "perfis", conta.id, { termos_versao: "2026-12-29" })).status, 200)
   return conta
 }
 
@@ -339,13 +339,13 @@ test("TST-SRV-09 o aceite dos termos vale uma vez, com a data do servidor, e lib
   for (const tabela of DO_PRODUTOR) await recusar(gravar(ivo, tabela, { id: randomUUID() }), 403, "42501", tabela)
   await recusar(apagar(ivo, "fazendas", randomUUID()), 403, "42501")
   await recusar(enviarFoto(ivo, `${ivo.id}/${randomUUID()}.jpg`), 403, "42501")
-  for (const campos of [{ termos_aceitos_em: "2001-01-01" }, { termos_versao: " ", termos_aceitos_em: "2001-01-01" }]) {
+  for (const campos of [{ termos_versao: "v1" }, { termos_aceitos_em: "2001-01-01" }, { termos_versao: " ", termos_aceitos_em: "2001-01-01" }]) {
     await mudar(ivo, "perfis", ivo.id, campos)
     assert.equal((await perfil()).termos_aceitos_em, null)
   }
-  await mudar(ivo, "perfis", ivo.id, { termos_versao: "v1", termos_aceitos_em: "2001-01-01", criado_em: "2001-01-01" })
+  await mudar(ivo, "perfis", ivo.id, { termos_versao: "2026-12-29", termos_aceitos_em: "2001-01-01", criado_em: "2001-01-01" })
   const aceito = await perfil()
-  assert.equal(aceito.termos_versao, "v1")
+  assert.equal(aceito.termos_versao, "2026-12-29")
   assert.ok(Math.abs(Date.now() - Date.parse(aceito.termos_aceitos_em)) < 60_000)
   assert.equal(aceito.criado_em, novo.criado_em)
   await gravar(ivo, "perfis", { ...aceito, nome: "Ivo", termos_versao: "v2", termos_aceitos_em: null })
@@ -596,7 +596,7 @@ test("TST-SRV-24 conta sem espaço recusa registro e foto, mas ainda lê e apaga
   const pedir = async (method, caminho, corpo) =>
     (await conta.fetch(new Request(`https://conta${caminho}`, { method, headers: { "x-sessao": sessao }, body: Buffer.isBuffer(corpo) ? corpo : corpo && JSON.stringify(corpo) }))).status
   const f = fazenda()
-  assert.equal(await pedir("PATCH", `/rest/v1/perfis?id=eq.${id}`, { termos_versao: "v1" }), 200)
+  assert.equal(await pedir("PATCH", `/rest/v1/perfis?id=eq.${id}`, { termos_versao: "2026-12-29" }), 200)
   assert.equal(await pedir("POST", "/rest/v1/fazendas", f), 200)
   storage.sql.databaseSize = 501 * 1024 * 1024
   assert.equal(await pedir("POST", "/rest/v1/fazendas", fazenda()), 413)
@@ -660,6 +660,16 @@ test("TST-SRV-28 Google não vincula nem substitui uma identidade por e-mail", a
   const original = await nuvem.DB.prepare("select email from contas where id = ?").bind(ana.id).first()
   assert.equal(original.email, "ana@exemplo.com")
   assert.equal((await ler(ana, "fazendas")).length, 1)
+})
+
+test("Cadastro rejeita aceite ausente ou desatualizado antes de contatar o Firebase", async () => {
+  for (const termos_versao of [undefined, false, true, "2020-01-01"]) {
+    const r = await chamar(null, "POST", "/auth/v1/signup", {
+      email: "aceite@example.com", password: "frase de teste segura", termos_versao,
+    })
+    assert.equal(r.status, 400)
+    assert.equal(r.corpo.code, "termos_invalidos")
+  }
 })
 
 test("TST-SRV-29 dados de cadastro inválidos não criam conta nem devolvem a senha", async () => {

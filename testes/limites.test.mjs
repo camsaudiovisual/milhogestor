@@ -56,7 +56,7 @@ test("um endereço compartilha limite de envio entre redes e mantém tentativas 
   for (const [i, acao] of ["signup", "resend", "recover", "token?grant_type=password"].entries()) {
     const req = new Request(SERVIDOR + "/auth/v1/" + acao, {
       method: "POST", headers: { "cf-connecting-ip": "192.0.2." + (i + 1) },
-      body: JSON.stringify({ email: i ? "  ANA@example.com " : "ana@example.com", password: "Frase para o teste" }),
+      body: JSON.stringify({ email: i ? "  ANA@example.com " : "ana@example.com", password: "Frase para o teste", termos_versao: "2026-12-29" }),
     })
     const r = await worker.fetch(req, env)
     assert.equal(r.status, 429)

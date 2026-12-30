@@ -17,7 +17,7 @@ const LOCAL = `http://localhost:${PORTA}`
 export const SERVIDOR = "https://milho.supabase.co"
 export const VOLTA = "br.com.camsaudiovisual.milhogestor://entrar"
 export const SEGREDO = "segredo-somente-dos-testes-0123456789"
-const ESQUEMA = (await Promise.all(["0001_inicial.sql", "0002_indices.sql", "0003_acesso_email.sql", "0004_pedidos.sql", "0005_origem_compra.sql"].map((nome) => readFile(new URL(`migracoes/${nome}`, PASTA), "utf8")))).join("\n")
+const ESQUEMA = (await Promise.all(["0001_inicial.sql", "0002_indices.sql", "0003_acesso_email.sql", "0004_pedidos.sql", "0005_origem_compra.sql", "0006_aceite_cadastro.sql"].map((nome) => readFile(new URL(`migracoes/${nome}`, PASTA), "utf8")))).join("\n")
 const emulador = process.env.FIREBASE_AUTH_EMULATOR_HOST
 if (emulador && !/^127\.0\.0\.1:\d{1,5}$/.test(emulador)) throw new Error("Use o Firebase Auth Emulator em 127.0.0.1:PORTA.")
 const rede = globalThis.fetch

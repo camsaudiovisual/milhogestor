@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { FormEvent, ReactNode } from "react"
 import { Marca } from "@/components/marca"
 import { Paisagem } from "@/components/paisagem"
@@ -20,7 +20,8 @@ import { useTelaLivre } from "@/lib/versao"
 import { enderecoDe, INICIO_APP, Link, navegar, useEndereco } from "@/lib/rotas"
 import { cn } from "cn"
 import { Apresentacao } from "./apresentacao"
-import { Oferta, Suporte } from "./oferta"
+import { Privacidade } from "./conta"
+import { Informacoes, Oferta, Suporte } from "./oferta"
 import { PRECO, SUPORTE } from "@/lib/distribuicao"
 
 function Moldura({ titulo, texto, foto = "colheitadeira", children }: { titulo: string; texto?: string; foto?: "colheitadeira" | "fazenda"; children: ReactNode }) {
@@ -212,6 +213,8 @@ function AcessoEmail({ criar = false, conta }: { criar?: boolean; conta?: string
   const [modo, setModo] = useState<"password" | "resend" | "recover">("password")
   const acao = criar ? "signup" : modo
   const [email, setEmail] = useState(conta ?? "")
+  const [aceito, setAceito] = useState(false)
+  const [faltaAceite, setFaltaAceite] = useState(false)
   const [mostrar, setMostrar] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState("")
@@ -220,6 +223,8 @@ function AcessoEmail({ criar = false, conta }: { criar?: boolean; conta?: string
   const recuperar = acao === "recover"
 
   function trocar(proxima: AcaoEmail, mensagem = "") {
+    setAceito(false)
+    setFaltaAceite(false)
     setModo(proxima === "signup" ? "password" : proxima)
     setErro("")
     setAviso(mensagem)
@@ -239,9 +244,14 @@ function AcessoEmail({ criar = false, conta }: { criar?: boolean; conta?: string
       form.querySelector<HTMLInputElement>("#senha")?.focus()
       return
     }
+    if (criar && !aceito) {
+      setFaltaAceite(true)
+      form.querySelector<HTMLElement>("#aceito")?.focus()
+      return
+    }
     setOcupado(true)
     try {
-      const resultado = await acessarPorEmail(acao, email, senha)
+      const resultado = await acessarPorEmail(acao, email, senha, criar && aceito ? VERSAO_DOS_TERMOS : undefined)
       if (resultado === "pendente") {
         setAviso("Confirme seu e-mail pelo link recebido e entre novamente. Confira também a pasta de spam.")
       } else if (!entrar) {
@@ -269,7 +279,7 @@ function AcessoEmail({ criar = false, conta }: { criar?: boolean; conta?: string
           <FieldLabel htmlFor="email">E-mail</FieldLabel>
           <Input id="email" name="email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
             value={email} required maxLength={254} readOnly={!!conta || ocupado}
-            onChange={(e) => { setEmail(e.target.value); setErro(""); setAviso("") }} />
+            onChange={(e) => { setEmail(e.target.value); setAceito(false); setFaltaAceite(false); setErro(""); setAviso("") }} />
         </Field>
         {!recuperar && (
           <Field>
@@ -283,6 +293,10 @@ function AcessoEmail({ criar = false, conta }: { criar?: boolean; conta?: string
               aria-describedby={criar ? "ajuda-senha" : undefined} onChange={() => setErro("")} />
             {criar && <p id="ajuda-senha" className="text-sm text-muted-foreground">Use de 12 a 128 caracteres. Pode ser uma frase.</p>}
           </Field>
+        )}
+        {criar && (
+          <Aceite aceito={aceito} mudar={(valor) => { setAceito(valor); setFaltaAceite(false) }}
+            erro={faltaAceite ? "Para criar a conta, confirme que aceita os termos e leu a política de privacidade." : undefined} />
         )}
         <Falha texto={erro} />
         <Button type="submit" size="lg" disabled={ocupado}>
@@ -318,29 +332,67 @@ export function Entrar() {
 }
 
 function Aceite({ aceito, mudar, erro }: { aceito: boolean; mudar: (aceito: boolean) => void; erro?: string }) {
+  const [documento, mostrar] = useState<"termos" | "privacidade" | "excluir-conta" | null>(null)
+  const dialogo = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (!documento) return
+    const janela = dialogo.current!
+    janela.showModal()
+    janela.scrollTop = 0
+    const voltar = () => mostrar(null)
+    window.addEventListener("popstate", voltar)
+    return () => {
+      window.removeEventListener("popstate", voltar)
+      janela.close()
+    }
+  }, [documento])
+  function abrir(tipo: "termos" | "privacidade") {
+    if (!ANDROID) return undefined
+    return (e: React.MouseEvent<HTMLAnchorElement>) => {
+      e.preventDefault()
+      history.pushState({ ...history.state, documento: tipo }, "", "#" + tipo)
+      mostrar(tipo)
+    }
+  }
   return (
     <Field data-invalid={erro ? true : undefined}>
       <div className="flex items-start gap-3">
-        <Checkbox id="aceito" className="mt-0.5" checked={aceito} onCheckedChange={mudar} aria-invalid={erro ? true : undefined} />
-        <label htmlFor="aceito" className="leading-snug">
-          Li e aceito como meus dados são usados. Concordo com os termos de uso.{" "}
-          <span className="block">
-            <a href={enderecoDe("/termos")} target={ANDROID ? undefined : "_blank"} className="mr-3 inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4">
-              Termos de uso
-            </a>{" "}
-            {/* No Android não existe outra aba: a política abre no app e volta para cá. */}
-            <a href={enderecoDe("/privacidade")} target={ANDROID ? undefined : "_blank"} className="mr-3 inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4">
-              Ler a política de privacidade
-            </a>
-          </span>
+        <Checkbox id="aceito" className="mt-2.5" checked={aceito} onCheckedChange={mudar}
+          aria-invalid={erro ? true : undefined} aria-describedby={erro ? "erro-aceite" : undefined} />
+        <label htmlFor="aceito" className="text-sm leading-relaxed">
+          Aceito os{" "}
+          <a href={enderecoDe("/termos")} onClick={abrir("termos")} target={ANDROID ? undefined : "_blank"} rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4">Termos de uso</a>
+          <br />e li a{" "}
+          <a href={enderecoDe("/privacidade")} onClick={abrir("privacidade")} target={ANDROID ? undefined : "_blank"} rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4">Política de privacidade</a>.
         </label>
       </div>
-      {erro && <FieldError>{erro}</FieldError>}
+      {erro && <FieldError id="erro-aceite">{erro}</FieldError>}
+      {ANDROID && documento && (
+        <dialog ref={dialogo} aria-label={documento === "privacidade" ? "Política de privacidade" : documento === "termos" ? "Termos de uso" : "Excluir conta"}
+          onClickCapture={(e) => {
+            const link = (e.target as Element).closest("a")
+            if (!link || !link.href.startsWith(location.origin + "/")) return
+            e.preventDefault()
+            e.stopPropagation()
+            const pagina = link.pathname.slice(1)
+            if (pagina === "privacidade" || pagina === "termos" || pagina === "excluir-conta") mostrar(pagina)
+            else history.back()
+          }}
+          onCancel={(e) => { e.preventDefault(); history.back() }}
+          className="fixed inset-0 m-auto max-h-[90dvh] w-full max-w-[95vw] overflow-y-auto rounded-2xl bg-card text-foreground backdrop:bg-black/60">
+          <div className="sticky top-0 z-10 border-b bg-card px-4">
+            <Button type="button" variant="link" className="min-h-12" onClick={() => history.back()}>Voltar ao cadastro</Button>
+          </div>
+          {documento === "privacidade" ? <Privacidade /> : <Informacoes excluir={documento === "excluir-conta"} />}
+        </dialog>
+      )}
     </Field>
   )
 }
 
-/** Primeira entrada com o Google. */
+/** Primeiro acesso sem um aceite válido, inclusive pelo Google. */
 export function AceitarTermos({ perfil }: { perfil: Perfil }) {
   const { usuario } = useConta()
   const [aceito, setAceito] = useState(false)
@@ -365,7 +417,7 @@ export function AceitarTermos({ perfil }: { perfil: Perfil }) {
       <form noValidate onSubmit={(e) => void enviar(e)}>
         <FieldGroup>
           <Falha texto={erro} />
-          <Aceite aceito={aceito} mudar={setAceito} erro={recusado ? "Para usar a conta, é preciso aceitar." : undefined} />
+          <Aceite aceito={aceito} mudar={(valor) => { setAceito(valor); setRecusado(false) }} erro={recusado ? "Para usar a conta, é preciso aceitar." : undefined} />
           <Button type="submit" size="lg" className="w-full" disabled={enviando}>
             {enviando && <Spinner data-icon="inline-start" />}
             Continuar

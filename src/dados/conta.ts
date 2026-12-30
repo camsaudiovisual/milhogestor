@@ -173,10 +173,14 @@ const erroDeRetorno = (volta: URLSearchParams) =>
 
 export type AcaoEmail = "signup" | "password" | "recover" | "resend"
 
-export async function acessarPorEmail(acao: AcaoEmail, email: string, senha: string) {
+export async function acessarPorEmail(acao: AcaoEmail, email: string, senha: string, versaoAceita?: string) {
   if (!comEmail || !url) throw new Error("O acesso por e-mail não está disponível nesta versão.")
   if (!navigator.onLine) throw new Error("Sem internet. Confira a conexão e tente de novo.")
-  const dados = { email: email.trim(), ...(acao !== "recover" && { password: senha }) }
+  const dados = {
+    email: email.trim(),
+    ...(acao !== "recover" && { password: senha }),
+    ...(acao === "signup" && { termos_versao: versaoAceita }),
+  }
   let codigo: string | undefined
   if (acao === "password") {
     const { data, error } = await supabase.auth.signInWithPassword({ email: dados.email, password: senha })
@@ -199,6 +203,7 @@ export async function acessarPorEmail(acao: AcaoEmail, email: string, senha: str
   if (codigo === "email_not_confirmed") return "pendente"
   if (codigo === "identity_conflict") throw new Error("Este endereço já usa outra forma de entrada. Tente continuar com o Google.")
   if (codigo === "invalid_credentials") throw new Error("Confira o e-mail e a senha. Se criou a conta pelo Google, use o botão do Google.")
+  if (codigo === "termos_invalidos") throw new Error("Atualize o app e confira os termos e a política de privacidade antes de criar a conta.")
   if (codigo === "weak_password") throw new Error("Escolha uma senha mais forte, de 12 a 128 caracteres.")
   if (codigo === "email_address_invalid") throw new Error("Confira o endereço de e-mail.")
   if (codigo === "over_request_rate_limit") throw new Error("Muitos pedidos seguidos. Espere alguns minutos e tente de novo.")

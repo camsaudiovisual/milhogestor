@@ -403,7 +403,7 @@ export class Conta {
     return {}
   }
 
-  inicializarPerfil({ id, nome }) {
+  inicializarPerfil({ id, nome, aceite }) {
     if (this.pronta) return
     this.banco.transactionSync(() => {
       this.sql("create table esquema (versao integer not null) strict")
@@ -411,7 +411,9 @@ export class Conta {
       this.atualizarEstrutura()
       const data = new Date().toISOString()
       const chamado = [...String(nome ?? "").replaceAll("\0", "").trim()].slice(0, 200).join("") || "Produtor"
-      this.sql("insert into perfis (id, nome, criado_em, atualizado_em) values (?, ?, ?, ?)", id, chamado, data, data)
+      const aceitou = aceite?.versao === termos
+      this.sql("insert into perfis (id, nome, criado_em, atualizado_em, termos_versao, termos_aceitos_em) values (?, ?, ?, ?, ?, ?)",
+        id, chamado, data, data, aceitou ? termos : null, aceitou ? aceite.aceito_em : null)
     })
     this.pronta = true
   }
@@ -531,7 +533,7 @@ export class Conta {
         throw new Erro(400, "23514", "Categoria desconhecida")
       const data = new Date().toISOString()
       if ("termos_versao" in linha) {
-        if ((!perfil.termos_aceitos_em && linha.termos_versao?.trim()) || (linha.termos_versao === termos && perfil.termos_versao !== linha.termos_versao)) linha.termos_aceitos_em = data
+        if (linha.termos_versao === termos && (!perfil.termos_aceitos_em || perfil.termos_versao !== termos)) linha.termos_aceitos_em = data
         else delete linha.termos_versao
       }
       linha.atualizado_em = data

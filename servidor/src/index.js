@@ -4,7 +4,7 @@ import { emJson, Erro, json } from "./http.js"
 import { credenciais, entrarPorEmail, pedirMensagem } from "./email.js"
 
 import { auditar, conferirAutenticador } from "./seguranca.js"
-import { conferirVendas, notificacao } from "./cobranca.js"
+import { conferirVendas, notificacao, termos } from "./cobranca.js"
 
 export { Conta }
 
@@ -172,13 +172,23 @@ async function callback(req, env, url) {
 
 async function porEmail(env, corpo, acao) {
   const dados = credenciais(corpo, acao)
+  if (acao === "signup" && corpo.termos_versao !== termos) throw new Erro(400, "termos_invalidos")
   await limitar(env.POR_EMAIL, acao === "password" ? "senha" : "mensagem", await resumo(dados.email))
   if (acao !== "password") {
-    await pedirMensagem(env, acao, dados)
+    await pedirMensagem(env, acao, dados, async (uid) => {
+      await env.DB.prepare("delete from aceites_pendentes where expira_em <= ?").bind(agora()).run()
+      await env.DB.prepare("insert into aceites_pendentes (identidade, versao, aceito_em, expira_em) values (?, ?, ?, ?)")
+        .bind(await resumo(uid), termos, new Date().toISOString(), agora() + 7 * 86400).run()
+    })
     return json({ ok: true })
   }
   const { conta, refresh } = await entrarPorEmail(env, dados)
-  return responderSessao(env, conta, await interno(env, conta.id, "email", { id: conta.id, refresh }), true)
+  const identidade = await resumo(conta.firebase_uid)
+  const aceite = await env.DB.prepare("select versao, aceito_em from aceites_pendentes where identidade = ? and expira_em > ?")
+    .bind(identidade, agora()).first()
+  const resultado = await interno(env, conta.id, "email", { id: conta.id, refresh, aceite })
+  if (aceite) await env.DB.prepare("delete from aceites_pendentes where identidade = ?").bind(identidade).run()
+  return responderSessao(env, conta, resultado, true)
 }
 
 async function mensagem(req, env, url) {
@@ -231,7 +241,7 @@ async function saude(req, env, pronto) {
     } catch {
       throw new Erro(503, "indisponivel")
     }
-    const plano = await env.DB.prepare("select 1 as ok, exists(select firebase_uid from contas) from planos where id = 'basico'").first()
+    const plano = await env.DB.prepare("select 1 as ok, exists(select firebase_uid from contas), exists(select identidade, versao, aceito_em, expira_em from aceites_pendentes) from planos where id = 'basico'").first()
     if (!plano?.ok || !(await interno(env, "saude", "verificar", {})).ok) throw new Erro(503, "indisponivel")
   }
   const resposta = json({ status: "ok", servico: "milhogestor" })

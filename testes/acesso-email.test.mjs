@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { DatabaseSync } from "node:sqlite"
 import { test } from "node:test"
-import { armazenamento } from "../scripts/nuvem-local.mjs"
+import { armazenamento, abrirNuvem } from "../scripts/nuvem-local.mjs"
 import { Conta } from "../servidor/src/conta.js"
 import { entrarPorEmail, pedirMensagem } from "../servidor/src/email.js"
 import worker from "../servidor/src/index.js"
@@ -41,6 +41,34 @@ function provedor(t, respostas) {
   t.after(() => assert.equal(respostas.length, 0))
 }
 
+test("O cadastro transfere o aceite ao perfil só após confirmar a mesma identidade", async t => {
+  const original = globalThis.fetch
+  const nuvem = await abrirNuvem(null)
+  t.after(() => { globalThis.fetch = original; nuvem.fechar() })
+  nuvem.env.FIREBASE_API_KEY = "local"
+  const versao = "2026-12-29"
+  provedor(t, [
+    ["signUp", login], ["sendOobCode", {}],
+    ["signInWithPassword", login], ["lookup", { users: [{ ...pessoa, emailVerified: false }] }],
+    ["signInWithPassword", login], ["lookup", { users: [pessoa] }],
+  ])
+  const post = (rota, corpo) => nuvem.pedir("/auth/v1/" + rota, { method: "POST", body: JSON.stringify(corpo) })
+  const entrar = () => post("token?grant_type=password", dados)
+  assert.equal((await post("signup", { ...dados, termos_versao: versao })).status, 200)
+  assert.equal((await entrar()).status, 400)
+  const pendente = await nuvem.DB.prepare("select * from aceites_pendentes").first()
+  assert.equal(pendente.versao, versao)
+  assert.notEqual(pendente.identidade, usuario.uid)
+  const sessao = await (await entrar()).json()
+  const r = await nuvem.pedir("/rest/v1/perfis?select=*", {
+    headers: { authorization: "Bearer " + sessao.access_token },
+  })
+  const [perfil] = await r.json()
+  assert.equal(perfil.termos_versao, versao)
+  assert.equal(perfil.termos_aceitos_em, pendente.aceito_em)
+  assert.equal(await nuvem.DB.prepare("select * from aceites_pendentes").first(), null)
+})
+
 const login = { localId: usuario.uid, idToken: "prova", refreshToken: "renovacao" }
 const pessoa = { email: usuario.email, localId: usuario.uid, emailVerified: true }
 const dados = { email: usuario.email, password: "Apenas para teste local", returnSecureToken: true }
@@ -61,9 +89,13 @@ test("TST-SRV-35 repetir o cadastro após falha de envio exige a mesma senha e r
     ["signUp", { error: { message: "EMAIL_EXISTS" } }, 400],
     ["signInWithPassword", login], ["lookup", { users: [{ ...pessoa, emailVerified: false }] }], ["sendOobCode", {}],
   ])
-  await assert.rejects(pedirMensagem(env, "signup", dados), { status: 429 })
-  await pedirMensagem(env, "signup", { ...dados, password: "outra frase de teste" })
-  await pedirMensagem(env, "signup", dados)
+  const aceites = []
+  const registrar = uid => aceites.push(uid)
+  await assert.rejects(pedirMensagem(env, "signup", dados, registrar), { status: 429 })
+  assert.deepEqual(aceites, [usuario.uid])
+  await pedirMensagem(env, "signup", { ...dados, password: "outra frase de teste" }, registrar)
+  await pedirMensagem(env, "signup", dados, registrar)
+  assert.deepEqual(aceites, [usuario.uid])
 })
 
 test("TST-SRV-36 prontidão exige o limite por endereço e o esquema novo no D1", async () => {
@@ -81,6 +113,8 @@ test("TST-SRV-36 prontidão exige o limite por endereço e o esquema novo no D1"
     env.POR_EMAIL = { limit: true }
     assert.equal(await status(), 503)
     db.exec(migracao("0003_acesso_email"))
+    assert.equal(await status(), 503)
+    db.exec(migracao("0006_aceite_cadastro"))
     assert.equal(await status(), 200)
     env.CHAVE_MFA = "invalida"
     assert.equal(await status(), 503)

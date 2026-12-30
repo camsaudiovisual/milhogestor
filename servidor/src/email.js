@@ -48,7 +48,7 @@ async function consultar(env, token, uid, email) {
   return pessoa
 }
 
-export async function pedirMensagem(env, acao, dados) {
+export async function pedirMensagem(env, acao, dados, registrarAceite) {
   if (!env.FIREBASE_API_KEY) throw indisponivel()
   const atual = await env.DB.prepare("select google from contas where email = ?").bind(dados.email).first()
   // Mesma resposta para cadastros existentes e novos. A confirmação não vincula outra identidade.
@@ -63,6 +63,11 @@ export async function pedirMensagem(env, acao, dados) {
     const login = nova ?? await chamar(env, "signInWithPassword", dados)
     if (!nova && (await consultar(env, login.idToken, login.localId, dados.email)).emailVerified) return
     if (!login.idToken) throw indisponivel()
+    // O pedido de reenvio não deve perder nem substituir o aceite original.
+    if (nova) {
+      if (!nova.localId) throw indisponivel()
+      await registrarAceite(nova.localId)
+    }
     await chamar(env, "sendOobCode", { requestType: "VERIFY_EMAIL", idToken: login.idToken })
   } catch (e) {
     if (e.code !== "invalid_credentials") throw e
