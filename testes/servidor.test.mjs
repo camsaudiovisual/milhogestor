@@ -1,5 +1,6 @@
 // O servidor da Cloudflare visto por fora, pelas mesmas rotas que o app usa.
 // Com MINIFLARE=pasta/do/miniflare, roda no motor da Cloudflare em vez do node:sqlite.
+import { TOTP } from "otpauth"
 import assert from "node:assert/strict"
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
@@ -143,6 +144,70 @@ test("TST-SRV-02 um produtor não alcança registros nem fotos de outro", async 
   await recusar(enviarFoto(beto, caminho), 403, "42501")
   const baixada = await nuvem.pedir(`/storage/v1/object/fotos/${caminho}`, { headers: { authorization: `Bearer ${ana.access_token}` } })
   assert.deepEqual(Buffer.from(await baixada.arrayBuffer()), JPEG)
+})
+
+test("Android recusa acesso anônimo, plano manual e sessão encerrada, mesmo com o endereço direto", async () => {
+  const cliente = await entrar("android@exemplo.com")
+  const caminho = "/android/download"
+  for (const metodo of ["POST", "HEAD"]) assert.equal((await nuvem.pedir(caminho, { method: metodo })).status, 405)
+  assert.equal((await chamar(null, "GET", caminho)).status, 401)
+  assert.equal((await chamar(cliente, "GET", caminho)).status, 403)
+  await nuvem.DB.prepare("update contas set plano_id='produtor', situacao='ativa', vence_em='2099-01-01' where id=?").bind(cliente.id).run()
+  const baixar = () => nuvem.pedir(caminho, { headers: { authorization: "Bearer " + cliente.access_token, "x-sessao": "externa" } })
+  assert.equal((await baixar()).status, 403, "plano manual não comprova pagamento")
+  assert.ok(!(await ler(cliente, "assinaturas"))[0].android_liberado)
+  assert.equal((await chamar(cliente, "POST", "/auth/v1/logout")).status, 204)
+  assert.equal((await baixar()).status, 401, "sair deve invalidar a sessão imediatamente")
+})
+
+test("Android entrega a versão privada só à conta compradora, com sessão vigente em cada aparelho", async (t) => {
+  const normal = nuvem
+  const bindings = { MP_AMBIENTE: "producao", ANDROID_VERSAO: "0.1.29", VENDAS_WEB: "nao" }
+  const isolada = await abrirNuvem(process.env.MINIFLARE, { bindings, r2Buckets: ["ANDROID_APK"] })
+  nuvem = isolada
+  t.after(async () => {
+    nuvem = normal
+    await isolada.fechar()
+  })
+  const bytes = Buffer.from("conteúdo privado de teste")
+  const arquivo = "MilhoGestor-0.1.29.apk"
+  if (isolada.bucket) await (await isolada.bucket("ANDROID_APK")).put(arquivo, bytes)
+  else Object.assign(isolada.env, bindings, { ANDROID_APK: {
+    async head(chave) { return chave === arquivo ? { size: bytes.length } : null },
+    async get(chave) { return chave === arquivo ? { body: new Blob([bytes]).stream(), size: bytes.length } : null },
+  } })
+  const titular = await entrar("titular@exemplo.com")
+  const outraSessao = await entrar("titular@exemplo.com")
+  const outraConta = await entrar("visitante@exemplo.com")
+  const pedir = (cliente, rota = "download") => isolada.pedir("/android/" + rota, {
+    headers: { authorization: "Bearer " + cliente.access_token, origin: "https://site.exemplo" },
+  })
+  const pedido = randomUUID()
+  const instante = new Date().toISOString()
+  await isolada.DB.prepare(`insert into pedidos(id,conta_id,centavos,termos,criado_em,expira_em,pago_em,estado,
+    liberacao,ambiente,pagamento,fim) values (?,?,2990,'2026-12-29',?,?,?,'pago',?,'producao','42',date('now','+29 days'))`)
+    .bind(pedido, titular.id, instante, instante, instante, randomUUID()).run()
+  // Mesmo apontando para o mesmo pedido, a segunda conta não é a compradora.
+  await isolada.DB.prepare(`update contas set plano_id='produtor', pedido_atual=?, vence_em=date('now','+29 days')
+    where id in (?,?)`).bind(pedido, titular.id, outraConta.id).run()
+  assert.equal((await pedir(outraConta)).status, 403)
+  assert.equal((await pedir(outraConta, "versao")).status, 403)
+  assert.equal((await ler(outraConta, "assinaturas"))[0].android_liberado, false)
+  assert.equal((await ler(titular, "assinaturas"))[0].android_liberado, true)
+  assert.deepEqual(await (await pedir(titular, "versao")).json(), { versao: "0.1.29", tamanho: bytes.length })
+  const resposta = await pedir(titular)
+  assert.equal(resposta.status, 200)
+  assert.equal(resposta.headers.get("cache-control"), "private, no-store")
+  assert.equal(resposta.headers.get("access-control-allow-origin"), "https://site.exemplo")
+  assert.equal(resposta.headers.get("content-type"), "application/vnd.android.package-archive")
+  assert.deepEqual(Buffer.from(await resposta.arrayBuffer()), bytes)
+  assert.equal((await chamar(titular, "POST", "/auth/v1/logout?scope=local")).status, 204)
+  assert.equal((await pedir(titular)).status, 401)
+  assert.equal((await pedir(titular, "versao")).status, 401)
+  assert.deepEqual(Buffer.from(await (await pedir(outraSessao)).arrayBuffer()), bytes)
+  await isolada.DB.prepare("insert into estornos(pagamento,pedido_id) values('42',?)").bind(pedido).run()
+  assert.equal((await pedir(outraSessao)).status, 403)
+  assert.equal((await pedir(outraSessao, "versao")).status, 403)
 })
 
 test("TST-SRV-03 plano, assinatura e pagamento são só para leitura", async () => {
@@ -606,6 +671,92 @@ test("TST-SRV-29 dados de cadastro inválidos não criam conta nem devolvem a se
     assert.ok(!JSON.stringify(r.corpo).includes(senha))
     assert.equal(await nuvem.DB.prepare("select id from contas where email = ?").bind(email).first(), null)
   }
+})
+
+const configurar = (s, acao, codigo) => chamar(s, "POST", "/rest/v1/rpc/autenticador", { acao, codigo })
+async function primeiroFator(email) {
+  const volta = await passarPeloGoogle({ email })
+  const resposta = await token("pkce", { auth_code: volta.get("code"), code_verifier: "v".repeat(50) })
+  assert.equal(resposta.status, 401)
+  assert.equal(resposta.error, "mfa_required")
+  assert.ok(resposta.ticket && !resposta.access_token && !resposta.refresh_token)
+  return resposta.ticket
+}
+
+test("MFA confirma antes de ativar, revoga outros aparelhos e consome cada código uma vez", async () => {
+  const email = "duplo@exemplo.com"
+  const outro = await entrar(email)
+  const s = await entrar(email)
+  const { segredo, reserva } = (await configurar(s, "preparar")).corpo
+  assert.equal((await configurar(s, "estado")).corpo.ativa, false)
+  const totp = new TOTP({ secret: segredo })
+  const anterior = totp.generate({ timestamp: Date.now() - 30000 })
+  await recusar(configurar(outro, "ativar", anterior), 400, "codigo_invalido")
+  assert.equal((await configurar(s, "ativar", anterior)).corpo.ativa, true)
+  assert.equal((await configurar(outro, "estado")).status, 401)
+  assert.equal((await renovar(outro.refresh_token)).status, 400)
+  await recusar(excluir(s), 400, "codigo_invalido")
+  const ticket = await primeiroFator(email)
+  assert.equal((await token("mfa", { ticket, codigo: anterior })).status, 400)
+  const codigo = totp.generate()
+  const tentativas = await Promise.all([token("mfa", { ticket, codigo }), token("mfa", { ticket, codigo })])
+  assert.deepEqual(tentativas.map(r => r.status).sort(), [200, 400])
+  const sessao = tentativas.find(r => r.status === 200)
+  assert.equal((await ler(sessao, "perfis"))[0].id, s.id)
+  await recusar(configurar(sessao, "desativar", codigo), 400, "codigo_invalido")
+  const perdido = await primeiroFator(email)
+  const recuperada = await token("mfa", { ticket: perdido, codigo: reserva })
+  assert.equal(recuperada.status, 200)
+  assert.equal((await configurar(recuperada, "estado")).corpo.ativa, false)
+  assert.equal((await configurar(s, "estado")).status, 401)
+  assert.equal((await token("mfa", { ticket: perdido, codigo: reserva })).status, 400)
+})
+
+test("MFA limita erros por conta mesmo entre pedidos de login diferentes", async () => {
+  const email = "limite-mfa@exemplo.com"
+  const s = await entrar(email)
+  const { segredo } = (await configurar(s, "preparar")).corpo
+  assert.equal((await configurar(s, "ativar", new TOTP({ secret: segredo }).generate())).status, 200)
+  const ticket = await primeiroFator(email)
+  for (let i = 0; i < 5; i++) assert.equal((await token("mfa", { ticket, codigo: "errado" })).status, 400)
+  assert.equal((await token("mfa", { ticket: await primeiroFator(email), codigo: "errado" })).status, 429)
+})
+
+test("MFA protege e-mail, cifra a chave e exige login recente para ativação", async () => {
+  const conta = new Conta({ storage: armazenamento() }, { CHAVE_MFA: "ab".repeat(32) })
+  const id = randomUUID()
+  const { sessao } = await conta.interno("email", { id, refresh: "renovacao" })
+  const rpc = (acao, codigo) => conta.fetch(new Request("https://conta/rest/v1/rpc/autenticador", {
+    method: "POST", headers: { "x-sessao": sessao }, body: JSON.stringify({ acao, codigo }),
+  }))
+  const { segredo, reserva } = await (await rpc("preparar")).json()
+  const registro = JSON.stringify(conta.sql("select * from autenticador"))
+  assert.ok(!registro.includes(segredo) && !registro.includes(reserva))
+  const otp = new TOTP({ secret: segredo })
+  const codigo = otp.generate({ timestamp: Date.now() - 30000 })
+  assert.equal((await rpc("ativar", codigo)).status, 200)
+  const { desafio, sessao: antes } = await conta.interno("email", { id, refresh: "outra" })
+  assert.ok(desafio && !antes)
+  const novo = await conta.interno("mfa", { desafio, codigo: otp.generate() })
+  assert.equal(conta.sql("select firebase_refresh from sessoes_email where id=?", novo.sessao)[0].firebase_refresh, "outra")
+  assert.equal((await rpc("desativar", otp.generate({ timestamp: Date.now() + 30000 }))).status, 200)
+  assert.equal((await rpc("preparar")).status, 200)
+  conta.sql("update autenticador set vence=0")
+  assert.equal((await (await rpc("ativar", "000000")).json()).code, "configuracao_expirada")
+  assert.equal(conta.sql("select count(*) as n from tentativas_mfa")[0].n, 0)
+  conta.sql("update inicio_sessao set inicio=0")
+  assert.equal((await rpc("preparar")).status, 403)
+})
+
+test("Filtro do Worker aplica origens, métodos e tamanho antes da API", async () => {
+  const alvo = "/rest/v1/rpc/autenticador"
+  const pedir = (headers, method = "POST") => chamar(ana, method, alvo, { acao: "estado" }, headers)
+  assert.equal((await pedir({ origin: "https://site.exemplo" })).status, 200)
+  assert.equal((await pedir({ origin: "https://fora.invalid" })).status, 403)
+  assert.equal((await pedir({ "x-http-method-override": "DELETE" })).status, 400)
+  assert.equal((await pedir({}, "PUT")).status, 405)
+  assert.equal((await chamar(ana, "POST", alvo + "/extra", {})).status, 404)
+  assert.equal((await nuvem.pedir(alvo + "?q=" + "x".repeat(8200))).status, 414)
 })
 
 // Por último: quebra a lista central.

@@ -27,19 +27,23 @@ export async function iniciarServico() {
   let controlada = Boolean(navigator.serviceWorker.controller)
   let recarregar = false
   const registro = await navigator.serviceWorker.register(enderecoDe("/sw.js"))
+  if (!registro) return
   conferir = () => {
     if (!livre) return
     if (recarregar) return location.reload()
     // Sem versão ativa é a primeira instalação. O controlador não serve de sinal: o Safari já informa um nessa hora.
     if (registro.waiting && registro.active && (performance.now() < ABERTURA || document.visibilityState === "hidden")) registro.waiting.postMessage("atualizar")
   }
-  conferir()
-  registro.addEventListener("updatefound", () => registro.installing?.addEventListener("statechange", () => conferir()))
+  // A atualização pode ter iniciado antes de register() devolver o registro.
+  const observar = () => registro.installing?.addEventListener("statechange", conferir)
+  registro.addEventListener("updatefound", observar)
+  observar()
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     recarregar = controlada
     controlada = true
     conferir()
   })
+  conferir()
   // O app instalado fica dias aberto; sem isto, ele não procura versão nova.
   document.addEventListener("visibilitychange", () => {
     conferir()

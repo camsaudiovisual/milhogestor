@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react"
 import { isAuthRetryableFetchError } from "@supabase/supabase-js"
+import exemplo from "./exemplo.json"
+import { EXEMPLO } from "./android"
 import type { Dados } from "@/dominio/tipos"
 import { lerMeusRegistros, marcarLevados, perfilLocal, PESSOAL, prepararAparelho } from "./android"
 import { abrirBanco, comPadroes, ConflitoDeRegistro, fim, fotoJpeg, GRAVAVEIS, MAXIMO_DE_FOTOS, novoId, pedido, TABELAS } from "./local"
@@ -49,6 +51,17 @@ function definir(parcial: Partial<Estado>) {
   ouvintes.forEach((f) => f())
 }
 
+// Sem conexão com IndexedDB ou fila de gravações. O perfil real continua intacto.
+export function abrirExemploWeb() {
+  const linhas = {
+    ...semDados, ...exemplo,
+    perfis: [{ ...EXEMPLO, nome: "João Batista", peso_saca_kg: 60, telefone: null, termos_aceitos_em: null, termos_versao: null }],
+    planos: [{ id: "basico", nome: "Local", ordem: 1, max_fazendas: null, max_talhoes: null, preco_mensal: null }],
+  }
+  const dados = Object.fromEntries(TABELAS.map(t => [t, comPadroes(t, linhas[t] as never[])])) as unknown as Dados
+  definir({ ...inicial, aberto: true, local: true, dados, atualizadoEm: new Date().toISOString() })
+}
+
 export const lerEstado = () => estado
 export const useArmazem = () => useSyncExternalStore(assinar, lerEstado)
 export const useDados = () => useSyncExternalStore(assinar, () => estado.dados)
@@ -65,8 +78,8 @@ function exigirAberto() {
 
 // Abertura ---------------------------------------------------------------------
 
-export async function abrirArmazem(userId: string) {
-  if (alvo === userId) return
+export async function abrirArmazem(userId: string, forcar = false) {
+  if (alvo === userId && !forcar) return
   fecharArmazem()
   alvo = userId
   definir({ local: perfilLocal(userId) })
@@ -583,7 +596,11 @@ export function sincronizar({ baixar: comDados = false, entrou = false } = {}): 
     // Por último, quando os registros descartados já voltaram ao que está no servidor.
     if (!(await enviarFotos(a))) throw new Parada("falha")
   }
-  rodada = comTrava(a.userId, trabalho)
+  // Ao abrir outra aba, detecte a sessão vencida mesmo se um envio estiver preso na primeira.
+  // O trabalho confere a conta de novo depois de obter a trava, antes de acessar qualquer registro.
+  const antesDaTrava = comDados && navigator.locks ? conferirLogin(a) : Promise.resolve()
+  rodada = antesDaTrava
+    .then(() => comTrava(a.userId, trabalho))
     .then(
       () => "ok" as const,
       (e) => {
@@ -607,6 +624,8 @@ export function sincronizar({ baixar: comDados = false, entrou = false } = {}): 
       const proxima = pedidaDeNovo
       pedidaDeNovo = null
       if (atual !== a) return atual ? sincronizar({ baixar: true }) : undefined // trocou de conta no meio
+      // A queda da rede não resolve uma sessão vencida nem deve fechar o formulário de reentrada.
+      if (conexao === "sem_conexao" && estado.conexao === "entrar") conexao = "entrar"
       // A rodada que acabou pode ter usado o acesso vencido de antes do login.
       if (proxima && (conexao !== "entrar" || proxima.entrou) && navigator.onLine) return sincronizar(proxima)
       definir({ conexao, sincronizando: false })
@@ -618,7 +637,9 @@ export function sincronizar({ baixar: comDados = false, entrou = false } = {}): 
 }
 
 window.addEventListener("online", () => void sincronizar({ baixar: true }))
-window.addEventListener("offline", () => atual && !estado.local && definir({ conexao: "sem_conexao" }))
+window.addEventListener("offline", () => {
+  if (atual && !estado.local && estado.conexao !== "entrar") definir({ conexao: "sem_conexao" })
+})
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible" || !atual) return
   const parado = Date.now() - Date.parse(estado.atualizadoEm ?? "1970-01-01")

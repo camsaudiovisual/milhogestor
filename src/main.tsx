@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client"
 
 import "./index.css"
 import "@/lib/tema"
+import { ConfirmarEntrada } from "@/telas/seguranca"
 import App from "./App.tsx"
 import { Toaster } from "@/components/ui/toast"
 import { iniciarConta } from "@/dados/conta"
@@ -19,6 +20,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Toaster>
       <App />
+      <ConfirmarEntrada />
     </Toaster>
   </StrictMode>
 )

@@ -1,5 +1,24 @@
 # Operação do MilhoGestor
 
+## Verificação em duas etapas e auditoria
+
+O segundo fator é opcional nas contas online. Ele usa códigos temporários de um aplicativo autenticador, sem SMS ou serviço de mensagens. A proteção vale para novas entradas no servidor. Um aparelho que já guarda dados offline continua precisando de bloqueio de tela.
+
+1. Antes de liberar a ativação, atualize o Worker, o site e o Android em homologação. Verifique a entrada nas versões instaladas. Clientes antigos não sabem pedir o segundo fator. Mantenha as vendas desligadas durante o ensaio. O banco de cada produtor migra ao abrir. A migração preserva sessões antigas, que precisam de uma nova entrada para iniciar a configuração.
+2. Para cada ambiente, gere 32 bytes aleatórios em um gerenciador de segredos e guarde os 64 caracteres hexadecimais em cofre separado. Na pasta `servidor` do ambiente correto, use `wrangler secret put CHAVE_MFA`. O comando publica uma versão do Worker. Não passe a chave na linha de comando nem em variáveis VITE. Não use a chave do servidor simulado. Sem o segredo, a ativação fica indisponível. A chave cifra os segredos dos autenticadores e é independente de `SEGREDO`. Não a substitua sem migrar os cadastros existentes. Não reverta para um Worker que ignore o segundo fator.
+3. Em **Meu perfil**, nos dez minutos após entrar, abra **Verificação em duas etapas** e escolha **Configurar**. No autenticador, adicione a chave como TOTP de seis dígitos, período de 30 segundos. Guarde o código de recuperação em local separado e confirme um código novo. A confirmação e a desativação encerram as outras sessões. Sincronize os aparelhos antes. A exclusão da conta protegida exige outro código válido.
+4. Para recuperar o acesso, conclua a primeira etapa de login e escolha **Usar código de recuperação**. O código de uso único desativa a verificação e revoga as outras sessões. Configure o autenticador novamente. A confirmação de entrada expira após cinco minutos. Cinco falhas em cinco minutos bloqueiam novas tentativas até a janela liberar. Sem os dois códigos, não conceda acesso apenas com base no e-mail informado.
+5. No Workers Logs, restrinja a consulta aos operadores autorizados. Os eventos de entrada, saída, verificação, recuperação, exclusão e mudança de plano incluem hora e identificador interno. Não registre senhas, códigos ou cabeçalhos. Mantenha a retenção limitada ao plano gratuito. O histórico serve à investigação operacional e não é um arquivo imutável.
+6. O backup de registros e fotos exclui sessões, desafios e segredos de autenticação. Ao restaurar em um namespace novo, mantenha o ambiente isolado até verificar a identidade e restabelecer a proteção dos produtores. Não ofereça acesso público ao banco restaurado antes dessa conferência.
+
+## Filtros e hospedagem
+
+O Worker valida métodos, origens do navegador, rotas RPC e tamanho dos pedidos. As fotos são limitadas durante a leitura. Ao adicionar um endereço, atualize `ORIGENS` e `RETORNOS`, confira os clientes web e Android e teste os retornos do Google. O monitor também verifica HTTPS, bloqueio de quadros e proteção contra interpretação incorreta do conteúdo na demonstração da Cloudflare.
+
+A API usa `workers.dev`. Para administrar o WAF em uma zona própria, use somente um domínio já disponível sob seu controle. Confira o [conjunto gratuito de regras](https://developers.cloudflare.com/waf/managed-rules/) na zona e a [configuração de produção](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/). Teste login, sincronização, fotos, pagamentos e atualização do Android antes de desativar o endereço anterior. Não habilite complementos pagos.
+
+O Dependabot propõe atualizações de pacotes npm e de ações no GitHub. Confira os testes de cada proposta antes de integrar. O ESLint também verifica o JavaScript do Worker, service worker e scripts. Os alertas de segurança requerem revisão humana.
+
 ## Publicar com segurança
 
 1. Use Worker, namespace de Durable Objects, D1, cliente Google, origens e segredos separados por ambiente. Confira `SEGREDO` com pelo menos 32 caracteres aleatórios, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RETORNOS` e `ORIGENS` como no [guia de instalação](../README.md). Preserve os identificadores de quem já usa o app.

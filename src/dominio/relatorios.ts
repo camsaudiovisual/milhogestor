@@ -116,6 +116,9 @@ function dinheiroDaSafra(q: Resumo, periodo: boolean): [string, string][] {
     ...realizado,
     [q.aColher > 0 ? "Custo por saca (estimado)" : "Custo por saca", reais(q.custoPorSaca)],
     ["Receita estimada", fim == null ? NADA : dinheiro(q.receitaEstimada)],
+    ...(fim != null && q.sacasExcedentes > 0
+      ? [[`Inclui ${numero(q.sacasExcedentes)} sc acima da produção`, dinheiro(q.receitaExcedente)] as [string, string]]
+      : []),
     [fim != null && fim < 0 ? "Prejuízo estimado" : "Lucro estimado", fim == null ? NADA : dinheiro(Math.abs(fim))],
   ]
 }

@@ -1,3 +1,5 @@
+import { Seguranca } from "./seguranca"
+import { DEMO } from "@/lib/rotas"
 import { useRef, useState } from "react"
 import type { ReactNode } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -27,15 +29,18 @@ import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { descartar, salvar, sincronizar, useArmazem, useDados } from "@/dados/armazem"
 import { criarBackup, criarBackupComFotos, prepararRestauracao } from "@/dados/backup"
-import { excluirConta, sair, useConta, VERSAO_DOS_TERMOS } from "@/dados/conta"
+import { excluirConta, sair, useConta, verificarAtualizacao, VERSAO_DOS_TERMOS } from "@/dados/conta"
 import type { Gravavel } from "@/dados/local"
-import { comEmail, comGoogle } from "@/dados/supabase"
+import { comEmail, comGoogle, supabase, url as servidor } from "@/dados/supabase"
 import { alertas, planoAtual } from "@/dominio/calculos"
 import { dataBR, dinheiro, hoje, paraCampo, plural } from "@/dominio/formato"
 import { NOVIDADES, VERSAO } from "@/dominio/novidades"
+import type { Plano as TipoPlano } from "@/dominio/tipos"
 import { baixarArquivo } from "@/lib/arquivos"
 import { useInstalacao } from "@/lib/instalar"
-import { Link } from "@/lib/rotas"
+import { INICIO_APP, Link } from "@/lib/rotas"
+import { COMERCIAL, CONTATO, PLAY, PRECO, RESPONSAVEL } from "@/lib/distribuicao"
+import { Comprar, Suporte } from "./oferta"
 import { ANDROID } from "@/lib/android"
 import { ListaDeAlertas } from "./painel"
 
@@ -81,11 +86,12 @@ export function Mais() {
       <div className="flex flex-col gap-5">
         <Grupo titulo="Lavoura" itens={LAVOURA} />
         <Grupo titulo="Gestão" itens={GESTAO} />
-        <Grupo titulo={local ? usuario?.email ?? "Perfil" : "Conta"} itens={menuDaConta(local)} />
+        {!DEMO && <Grupo titulo={local ? usuario?.email ?? "Perfil" : "Conta"} itens={menuDaConta(local)} />}
         <Aparencia />
         <AvisosDoCelular />
         <BotaoDeInstalar />
-        <BotaoDeSair />
+        {!ANDROID && !DEMO && <BotaoLink variant="outline" para="/">Voltar à página inicial</BotaoLink>}
+        {!DEMO && <BotaoDeSair />}
         <Link para="/novidades" className="flex min-h-11 items-center justify-center text-sm font-medium text-muted-foreground underline underline-offset-4">
           Versão {versaoInstalada()}, ver novidades
         </Link>
@@ -97,7 +103,7 @@ export function Mais() {
 export function Alertas() {
   const itens = alertas(useDados())
   return (
-    <Pagina titulo="Alertas" voltarPara="/" estreita>
+    <Pagina titulo="Alertas" voltarPara={INICIO_APP} estreita>
       {itens.length ? (
         <Card className="py-0">
           <CardContent>
@@ -134,12 +140,15 @@ function VersaoDoApp() {
     <Card>
       <CardHeader>
         <CardTitle>MilhoGestor {versaoInstalada()}</CardTitle>
-        <CardDescription>As atualizações entram sozinhas quando você sai do app.{ANDROID && " Em alguns celulares, o Android pede para você confirmar."}</CardDescription>
+        <CardDescription>{PLAY ? "As atualizações são distribuídas pelo Google Play."
+          : ANDROID ? "Entre na conta da compra para receber atualizações enquanto o plano estiver ativo. O Android pode pedir confirmação."
+          : "As atualizações entram sozinhas quando você sai do app."}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap gap-2">
         <BotaoLink variant="outline" para="/novidades">Ver novidades</BotaoLink>
-        {ANDROID && (
-          <Button variant="outline" onClick={() => window.MilhoGestor?.verificar()}>
+        {ANDROID && !PLAY && (
+          <Button variant="outline" onClick={() => void verificarAtualizacao().catch(() =>
+            toast.add({ type: "error", title: "Não foi possível conferir a sessão. Verifique a conexão e tente de novo." }))}>
             <HugeiconsIcon icon={Refresh01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
             Verificar atualização
           </Button>
@@ -203,7 +212,7 @@ export function Envio() {
     return [NOMES[tabela][0], linha?.nome ?? linha?.descricao].filter(Boolean).join(": ")
   }
   return (
-    <Pagina titulo={ANDROID ? "Dados e atualizações" : "Envio"} voltarPara="/" estreita>
+    <Pagina titulo={ANDROID ? "Dados e atualizações" : "Envio"} voltarPara={INICIO_APP} estreita>
       <Card>
         <CardContent className="flex flex-col gap-4">
           <p className="flex items-center gap-3 text-lg font-semibold [&_svg]:size-7 [&_svg]:shrink-0 [&_svg]:text-folha" role="status">
@@ -316,6 +325,7 @@ function BotaoDeSair() {
 function ExcluirConta({ id, email }: { id: string; email: string }) {
   const [aberto, definirAberto] = useState(false)
   const [texto, setTexto] = useState("")
+  const [codigo, setCodigo] = useState("")
   const [senha, setSenha] = useState("")
   const [falha, setFalha] = useState("")
   const porEmail = useConta().usuario?.porEmail
@@ -324,6 +334,7 @@ function ExcluirConta({ id, email }: { id: string; email: string }) {
   function setAberto(abrir: boolean) {
     if (excluindo) return
     setTexto("")
+    setCodigo("")
     setSenha("")
     setFalha("")
     definirAberto(abrir)
@@ -331,11 +342,10 @@ function ExcluirConta({ id, email }: { id: string; email: string }) {
   async function confirmar() {
     setExcluindo(true)
     try {
-      await excluirConta(id, porEmail ? senha : undefined)
+      await excluirConta(id, porEmail ? senha : undefined, codigo)
       toast.add({ type: "success", title: local ? "Dados do perfil apagados" : "Conta excluída" })
     } catch (e) {
-      if (porEmail) setFalha((e as Error).message)
-      else toast.add({ type: "error", title: "A conta não foi excluída", description: (e as Error).message })
+      setFalha((e as Error).message)
     }
     setExcluindo(false)
   }
@@ -361,9 +371,16 @@ function ExcluirConta({ id, email }: { id: string; email: string }) {
               <FieldLabel htmlFor="senha-exclusao">Senha atual</FieldLabel>
               <Input id="senha-exclusao" type="password" value={senha} disabled={excluindo} autoComplete="current-password"
                 onChange={(e) => { setSenha(e.target.value); setFalha("") }} />
-              {falha && <p role="alert" className="text-destructive">{falha}</p>}
             </Field>
           )}
+          {!local && (
+            <Field>
+              <FieldLabel htmlFor="codigo-exclusao">Código do autenticador, se ativado</FieldLabel>
+              <Input id="codigo-exclusao" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={codigo}
+                disabled={excluindo} onChange={(e) => { setCodigo(e.target.value.replace(/\s/g, "")); setFalha("") }} />
+            </Field>
+          )}
+          {falha && <p role="alert" className="text-destructive">{falha}</p>}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={excluindo}>Cancelar</AlertDialogCancel>
             <AlertDialogAction variant="destructive" disabled={texto.trim().toUpperCase() !== "EXCLUIR" || (!!porEmail && !senha) || excluindo} onClick={() => void confirmar()}>
@@ -472,6 +489,7 @@ function Backup({ id }: { id: string }) {
 }
 
 export function Perfil() {
+  const { local } = useArmazem()
   const { usuario } = useConta()
   const perfil = useDados().perfis[0]
   if (!perfil) return <Pagina titulo="Meu perfil" voltarPara="/mais" estreita>{null}</Pagina>
@@ -496,7 +514,8 @@ export function Perfil() {
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             <BotaoDeInstalar />
-            <BotaoDeSair />
+            {!DEMO && !local && usuario && <Seguranca key={usuario.id} />}
+            {!DEMO && <BotaoDeSair />}
           </CardContent>
         </Card>
         <Aparencia />
@@ -511,6 +530,7 @@ export function Perfil() {
             <BotaoLink variant="outline" para="/privacidade">
               Ler a política de privacidade
             </BotaoLink>
+            <BotaoLink variant="outline" para="/termos">Termos de uso</BotaoLink>
             {usuario && <ExcluirConta key={usuario.id} id={usuario.id} email={usuario.email} />}
           </CardContent>
         </Card>
@@ -524,16 +544,76 @@ export function Perfil() {
 const limite = (n: number | null, um: string, varios: string) => (n == null ? `${varios[0].toUpperCase()}${varios.slice(1)} sem limite` : `Até ${plural(n, um, varios)}`)
 const SITUACAO = { teste: "Em teste", ativa: "Ativo", atrasada: "Pagamento atrasado", cancelada: "Cancelado" }
 
+function BaixarAndroid({ conta }: { conta: string }) {
+  const [ocupado, mudar] = useState(false)
+  const [erro, avisar] = useState("")
+  async function baixar() {
+    if (ocupado) return
+    mudar(true)
+    avisar("")
+    try {
+      const { data, error } = await supabase.auth.getSession()
+      const entrar = "Entre na conta novamente para baixar o aplicativo."
+      const indisponivel = "O download está indisponível agora. Tente novamente mais tarde."
+      if (error || !servidor || data.session?.user.id !== conta) throw new Error(entrar)
+      const resposta = await fetch(new URL("/android/download", servidor), {
+        headers: { Authorization: "Bearer " + data.session.access_token },
+        credentials: "omit", cache: "no-store", redirect: "error",
+      })
+      if (resposta.status === 401) throw new Error(entrar)
+      if (resposta.status === 403) throw new Error("Confira se a compra do plano Produtor está confirmada e dentro do prazo.")
+      if (resposta.status === 429) throw new Error("Aguarde um minuto antes de baixar novamente.")
+      if (!resposta.ok || resposta.headers.get("content-type") !== "application/vnd.android.package-archive") throw new Error(indisponivel)
+      const arquivo = await resposta.blob()
+      if (!arquivo.size) throw new Error(indisponivel)
+      await baixarArquivo(arquivo, "MilhoGestor.apk")
+    } catch (e) {
+      avisar(e instanceof TypeError ? "Confira a conexão e tente baixar novamente." : (e as Error).message)
+    } finally {
+      mudar(false)
+    }
+  }
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Button disabled={ocupado} onClick={() => void baixar()}>
+        <HugeiconsIcon icon={Download01Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
+        {ocupado ? "Preparando download…" : "Baixar para Android"}
+      </Button>
+      {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
+    </div>
+  )
+}
+
+const PLANOS_PADRAO: TipoPlano[] = [
+  { id: "basico", nome: "Básico", ordem: 1, max_fazendas: null, max_talhoes: null, preco_mensal: null },
+  { id: "produtor", nome: "Produtor", ordem: 2, max_fazendas: 3, max_talhoes: 30, preco_mensal: null },
+  { id: "profissional", nome: "Profissional", ordem: 3, max_fazendas: null, max_talhoes: null, preco_mensal: null },
+]
+
 export function Plano() {
   const d = useDados()
+  const { local } = useArmazem()
   const assinatura = d.assinaturas[0]
-  const plano = planoAtual(d)
-  const contratado = d.planos.find((p) => p.id === assinatura?.plano_id) ?? plano
+  const planos = local && d.planos.length <= 1 ? PLANOS_PADRAO : d.planos
+  const plano = planoAtual({ ...d, planos })
+  const contratado = planos.find((p) => p.id === assinatura?.plano_id) ?? plano
   const vencido = Boolean(assinatura?.vence_em && assinatura.vence_em < hoje())
+  const vendendo = PRECO > 0 && assinatura?.vendas_ativas === true
+  const emAnalise = d.pagamentos.some((p) => p.situacao === "pendente")
   const uso = (n: number, max: number | null | undefined) => (max == null ? `${n}, sem limite` : `${n} de ${max}`)
   return (
     <Pagina titulo="Meu plano" voltarPara="/mais">
       <div className="flex flex-col gap-4">
+        {local && (
+          <Alert>
+            <HugeiconsIcon icon={InformationCircleIcon} strokeWidth={2} aria-hidden="true" />
+            <AlertTitle>Fazenda de exemplo</AlertTitle>
+            <AlertDescription className="flex flex-col items-start gap-3">
+              Você está visualizando os dados fictícios. Crie uma conta para salvar sua lavoura na nuvem e acompanhar seu plano.
+              <BotaoLink size="sm" para="/criar-conta">Criar conta</BotaoLink>
+            </AlertDescription>
+          </Alert>
+        )}
         <Card>
           <CardHeader>
             <CardTitle className="text-xl">Plano {contratado?.nome}</CardTitle>
@@ -558,30 +638,63 @@ export function Plano() {
         </Card>
         <h2 className="mt-2 text-lg font-semibold">Planos</h2>
         <div className="grid gap-4 @3xl/app:grid-cols-3">
-          {[...d.planos].sort((a, b) => a.ordem - b.ordem).map((p) => (
+          {planos.filter((p) => !COMERCIAL || p.id !== "profissional" || p === contratado).sort((a, b) => a.ordem - b.ordem).map((p) => (
             <Card key={p.id} size="sm" className={p === contratado ? "ring-2 ring-primary" : undefined}>
               <CardHeader>
                 <CardTitle className="flex items-center justify-between gap-2">
                   {p.nome}
-                  {p === contratado && <Badge>Seu plano</Badge>}
+                  {p === plano && <Badge>Seu plano</Badge>}
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-1">
                 <p>{limite(p.max_fazendas, "fazenda", "fazendas")}</p>
-                <p>{limite(p.max_talhoes, "talhão", "talhões")}</p>
-                <p className="mt-2 font-semibold">{p.preco_mensal == null ? "Preço a definir" : `${dinheiro(p.preco_mensal)} por mês`}</p>
+                <p>{limite(p.max_talhoes, "talhão", "talhões")}{COMERCIAL && p.max_talhoes != null && " no total"}</p>
+                {!PLAY && (p.id === "basico" || vendendo) && <p className="mt-2 font-semibold">{p.id === "basico" ? "Grátis" : p.preco_mensal == null ? "Preço a definir" : `${dinheiro(p.preco_mensal)} por 30 dias`}</p>}
+                {vendendo && p.id === "produtor" && plano?.id === "basico" && assinatura && !emAnalise &&
+                  (p.preco_mensal != null && Math.round(p.preco_mensal * 100) === PRECO
+                    ? <Comprar conta={assinatura.id} />
+                    : <p>Oferta indisponível. Confira a sincronização antes de tentar novamente.</p>)}
               </CardContent>
             </Card>
           ))}
         </div>
-        <p className="text-muted-foreground">O pagamento pelo app ainda não está disponível. Nada é cobrado.</p>
+        {!COMERCIAL && <p className="text-muted-foreground">O pagamento pelo app ainda não está disponível. Nada é cobrado.</p>}
+        {COMERCIAL && plano?.id === "produtor" && <p role="status">Plano Produtor ativo. Não há renovação automática.</p>}
+        {COMERCIAL && !ANDROID && assinatura?.android_liberado === true && plano?.id === "produtor" && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Aplicativo Android</CardTitle>
+              <CardDescription>Compra confirmada. Use esta conta no app para receber atualizações durante a vigência do plano.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <BaixarAndroid conta={assinatura.id} />
+            </CardContent>
+          </Card>
+        )}
+        {COMERCIAL && emAnalise && (
+          <div className="space-y-3">
+            <p role="status">Há um pagamento em análise. Não pague novamente. Aguarde a confirmação ou fale com o suporte.</p>
+            <Button variant="outline" onClick={() => void sincronizar({ baixar: true })}>Atualizar dados</Button>
+          </div>
+        )}
+        {COMERCIAL && !ANDROID && !vendendo && plano?.id === "basico" && !emAnalise && (
+          <p role="status">Novas compras estão pausadas. Você pode continuar usando o plano Básico grátis.</p>
+        )}
+        {COMERCIAL && <Suporte />}
         {d.pagamentos.length > 0 && (
           <Card>
             <CardHeader>
               <CardTitle>Pagamentos</CardTitle>
             </CardHeader>
             <CardContent>
-              <Detalhes itens={d.pagamentos.map((p) => [`${dataBR(p.vencimento)}, ${{ pendente: "em aberto", pago: "pago", cancelado: "cancelado" }[p.situacao]}`, dinheiro(p.valor)])} />
+              {COMERCIAL ? d.pagamentos.map((p) => (
+                <div className="border-b py-3 last:border-0" key={p.id}>
+                  <p className="font-semibold">{dinheiro(p.valor)} · {{ pendente: "Em análise", pago: "Pago", cancelado: "Cancelado" }[p.situacao]}</p>
+                  {p.pago_em && <p>Pagamento em {new Date(p.pago_em).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>}
+                  {p.situacao === "pago" && <p>Válido até {dataBR(p.vencimento)}</p>}
+                  <p className="mt-1 text-sm break-all">Referência do pedido <span className="select-all">{p.id}</span></p>
+                </div>
+              )) : <Detalhes itens={d.pagamentos.map((p) => [`${dataBR(p.vencimento)}, ${{ pendente: "em aberto", pago: "pago", cancelado: "cancelado" }[p.situacao]}`, dinheiro(p.valor)])} />}
             </CardContent>
           </Card>
         )}
@@ -599,13 +712,11 @@ const Topico = ({ titulo, children }: { titulo: string; children: ReactNode }) =
   </section>
 )
 
-const RESPONSAVEL: string | undefined = import.meta.env.VITE_RESPONSAVEL
-const CONTATO: string | undefined = import.meta.env.VITE_CONTATO_PRIVACIDADE
 
 function TempoEVoz() {
   return (
     <>
-      <p>Para mostrar a previsão do tempo, o app envia ao Open-Meteo o nome do município da fazenda e a localização aproximada dele. Se você tocar em Usar minha localização, o app envia a do aparelho, arredondada para cerca de 1 km. Ela fica guardada só no aparelho, e Usar o município da fazenda a apaga. O Open-Meteo também recebe o endereço IP da conexão.</p>
+      {!COMERCIAL && <p>Para mostrar a previsão do tempo, o app envia ao Open-Meteo o nome do município da fazenda e a localização aproximada dele. Se você tocar em Usar minha localização, o app envia a do aparelho, arredondada para cerca de 1 km. Ela fica guardada só no aparelho, e Usar o município da fazenda a apaga. O Open-Meteo também recebe o endereço IP da conexão.</p>}
       <p>Ao registrar por voz, quem transforma a fala em texto é o {ANDROID ? "serviço de voz do celular, em geral o do Google" : "navegador"}, que pode enviar o áudio para a empresa responsável por ele. O MilhoGestor recebe só o texto e não guarda o áudio.</p>
       {ANDROID && <p>Os avisos no celular são montados e guardados no próprio aparelho.</p>}
     </>
@@ -613,21 +724,29 @@ function TempoEVoz() {
 }
 
 export function Privacidade() {
+  const { situacao } = useConta()
+  const destinoVoltar = situacao === "dentro" ? INICIO_APP : "/"
   const local = import.meta.env.MODE === "teste"
+  const hospedagem = !COMERCIAL && !ANDROID && (
+    <p>{import.meta.env.MODE === "demonstracao" ? "O GitHub" : "A Cloudflare"} hospeda este site. A hospedagem recebe o endereço IP da conexão.</p>
+  )
   if (!comGoogle) return (
     <main className="mx-auto max-w-2xl px-5 py-8 leading-relaxed">
       <Marca className="text-2xl" />
       <h1 className="mt-6 text-2xl font-bold">Política de privacidade</h1>
       <Topico titulo="Dados no aparelho">
-        <p>Esta versão de teste salva perfil, registros e fotos {ANDROID ? "no celular" : "neste navegador"}, sem sincronização na nuvem. Quem tiver acesso ao app pode abrir os dois perfis. Use dados fictícios.</p>
-        <p>Em Meu perfil você pode salvar um backup, com ou sem as fotos, ou apagar o perfil. {ANDROID ? "Desinstalar o app" : "Limpar os dados do navegador"} apaga os dois perfis. Cópias exportadas ficam onde você as salvou.</p>
+        {ANDROID ? <>
+          <p>Esta versão de teste salva perfil, registros e fotos no celular, sem sincronização na nuvem. Quem tiver acesso ao app pode abrir os dois perfis. Use dados fictícios.</p>
+          <p>Em Meu perfil você pode salvar um backup, com ou sem as fotos, ou apagar o perfil. Desinstalar o app apaga os dois perfis. Cópias exportadas ficam onde você as salvou.</p>
+        </> : <p>A fazenda de exemplo contém dados fictícios e serve apenas para consulta. Os relatórios e as planilhas que você baixar ficam onde você os salvar.</p>}
       </Topico>
       <Topico titulo={ANDROID ? "Atualizações e compartilhamento" : "Hospedagem e compartilhamento"}>
-        <p>{ANDROID ? "O app consulta o GitHub pela internet para buscar atualizações e o preço do milho por estado." : "O GitHub hospeda este site."} O app também busca o preço do milho no site do CEPEA. Os dois recebem o endereço IP da conexão. Nenhum registro da lavoura é enviado a eles.</p>
+        {hospedagem}
+        {!COMERCIAL && <p>O app busca o preço do milho no site do CEPEA e no GitHub. Esses serviços recebem o endereço IP da conexão. Nenhum registro da lavoura é enviado a eles.</p>}
         <TempoEVoz />
         <p>Você escolhe os arquivos que importa e o destino de cada relatório compartilhado.</p>
       </Topico>
-      <BotaoLink className="mt-6" para="/">Voltar ao início</BotaoLink>
+      <BotaoLink className="mt-6" para={destinoVoltar}>Voltar ao início</BotaoLink>
     </main>
   )
   return (
@@ -650,11 +769,15 @@ export function Privacidade() {
         <p>Guardamos seu nome, e-mail, celular opcional e a data de aceite desta política. Também guardamos as fazendas, os talhões, os plantios, o diário, as fotos, os insumos, as despesas e as colheitas que você registra.</p>
         <p>Se você entrar com o Google, recebemos dele seu nome e seu e-mail. Não recebemos sua senha nem guardamos sua foto de perfil.</p>
         {comEmail && <p>No cadastro com senha, o servidor do MilhoGestor encaminha seu e-mail e sua senha ao Firebase Authentication, do Google. Esse serviço verifica sua identidade e envia os links de confirmação e recuperação. O MilhoGestor não guarda sua senha. A fazenda e as fotos ficam fora do Firebase.</p>}
+        {!ANDROID && <p>Ao continuar a partir do simulador, o navegador guarda os três valores nesta aba para uso por 30 minutos. Você escolhe se quer usá-los no cadastro da primeira fazenda. Os números da simulação não são enviados durante o login.</p>}
+        <p>Para proteger a conta, registramos o identificador interno, o horário e a ação em eventos de acesso, exclusão e mudança de plano. Se ativar a verificação em duas etapas, guardamos a chave do autenticador cifrada e um resumo do código de recuperação.</p>
         <p>As fotos são reduzidas no aparelho antes do envio, e a localização gravada pela câmera é removida.</p>
       </Topico>
       <Topico titulo="Para que usamos">
         <p>Usamos esses dados para você entrar na conta, organizar a safra, acompanhar os custos e gerar relatórios.</p>
-        <p>O app busca o preço do milho no site do CEPEA e no GitHub, que recebem o endereço IP da conexão. Nenhum registro seu vai para lá.</p>
+        {COMERCIAL && <p>Usamos os dados necessários para prestar o serviço contratado, atender pedidos de suporte e cumprir obrigações legais. O provedor do site recebe o endereço IP e informações técnicas da conexão. Ao abrir um atendimento externo, o canal escolhido recebe os dados que você enviar.</p>}
+        {!COMERCIAL && <p>O app busca o preço do milho no site do CEPEA e no GitHub, que recebem o endereço IP da conexão. Nenhum registro seu vai para lá.</p>}
+        {COMERCIAL && <p>Para administrar o plano, guardamos o identificador do pedido, valor, datas, versão dos termos e situação do pagamento. O Mercado Pago processa a transação e pode enviar os detalhes ao servidor para conferência. Não armazenamos o número do cartão nem o código de segurança.</p>}
         <TempoEVoz />
       </Topico>
       <Topico titulo="Quem pode ver">
@@ -667,8 +790,16 @@ export function Privacidade() {
           : "A Cloudflare hospeda as contas, os registros e as fotos. Eles podem ficar em servidores fora do Brasil."}</p>
       </Topico>
       <Topico titulo="Uso sem conta">
-        <p>A fazenda de exemplo e o perfil Meus registros ficam só no aparelho. Se você entrar em uma conta e tocar em Levar para a conta, o app envia para ela uma cópia de Meus registros, com as fotos. Quem tiver acesso ao app pode abrir os dois. {ANDROID ? "Desinstalar o app" : "Limpar os dados do navegador"} apaga esses perfis.</p>
-        <p>{ANDROID ? "O app consulta o GitHub para buscar atualizações." : "O GitHub hospeda este site."} O GitHub recebe o endereço IP da conexão, e nenhum registro da lavoura vai para ele.</p>
+        {ANDROID ? (
+          <p>A fazenda de exemplo e o perfil Meus registros ficam só no aparelho. Se você entrar em uma conta e tocar em Levar para a conta, o app envia para ela uma cópia de Meus registros, com as fotos. Quem tiver acesso ao app pode abrir os dois. Desinstalar o app apaga esses perfis.</p>
+        ) : (
+          <>
+            <p>No site, a fazenda de exemplo usa dados fictícios e permite apenas consulta. Para registrar sua lavoura, entre na sua conta.</p>
+            <p>Se você escolher “Começar com essa safra”, poderá usar a simulação nesta aba por até 30 minutos. Os valores só vão para a conta ao salvar o cadastro.</p>
+          </>
+        )}
+        {ANDROID && !PLAY && <p>Para buscar e baixar atualizações, o app usa sua sessão no servidor do MilhoGestor. Ele confere se a compra está confirmada e dentro do prazo.</p>}
+        {hospedagem}
       </Topico>
       <Topico titulo="Por quanto tempo">
         {comEmail && <p>Ao excluir a conta com senha, o MilhoGestor também exclui o cadastro de acesso no Firebase. Se você iniciou o cadastro sem confirmar o e-mail, pode receber ajuda pelo contato de privacidade.</p>}
@@ -676,9 +807,10 @@ export function Privacidade() {
       </Topico>
       <Topico titulo="Seus direitos">
         <p>Em "Meu perfil" você corrige seus dados, baixa o perfil, os registros e as fotos ou exclui a conta. A exclusão não pode ser desfeita.</p>
+        <Link className="inline-flex min-h-12 items-center font-semibold text-primary underline" para="/excluir-conta">Como excluir a conta sem o aplicativo</Link>
         <p>Você também pode perguntar quais dados temos e com quem são compartilhados, e reclamar na Autoridade Nacional de Proteção de Dados (ANPD).</p>
       </Topico>
-      <BotaoLink variant="outline" className="mt-8" para="/">
+      <BotaoLink variant="outline" className="mt-8" para={destinoVoltar}>
         Voltar para o app
       </BotaoLink>
     </main>

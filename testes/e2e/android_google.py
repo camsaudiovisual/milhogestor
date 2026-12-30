@@ -26,7 +26,9 @@ def preparar(p):
     """Põe no lugar a ponte que o MainActivity.java oferece."""
     preparar_rede(p)
     p.add_init_script("""window.MilhoGestor = {
-      versao: () => '0.1.0', verificar() {}, limparHistorico() {}, salvar() {}, tema() {}, ocupado() {}, avisos() {},
+      versao: () => '0.1.0', verificar() { window.verificacaoManual = window.atualizacaoAutenticada },
+      sessaoAtualizacao(token, renovacao) { window.atualizacaoAutenticada = !!token; window.renovacao = renovacao },
+      limparHistorico() {}, salvar() {}, tema() {}, ocupado() {}, avisos() {},
       entrar(url) { window.aberto = url },
       retorno() { const v = sessionStorage.volta ?? ''; delete sessionStorage.volta; return v },
     }""")
@@ -73,11 +75,16 @@ def TST_E2E_93(p):
     p.reload()
     ver(p, "Na nuvem")
     conta = sessao(p)
+    assert p.evaluate("window.atualizacaoAutenticada") is True
+    ir(p, "/envio")
+    tocar(p, "Verificar atualização")
+    p.wait_for_function("window.verificacaoManual === true && window.renovacao === true")
     ir(p, "/mais")
     ver(p, "Meu plano")
     tocar(p, "Sair da conta")
     ver(p, "Entre na sua conta")
     assert not sessao(p) and conta["user"]["id"] not in str(p.evaluate("indexedDB.databases()"))
+    assert p.evaluate("window.atualizacaoAutenticada") is False
     tocar(p, "Meus registros")
     ir(p, "/fazendas")
     ver(p, "Só no celular")

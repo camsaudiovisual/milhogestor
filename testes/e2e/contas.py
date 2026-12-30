@@ -13,7 +13,7 @@ MEUS_REGISTROS = "milhogestor-41493a78-93af-4456-8622-a3bf49d6665f"
 
 def entrou(p, email):
     entrar(p, email)
-    p.wait_for_url("**/")
+    p.wait_for_url("**/painel")
     enviado(p)
 
 
@@ -216,7 +216,11 @@ def TST_E2E_28(p):
         p.wait_for_timeout(50)
     aba = p.context.new_page()
     aba.base = p.base
-    aba.goto("/entrar")
+    # Com sessão ativa, /entrar volta ao painel. Reproduza a reentrada após expirar a sessão
+    # enquanto a primeira aba ainda tem o envio em trânsito.
+    p.evaluate("Object.keys(localStorage).filter(k => /^sb-/.test(k)).forEach(k => localStorage.removeItem(k))")
+    aba.goto("/painel")
+    aba.get_by_role("link", name="Entrar", exact=True).click()
     entrar(aba, outro.email, abrir_tela=False)
     enviado(aba)
     try:

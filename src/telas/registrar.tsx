@@ -1,9 +1,10 @@
 import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { HugeiconsIcon } from "@hugeicons/react"
-import { ArrowRight01Icon, Cancel01Icon, Search01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
+import { ArrowRight01Icon, Cancel01Icon, SaleTag02Icon, Search01Icon } from "@hugeicons/core-free-icons"
 import { Espiga } from "@/components/marca"
+import { SacoDeAduboIcon } from "@/components/icones"
 import { ICONES_DIARIO } from "@/components/icones-diario"
 import { FaltaTalhao } from "@/components/registro"
 import { Pagina } from "@/components/pagina"
@@ -47,19 +48,24 @@ const destaques = [
   },
 ]
 
-function Atividade({ tipo }: { tipo: TipoDiario }) {
+const gestao = [
+  { rota: "/vendas/nova", nome: "Nova venda", icone: SaleTag02Icon, termos: "vender contrato entrega" },
+  { rota: "/insumos/novo", nome: "Novo insumo", icone: SacoDeAduboIcon, termos: "estoque produto" },
+]
+
+function Atividade({ rota, nome, icone }: { rota: string; nome: string; icone: IconSvgElement }) {
   return (
     <Link
-      para={`/diario/novo?tipo=${tipo}`}
+      para={rota}
       className="acao-campo flex min-h-16 items-center gap-2 bg-card px-3 py-3 text-[0.9375rem] leading-tight font-semibold wrap-anywhere hover:bg-secondary/60 focus-visible:-outline-offset-3 active:bg-secondary @min-[40rem]/app:gap-4 @min-[40rem]/app:px-5 @min-[40rem]/app:text-base @5xl/app:min-h-[4.5rem]"
     >
       <HugeiconsIcon
-        icon={ICONES_DIARIO[tipo]}
+        icon={icone}
         strokeWidth={1.8}
         className="size-6 shrink-0 text-primary @min-[40rem]/app:size-7"
         aria-hidden="true"
       />
-      {TIPOS_DIARIO[tipo]}
+      {nome}
       <HugeiconsIcon
         icon={ArrowRight01Icon}
         strokeWidth={2}
@@ -91,7 +97,8 @@ export function Registrar() {
   }
   const principais = destaques.filter((d) => inclui(d.nome, d.termos))
   const atividades = (Object.keys(ICONES_DIARIO) as TipoDiario[]).filter((tipo) => inclui(TIPOS_DIARIO[tipo], termosDoCampo[tipo]))
-  const quantidade = principais.length + atividades.length
+  const cadastros = gestao.filter((d) => inclui(d.nome, d.termos))
+  const quantidade = principais.length + atividades.length + cadastros.length
   const { fazenda, safra } = useRecorte()
   const { talhoes } = useDados()
   if (!talhoes.some((t) => !fazenda || t.fazenda_id === fazenda.id)) return <FaltaTalhao titulo="Registrar" />
@@ -154,6 +161,11 @@ export function Registrar() {
           </div>
         </>
       )}
+      {cadastros.length > 0 && (
+        <div className={`acoes-campo mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-border shadow-papel ${busca.trim() ? "filtradas" : ""}`}>
+          {cadastros.map((item) => <Atividade key={item.rota} {...item} />)}
+        </div>
+      )}
       {atividades.length > 0 && (
         <>
           <h2 className="mt-6 mb-3 text-lg font-bold @5xl/app:text-xl">No campo</h2>
@@ -161,7 +173,7 @@ export function Registrar() {
             className={`acoes-campo grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-border shadow-papel ${busca.trim() ? "filtradas" : ""}`}
           >
             {atividades.map((t) => (
-              <Atividade key={t} tipo={t} />
+              <Atividade key={t} rota={`/diario/novo?tipo=${t}`} nome={TIPOS_DIARIO[t]} icone={ICONES_DIARIO[t]} />
             ))}
           </div>
         </>

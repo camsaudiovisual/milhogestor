@@ -42,7 +42,7 @@ def numeros(p, gastos=0, norte=0, segunda=False, duas=False):
     lucro = (vendas or sacas * 50) - gastos
     media = sacas // area
 
-    inicio = tela(p, "/")
+    inicio = tela(p, "/painel")
     conferir(inicio, f"{reais(lucro)} de lucro", f"{area} de 12 ha plantados · 2 talhões", f"Gastos acumulados {reais(gastos)}",
              f"Produção estimada {sacas} sacas Produtividade {'colhida' if vendas else 'esperada'} {media} sc/ha")
     if vendas:
@@ -136,7 +136,7 @@ def fluxo(p):
     salvar(p, medida="Sacas", quantidade=320, preco_saca=80)
     numeros(p, 800, segunda=True, duas=True)
     for epoca, segunda in [("Verão", False), ("Safrinha", True)]:
-        p.goto("/")
+        p.goto("/painel")
         safras = p.get_by_label("Safra", exact=True)
         safras.select_option(label=safras.locator("option").filter(has_text=epoca).inner_text())
         numeros(p, 800 if segunda else 1600, 0 if segunda else 240, segunda, True)
@@ -146,7 +146,7 @@ def fluxo(p):
     enviado(p)
     q = aparelho(p)
     entrar(q, p.email)
-    q.wait_for_url("**/")
+    q.wait_for_url("**/painel")
     enviado(q)
     q.evaluate("r => localStorage.setItem('milhogestor-recorte', r)", p.evaluate("localStorage['milhogestor-recorte']"))
     numeros(q, 800, segunda=True, duas=True)

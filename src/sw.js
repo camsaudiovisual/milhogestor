@@ -4,7 +4,10 @@ const CAIXA = "milhogestor-__VERSAO__"
 const ARQUIVOS = __ARQUIVOS__
 
 self.addEventListener("install", (e) =>
-  e.waitUntil(caches.open(CAIXA).then((c) => c.addAll(ARQUIVOS.map((a) => new Request(a, { cache: "reload" })))))
+  e.waitUntil(
+    // Enquanto há uma edição em andamento, a tela ainda precisa dos arquivos da versão anterior.
+    caches.open(CAIXA).then((c) => c.addAll(ARQUIVOS.map((a) => new Request(a, { cache: "reload" }))))
+  )
 )
 
 self.addEventListener("activate", (e) =>
@@ -19,6 +22,7 @@ self.addEventListener("activate", (e) =>
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url)
   if (e.request.method !== "GET" || url.origin !== location.origin) return
+  if (url.pathname.startsWith("/android/")) return
   if (url.pathname.startsWith("/auth/v1/")) return // no servidor local, o login fica no mesmo endereço do app
   const alvo = e.request.mode === "navigate" ? ARQUIVOS[0] : url.pathname
   if (!ARQUIVOS.includes(alvo)) return
@@ -27,5 +31,5 @@ self.addEventListener("fetch", (e) => {
 
 // A pessoa tocou em "Atualizar" no aviso de versão nova.
 self.addEventListener("message", (e) => {
-  if (e.data === "atualizar") self.skipWaiting()
+  if (e.data === "atualizar") e.waitUntil(self.skipWaiting())
 })

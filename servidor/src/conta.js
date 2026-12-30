@@ -1,7 +1,9 @@
 // Um banco por produtor. Tudo aqui dentro é de uma conta só, então nenhuma consulta alcança os dados de outra.
 // Fala o pedaço da API do Supabase que o app usa (supabase-js).
 
+import { baixarAndroid, iniciarPagamento, podeBaixarAndroid, termos } from "./cobranca.js"
 import { emJson, Erro, json } from "./http.js"
+import { ativo, auditar, completar, configurar, confirmarExclusao, desafiar, migracao } from "./seguranca.js"
 import { apagarIdentidade, renovarIdentidade } from "./email.js"
 
 export async function lerBytes(req, limite) {
@@ -251,6 +253,7 @@ export const PASSOS = [
   ) strict, without rowid;
   alter table esquema add column excluindo integer not null default 0;
   `,
+  migracao,
 ]
 
 const CATEGORIAS_DESPESA = [
@@ -368,6 +371,7 @@ export class Conta {
       if (area === "interno") return json(await this.interno(alvo, await lerJson(req)))
       this.conferirPronta()
       if (!this.sql("select 1 from sessoes where id = ?", req.headers.get("x-sessao") ?? "").length) throw new Erro(401, "PGRST301", "Sessão encerrada")
+      if (area === "android") return await baixarAndroid(this.env, this.perfil().id, pathname === "/android/versao")
       if (area === "storage") return await this.fotos(req, resto)
       const resposta = alvo === "rpc" ? await this.funcao(resto[0], req) : await this.tabela(req, alvo, searchParams)
       return resposta ? json(resposta) : new Response(null, { status: 204 })
@@ -392,6 +396,7 @@ export class Conta {
     }
     if (acao === "entrar") return this.entrar(corpo)
     if (!this.pronta) return {}
+    if (acao === "mfa") return completar(this, corpo)
     if (acao === "trocar") return this.trocar(corpo)
     if (acao === "renovar") return this.renovar(corpo)
     if (acao === "sair") this.sql("delete from sessoes where id = ?", corpo.sessao)
@@ -429,10 +434,12 @@ export class Conta {
     return this.novaSessao()
   }
 
-  novaSessao(refresh = null) {
+  novaSessao(refresh = null, confirmada = false) {
+    if (!confirmada && ativo(this)) return desafiar(this, refresh)
     const sessao = crypto.randomUUID()
     this.banco.transactionSync(() => {
       this.sql("insert into sessoes (id, n, usada_em) values (?, 1, ?)", sessao, agora())
+      this.sql("insert into inicio_sessao values (?, ?)", sessao, agora())
       if (refresh) this.sql("insert into sessoes_email (id, firebase_refresh) values (?, ?)", sessao, refresh)
       this.sql("delete from sessoes where id not in (select id from sessoes order by usada_em desc, id = ? desc limit ?)", sessao, SESSOES)
     })
@@ -467,7 +474,7 @@ export class Conta {
   // Tabelas ---------------------------------------------------------------------
 
   perfil() {
-    return this.sql("select id, termos_aceitos_em from perfis")[0]
+    return this.sql("select id, termos_aceitos_em, termos_versao from perfis")[0]
   }
 
   /** Os termos são aceitos uma vez, com a data do servidor. Antes disso, nada além do perfil é gravado. */
@@ -497,7 +504,8 @@ export class Conta {
     if (metodo !== "POST" && !UUID.test(alvo)) throw new Erro(400, "22P02", "Falta o id")
     if (metodo === "DELETE") {
       this.exigirAceite(this.perfil())
-      return void this.sql(`delete from ${tabela} where id = ?`, alvo)
+      if (this.sql(`delete from ${tabela} where id = ? returning id`, alvo).length) auditar("registro_excluido", this.perfil().id)
+      return
     }
 
     if (this.banco.sql.databaseSize > CONTA_MAXIMA) throw new Erro(413, "conta_cheia")
@@ -523,7 +531,7 @@ export class Conta {
         throw new Erro(400, "23514", "Categoria desconhecida")
       const data = new Date().toISOString()
       if ("termos_versao" in linha) {
-        if (!perfil.termos_aceitos_em && linha.termos_versao?.trim()) linha.termos_aceitos_em = data
+        if ((!perfil.termos_aceitos_em && linha.termos_versao?.trim()) || (linha.termos_versao === termos && perfil.termos_versao !== linha.termos_versao)) linha.termos_aceitos_em = data
         else delete linha.termos_versao
       }
       linha.atualizado_em = data
@@ -550,11 +558,22 @@ export class Conta {
   // Plano -----------------------------------------------------------------------
 
   async cobranca(tabela) {
-    if (tabela === "pagamentos") return [] // ainda não há cobrança
+    if (tabela === "pagamentos") {
+      if (!this.env.MP_AMBIENTE) return []
+      return (await this.env.DB.prepare(`select id, 'produtor' as plano_id, centavos/100.0 as valor, coalesce(fim,substr(expira_em,1,10)) as vencimento, pago_em,
+        case estado when 'pago' then 'pago' when 'cancelado' then 'cancelado' else 'pendente' end as situacao
+        from pedidos where conta_id=? and ambiente=? and (pago_em is not null or aguardando is not null) order by criado_em desc limit 100`).bind(this.perfil().id, this.env.MP_AMBIENTE).all()).results
+    }
     const consulta = tabela === "planos"
       ? this.env.DB.prepare("select id, nome, ordem, max_fazendas, max_talhoes, preco_mensal from planos order by id")
       : this.env.DB.prepare("select id, plano_id, situacao, vence_em, criado_em, atualizado_em from contas where id = ?").bind(this.perfil().id)
-    return (await consulta.all()).results
+    const { results } = await consulta.all()
+    if (tabela === "assinaturas" && results[0]) {
+      const conta = results[0]
+      conta.vendas_ativas = this.env.VENDAS_WEB === "sim"
+      conta.android_liberado = conta.plano_id === "produtor" && await podeBaixarAndroid(this.env, conta.id)
+    }
+    return results
   }
 
   /** Plano vencido ou cancelado volta ao limite do Básico, sem bloquear o que já foi cadastrado. */
@@ -569,7 +588,16 @@ export class Conta {
     return plano.limite
   }
 
-  funcao(nome, req) {
+  async funcao(nome, req) {
+    if (nome === "autenticador" && req.method === "POST")
+      return configurar(this, req.headers.get("x-sessao"), await lerJson(req))
+    if (nome === "comprar_produtor" && req.method === "POST") {
+      const perfil = this.perfil()
+      this.exigirAceite(perfil)
+      const pedido = await lerJson(req)
+      if (perfil.termos_versao !== pedido.termos) throw new Erro(409, "confira_oferta")
+      return iniciarPagamento(this.env, perfil.id, pedido)
+    }
     return nome === "carimbos" && req.method === "POST" ? this.carimbos() : this.excluir(nome, req)
   }
 
@@ -587,21 +615,22 @@ export class Conta {
   /** LGPD: o próprio produtor apaga a conta. O app apaga as fotos antes, e aqui se confere que não sobrou nenhuma. */
   async excluir(rpc, req) {
     if (rpc !== "excluir_minha_conta" || req.method !== "POST") throw new Erro(404, "PGRST202", "Rota desconhecida")
-    const { conta_confirmada, senha } = await lerJson(req)
+    const { conta_confirmada, senha, codigo } = await lerJson(req)
     const { id } = this.perfil()
     if (conta_confirmada !== id) throw new Erro(400, "P0001", "conta_mudou")
     const [sessao] = this.sql("select firebase_refresh from sessoes left join sessoes_email using (id) where id = ?", req.headers.get("x-sessao") ?? "")
     if (!sessao) throw new Erro(401, "PGRST301", "Sessão encerrada")
+    const confirmar = () => confirmarExclusao(this, req.headers.get("x-sessao"), codigo)
     if (sessao.firebase_refresh) {
       // Verifique a senha antes de apagar qualquer foto. deleteAll remove também os anexos.
       if (!this.excluindo) {
-        await apagarIdentidade(this.env, id, senha)
+        await apagarIdentidade(this.env, id, senha, confirmar)
         this.excluindo = true
         this.sql("update esquema set excluindo = 1")
       }
       // A senha já deixou de funcionar. A limpeza precisa terminar mesmo que a pessoa feche o app.
       await this.banco.setAlarm(Date.now() + 60_000)
-    } else if (this.sql("select 1 from fotos limit 1").length) throw new Erro(400, "P0001", "fotos_restantes")
+    } else if (!await confirmar() && this.sql("select 1 from fotos limit 1").length) throw new Erro(400, "P0001", "fotos_restantes")
     return this.concluirExclusao(id)
   }
 
@@ -619,6 +648,7 @@ export class Conta {
       this.pronta = true
       throw e
     }
+    auditar("conta_excluida", id)
     if (this.excluindo) await this.banco.deleteAlarm()
   }
 

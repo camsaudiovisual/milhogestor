@@ -59,7 +59,7 @@ def TST_E2E_101(p):
     enviado(p)
     guardadas = {x["descricao"]: x for x in linhas(p, "despesas")}
     assert guardadas["Na fila antiga"]["valor"] == 7 and all(x["pago"] is True for x in guardadas.values())
-    for rota in ("/", "/colheitas", "/lavoura", "/financeiro", "/relatorios"):
+    for rota in ("/painel", "/colheitas", "/lavoura", "/financeiro", "/relatorios"):
         ir(p, rota)
         p.locator("main h1, main h2").first.wait_for()  # relatórios carregam à parte
 

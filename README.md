@@ -4,20 +4,17 @@ O MilhoGestor é um caderno de campo para quem planta milho. Registre plantios, 
 
 ## Testar no navegador
 
-**[Abrir o MilhoGestor](https://camsaudiovisual.github.io/milhogestor/)**. Funciona no celular e no computador, sem instalar. Com **Continuar com o Google**, os registros ficam na sua conta e abrem em outro aparelho. Sem conta, eles ficam só no navegador usado. Limpar os dados do navegador apaga tudo, e o iPhone pode apagar sozinho os dados de um site que fica dias sem uso. Use dados fictícios e guarde um backup.
+**[Abrir o MilhoGestor](https://milhogestor.pages.dev/)**. A página inicial apresenta o app, mesmo com uma conta aberta. Para acessar [seu painel](https://milhogestor.pages.dev/painel), entre com Google ou e-mail e senha. Se já entrou, use **Voltar ao painel**.
 
-Na apresentação, escolha **Ver como funciona** para acompanhar 15 segundos da Fazenda Santa Rita. É possível pausar, ampliar a tela ou escolher **Diário**, **Gastos** e **Resultado**. Com movimento reduzido, selecione as cenas manualmente. Para calcular o custo por saca, troque os valores do simulador. Ele não cria perfil nem salva os números.
+Escolha **Explorar fazenda de exemplo** para [consultar a Fazenda Santa Rita](https://milhogestor.pages.dev/painel?demo=1) sem conta. A demonstração tem duas safras e três talhões, com dados fictícios separados dos seus. Para sair, use **Voltar à página inicial**.
+
+Em **Ver como funciona**, você pode pausar, ampliar a tela ou escolher **Diário**, **Gastos** e **Resultado**. No simulador, **Começar com essa safra** mantém os valores na mesma aba por até 30 minutos. Ao entrar na conta, escolha **Usar simulação** para revisar os gastos e o preço no cadastro da primeira fazenda. A quantidade de sacas serve como referência. A produtividade por hectare é informada no plantio.
 
 ## Testar no Android
 
-**[Baixar MilhoGestor.apk](https://github.com/camsaudiovisual/milhogestor/releases/latest/download/MilhoGestor.apk)** · [Histórico de versões](https://github.com/camsaudiovisual/milhogestor/releases)
+Novas compras e downloads públicos estão suspensos. O fluxo comercial em preparação libera **Meu plano > Baixar para Android** no site somente com sessão válida e pagamento confirmado da própria conta. O mesmo controle vale para atualizações durante a vigência do plano.
 
-1. No celular com Android 8 ou superior e Android System WebView atualizado, baixe e abra o APK. Se necessário, permita que o navegador instale esse arquivo. Você pode revogar essa permissão depois.
-2. O app abre na tela de login. Para usar sem conta, toque em **Explorar fazenda de exemplo** para conhecer a Fazenda Santa Rita. Para começar com uma lavoura vazia, use **Meus registros**. Quem entrou com o Google vai direto para o início. Alterne em **Mais > Trocar de perfil**.
-3. O APK funciona sem computador, login ou internet. Esses dois perfis ficam somente no celular e qualquer pessoa com acesso ao app pode abri-los. Use dados fictícios. Em **Meu perfil**, salve o backup em um local seguro. Ele contém os registros, com ou sem as fotos, e pode ser restaurado no mesmo tipo de perfil em outro Android.
-4. As atualizações entram sozinhas. Na primeira, toque em **Permitir** e autorize o MilhoGestor a instalar as próprias versões. Depois, o app baixa a versão nova ao abrir com internet e instala quando você sai dele. Antes do Android 12, e em alguns celulares, o sistema ainda pede uma confirmação. Para procurar na hora, use **Mais > Dados e atualizações > Verificar atualização**. **Não desinstale a versão anterior**. Desinstalar ou limpar os dados do app apaga os perfis e as fotos.
-
-Cada envio para a branch `main` inicia os [testes e a publicação do APK e do site](https://github.com/camsaudiovisual/milhogestor/actions/workflows/android.yml). O link de download acima sempre aponta para a última versão publicada. Consulte o [guia de compilação e assinatura](docs/android.md).
+Para ensaios internos, gere um pacote local seguindo o [guia de compilação e assinatura](docs/android.md). Não distribua esse pacote sem a compra e a configuração comercial aprovadas.
 
 ## Versão para navegadores
 
@@ -56,7 +53,11 @@ Para testar a instalação e o uso offline no Android, use a versão publicada e
 
 ## Publicar
 
-O site e o APK saem a cada envio para a `main`. Os passos abaixo ligam o botão **Continuar com o Google** e a conta na nuvem. Sem eles, o app funciona só com os perfis guardados no aparelho. O uso sem conta continua disponível depois, e a pessoa pode copiar os registros dele para a conta uma vez, com as fotos.
+A demonstração usa o [Cloudflare Pages](https://milhogestor.pages.dev/). O envio ao GitHub e a publicação são etapas separadas. Para atualizar a demonstração, configure as variáveis públicas do passo 6, deixe `VITE_VENDAS_ATIVAS` desligada, rode `npm run site` e publique só `dist-site` no projeto `milhogestor` do Pages com `wrangler pages deploy dist-site --project-name milhogestor --branch main`. Nunca envie um APK, AAB ou a pasta do projeto para essa hospedagem. Veja o [guia de distribuição privada](docs/android.md).
+
+Quem usava o endereço anterior deve sincronizar a conta ou exportar os registros locais com as fotos antes de trocar de domínio. O navegador trata os dois sites como armazenamentos separados.
+
+Os passos abaixo ativam **Continuar com o Google** e a conta na nuvem. O site sem login oferece a demonstração para consulta. No APK de teste, **Meus registros** guarda os dados no aparelho. Depois de entrar na conta, é possível copiar esses registros e as fotos uma vez.
 
 A conta fica no servidor da pasta [`servidor`](servidor), um Worker da Cloudflare que cabe no plano gratuito e responde às rotas que a biblioteca `supabase-js` usa no app. Por isso, as variáveis do passo 6 têm `SUPABASE` no nome. Nenhum projeto no Supabase é necessário. Cada produtor tem um banco só dele, com os registros e as fotos (Durable Object). Uma lista central guarda só as contas e os planos (D1).
 
@@ -67,14 +68,14 @@ Para consultar os cadastros ou oferecer **Criar conta** e **Entrar com e-mail** 
 3. No [Google Auth Platform](https://console.cloud.google.com/auth), crie um projeto e informe o nome do app e o e-mail de contato. Em **Clients**, crie um cliente do tipo **Web application**, inclusive para o APK. Em **Authorized redirect URIs**, use o endereço do servidor seguido de `/auth/v1/callback`. Peça só os escopos `openid`, `email` e `profile`.
 4. Em **Audience**, toque em **Publish app** para qualquer pessoa com conta Google poder entrar.
 5. Rode `wrangler secret put` para `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `SEGREDO`. O último é um texto aleatório com 32 caracteres ou mais, e trocá-lo encerra todas as sessões. Os três ficam só na Cloudflare. Não os coloque no app nem no GitHub.
-6. No GitHub, em **Settings > Secrets and variables > Actions > Variables**, crie `VITE_LOGIN_GOOGLE` com o valor `sim`, `VITE_SUPABASE_URL` com o endereço do servidor, `VITE_SUPABASE_PUBLISHABLE_KEY` com o valor `publica`, `VITE_RESPONSAVEL` e `VITE_CONTATO_PRIVACIDADE`. Envie um novo commit para `main`, mesmo vazio, porque repetir a publicação do mesmo commit não gera outro APK.
+6. No ambiente que executa a compilação, defina `VITE_LOGIN_GOOGLE` com o valor `sim`, `VITE_SUPABASE_URL` com o endereço do servidor, `VITE_SUPABASE_PUBLISHABLE_KEY` com o valor `publica`, `VITE_RESPONSAVEL` e `VITE_CONTATO_PRIVACIDADE`. Use `VITE_LOGIN_EMAIL=sim` apenas quando o servidor estiver configurado para esse acesso. O build ignora arquivos de ambiente locais.
 7. Entre com uma conta Google no navegador e no APK. Confira o aceite da política, um registro nos dois lugares, a saída e a exclusão da conta.
 
 ### Antes de abrir para clientes
 
 - **Backup do servidor.** Siga o [guia de operação e recuperação](docs/operacao.md) para configurar o piloto, confirmar os alertas e ensaiar a recuperação de contas e fotos. A exportação individual dos objetos precisa de outra estratégia para uso em escala.
 - **Privacidade.** A política é um rascunho. Revise com um profissional a base legal, o atendimento ao titular, o acesso administrativo e a retenção. A cada mudança no texto, atualize `VERSAO_DOS_TERMOS` em `src/dados/conta.ts`.
-- **Planos.** Os limites provisórios são uma fazenda e cinco talhões no Básico, três fazendas e 30 talhões no Produtor e uso sem esses limites no Profissional. Durante os testes, o Básico do servidor da Cloudflare está sem limite. Os preços ainda serão definidos. Não há cobrança real nem integração com meios de pagamento.
+- **Planos.** A preparação comercial local documenta o Básico com uma fazenda e cinco talhões e o Produtor com três fazendas e 30 talhões por 30 dias. A integração hospedada do Mercado Pago, o webhook e o roteiro de homologação estão em [`docs/lancamento/ativacao.md`](docs/lancamento/ativacao.md). Nenhuma venda real fica ativa sem credenciais, aprovação comercial, política revisada e ensaio isolado.
 
 O produtor não consegue mudar o próprio plano. Na Cloudflare, os planos e as contas mudam com `wrangler d1 execute milhogestor --remote --command "..."`.
 
@@ -113,6 +114,19 @@ python -X utf8 testes/e2e/demonstracao.py
 ```
 
 `npm test` confere os cálculos e o servidor da Cloudflare. Antes de publicar uma mudança em `servidor`, repita com `MINIFLARE` apontando para a pasta `node_modules/miniflare` de uma instalação do Wrangler, para usar o motor da Cloudflare: ele recusa coisas que o Node aceita. A suíte de navegador sobe esse mesmo servidor no computador, com dados temporários em memória. Ela exercita o Chromium com toque, vários tamanhos de tela, letra ampliada e cenários com e sem internet.
+
+Para conferir os 20 itens da auditoria de uso, execute estes comandos no PowerShell. Os testes usam contas fictícias no servidor local. O bloco restaura a configuração anterior ao encerrar.
+
+```powershell
+$loginAnterior = $env:VITE_LOGIN_EMAIL
+try {
+    $env:VITE_LOGIN_EMAIL = "sim"
+    npx --no-install vite build --mode teste --outDir dist-local
+    if ($LASTEXITCODE -eq 0) { python -X utf8 -B testes/e2e/auditoria.py }
+} finally {
+    $env:VITE_LOGIN_EMAIL = $loginAnterior
+}
+```
 
 ## QA centrado no usuário
 

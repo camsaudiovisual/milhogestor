@@ -5,6 +5,7 @@ declare global {
     MilhoGestor?: {
       versao(): string
       verificar(): void
+      sessaoAtualizacao(acesso: string, renovacao: boolean): void
       /** Enquanto estiver ocupado, o app não fecha para se atualizar. */
       ocupado(valor: boolean): void
       limparHistorico(): void

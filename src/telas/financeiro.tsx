@@ -1,3 +1,4 @@
+import { DEMO } from "@/lib/rotas"
 import type { ReactNode } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
 import type { IconSvgElement } from "@hugeicons/react"
@@ -78,6 +79,10 @@ export function FaltaParaEstimar({ r, safraId }: { r: Resumo; safraId: string })
   if (!r.areaPlantada && !r.colhido) aviso = <>Para ver o lucro estimado, {atalho("/plantios/novo", "lance um plantio")}.</>
   else if (r.semEstimativa) aviso = <>Para ver o lucro estimado, informe a produtividade esperada {atalho("/plantios", "nos plantios")}.</>
   else if (r.faltaPreco) aviso = <>Para ver o lucro estimado, informe o preço previsto da saca {atalho(`/safras/${safraId}`, "na safra")}.</>
+  else if (r.sacasExcedentes > 0) aviso = (
+    <>{atalho("/vendas", "Vendas e contratos")} passam da produção estimada em {numero(r.sacasExcedentes)} sc.
+      O resultado inclui {dinheiro(r.receitaExcedente)} dessas sacas. Confira as colheitas e os custos de estoque externo.</>
+  )
   return aviso ? <p className="text-muted-foreground">{aviso}</p> : null
 }
 
@@ -213,7 +218,7 @@ export function Financeiro() {
                         {dinheiro(x.valor)}
                         {x.sacas != null && <span className="block font-normal text-muted-foreground">{plural(x.sacas, "saca", "sacas")}</span>}
                       </span>
-                      <Button size="sm" variant="secondary" aria-label={`Marcar paga: ${x.descricao}`} onClick={() => void marcarComoPaga(x)}>
+                      <Button disabled={DEMO} size="sm" variant="secondary" aria-label={`Marcar paga: ${x.descricao}`} onClick={() => void marcarComoPaga(x)}>
                         Marcar paga
                       </Button>
                     </li>

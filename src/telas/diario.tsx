@@ -1,3 +1,4 @@
+import { DEMO } from "@/lib/rotas"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Add01Icon, CheckmarkCircle02Icon, NotebookTextIcon } from "@hugeicons/core-free-icons"
 import { Pendencia } from "@/components/envio"
@@ -28,6 +29,7 @@ import { lerVarios, opcoesDe } from "@/dominio/formulario"
 import type { Campo, Lido, Opcao } from "@/dominio/formulario"
 import { SITUACOES_DIARIO, TIPOS_DIARIO } from "@/dominio/listas"
 import type { Diario, TipoDiario } from "@/dominio/tipos"
+import { COMERCIAL } from "@/lib/distribuicao"
 import { SemaforoDePulverizacao } from "@/telas/tempo"
 import { useTelaLarga } from "@/lib/hooks"
 import { Link, useFiltroDaTela } from "@/lib/rotas"
@@ -64,7 +66,7 @@ function Registro({ x, talhao }: { x: Diario; talhao: string }) {
         )}
         <div className="mt-1 flex w-full flex-wrap items-center gap-2 empty:hidden @min-[40rem]/app:contents">
           {x.quantidade != null && <p className="tabular-nums @min-[40rem]/app:col-start-1">{quantia(x.quantidade, x.unidade)}</p>}
-        {planejada && (
+        {!DEMO && planejada && (
           <Button size="sm" variant="secondary" aria-label={`Marcar feita: ${x.descricao}`} className="z-10 ml-auto @min-[40rem]/app:col-start-2! @min-[40rem]/app:row-span-3 @min-[40rem]/app:row-start-1 @min-[40rem]/app:ml-3" onClick={() => void marcarComoFeita(x)}>
             <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={2} data-icon="inline-start" aria-hidden="true" />
             Marcar feita
@@ -214,7 +216,7 @@ export function FormularioDiario({ id }: { id?: string }) {
       genero="o"
       voltarPara="/diario"
       comFotos
-      topo={(v) => v.tipo === "defensivo" && v.data === hoje() && <SemaforoDePulverizacao fazenda={d.fazendas.find((f) => f.id === talhao(v.talhao_id)?.fazenda_id)} />}
+      topo={(v) => !COMERCIAL && v.tipo === "defensivo" && v.data === hoje() && <SemaforoDePulverizacao fazenda={d.fazendas.find((f) => f.id === talhao(v.talhao_id)?.fazenda_id)} />}
       padrao={{
         tipo: tipoInicial,
         descricao: tipoInicial && TIPOS_DIARIO[tipoInicial],

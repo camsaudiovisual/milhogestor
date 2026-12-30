@@ -8,8 +8,8 @@ from pathlib import Path
 import amostra
 from base import COMPUTADOR, DIST, abrir, aparelho, cadastrar, campo, enviado, executar, expect, gravar, ir, na_entrada, novo_email, pelo_google, sair, salvar, servidor, tocar, ver
 
-PUBLICAS = ["/", "/privacidade"]
-PRINCIPAIS = "/ /registrar /diario /financeiro /mais /fazendas /safras /plantios /lavoura /colheitas /insumos /relatorios /alertas /envio /plano".split()
+PUBLICAS = ["/", "/privacidade", "/termos", "/excluir-conta"]
+PRINCIPAIS = "/painel /registrar /diario /financeiro /mais /fazendas /safras /plantios /lavoura /colheitas /insumos /relatorios /alertas /envio /plano".split()
 
 MEDIR = """async (alvo) => {
   // Mede a tela parada: no meio da entrada, a planta que cresce cobre a borda do estágio vizinho.
@@ -122,8 +122,8 @@ def percorrer_entrada(p, conferir, preparar="0"):
     pelo_google(p, novo_email())
     ver(p, "Falta só o seu aceite")
     p.evaluate(preparar)
-    percorrer(p, ["/", "/entrar"], conferir)
-    ir(p, "/")
+    percorrer(p, ["/painel", "/entrar"], conferir)
+    ir(p, "/painel")
     tocar(p, "Sair da conta")
     na_entrada(p)
 
@@ -211,7 +211,11 @@ def TST_E2E_44(p):
     q.keyboard.type(p.email)
     q.keyboard.press("Enter")
     enviado(q)
-    expect(q.locator('nav a[href="/envio"]:visible')).to_be_in_viewport(ratio=1)
+    for altura in (800, 600, 768):
+        q.set_viewport_size(dict(width=1280, height=altura))
+        expect(q.locator('nav a[href="/envio"]:visible')).to_be_in_viewport(ratio=1)
+        expect(q.get_by_role("navigation", name="Menu principal").get_by_role("link", name="Voltar à página inicial")).to_be_in_viewport(ratio=1)
+    q.set_viewport_size(COMPUTADOR["viewport"])
     ate('nav a[href="/fazendas"]')
     q.keyboard.press("Enter")
     q.wait_for_url("**/fazendas")
@@ -250,8 +254,9 @@ def TST_E2E_54(p):
     escuro = "document.documentElement.classList.contains('dark')"
     fundo = "getComputedStyle(document.body).backgroundColor"
     fazenda_de_exemplo(p)
-    ir(p, "/")
+    ir(p, "/painel")
     claro = p.evaluate(fundo)
+    expect(p.locator(".pagina-painel")).to_have_css("background-color", claro)
     assert not p.evaluate(escuro)
     outra = p.context.new_page()
     outra.goto(p.base + "/mais")
@@ -369,12 +374,33 @@ def TST_E2E_46(p):
             q.wait_for_timeout(500)
             assert q.locator("html").get_attribute("data-versao") == "1"
             expect(campo(q, "nome")).to_have_value("Digitando")
-            ir(q, "/")
+            ir(q, "/painel")
             q.wait_for_timeout(500)
             assert q.locator("html").get_attribute("data-versao") == "1"
             mostrar(False)
             q.locator('html[data-versao="2"]').wait_for()
             ver(q, "Comece por aqui")
+
+            # Outra aba pode receber a atualização. Quem está digitando só recarrega ao sair do formulário.
+            ir(q, "/fazendas/nova")
+            campo(q, "nome").fill("Digitando na primeira aba")
+            publicar("3")
+            outra = q.context.new_page()
+            outra.on("pageerror", lambda e: q.falhas.append(str(e)))
+            outra.goto("/painel")
+            outra.locator('html[data-versao="3"]').wait_for()
+            ver(outra, "Comece por aqui")
+            expect(q.locator("html")).to_have_attribute("data-versao", "2")
+            expect(campo(q, "nome")).to_have_value("Digitando na primeira aba")
+            q.context.set_offline(True)
+            campo(q, "nome").fill("Ainda posso editar")
+            expect(campo(q, "nome")).to_have_value("Ainda posso editar")
+            ir(q, "/painel")
+            q.locator('html[data-versao="3"]').wait_for()
+            ver(q, "Comece por aqui")
+            ir(q, "/relatorios")
+            expect(q.get_by_role("heading", name="Relatórios", exact=True).first).to_be_visible()
+            assert not q.falhas, q.falhas
 
 
 def TST_E2E_47(p):

@@ -6,8 +6,12 @@ import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { sincronizar, useArmazem } from "@/dados/armazem"
-import { useConta } from "@/dados/conta"
-import { navegar, useEndereco } from "@/lib/rotas"
+import { Informacoes, RetornoSemConta } from "@/telas/oferta"
+import { COMERCIAL } from "@/lib/distribuicao"
+import { useConta, VERSAO_DOS_TERMOS } from "@/dados/conta"
+import { INICIO_APP, navegar, useEndereco } from "@/lib/rotas"
+import { ANDROID } from "@/lib/android"
+import { DEMO } from "@/lib/rotas"
 import { AceitarTermos, Entrar, InicioSemConta } from "@/telas/acesso"
 import { Colheitas, FormularioColheita } from "@/telas/colheitas"
 import { Chuva } from "@/telas/chuva"
@@ -30,6 +34,7 @@ const Relatorios = lazy(() => import("@/telas/relatorios"))
 type Tela = (id?: string) => ReactNode
 const PRINCIPAIS: Record<string, Tela> = {
   "/": () => <Painel />,
+  "/painel": () => <Painel />,
   "/registrar": () => <Registrar />,
   "/diario": () => <DiarioDeCampo />,
   "/financeiro": () => <Financeiro />,
@@ -40,7 +45,7 @@ const PRINCIPAIS: Record<string, Tela> = {
   "/lavoura": () => <Lavoura />,
   "/colheitas": () => <Colheitas />,
   "/chuva": () => <Chuva />,
-  "/tempo": () => <TempoDaFazenda />,
+  "/tempo": () => COMERCIAL ? <Redirecionar para={INICIO_APP} /> : <TempoDaFazenda />,
   "/vendas": () => <Vendas />,
   "/insumos": () => <Insumos />,
   "/relatorios": () => <Relatorios />,
@@ -126,7 +131,7 @@ class SeDerErro extends Component<{ children: ReactNode }, { erro: boolean }> {
         </EmptyHeader>
         <EmptyContent>
           <Button onClick={() => location.reload()}>Abrir de novo</Button>
-          <Button variant="outline" onClick={() => navegar("/")}>
+          <Button variant="outline" onClick={() => navegar(INICIO_APP)}>
             Ir para o início
           </Button>
         </EmptyContent>
@@ -146,9 +151,20 @@ export default function App() {
   const { situacao } = useConta()
   const armazem = useArmazem()
 
+  if (caminho === "/termos") return <Informacoes />
+  if (caminho === "/excluir-conta") return <Informacoes excluir />
   if (caminho === "/privacidade") return <Privacidade />
+  if (!ANDROID && caminho === "/") return <InicioSemConta />
+  if (caminho === "/plano" && situacao !== "abrindo" && (situacao === "fora" || armazem.local) && new URLSearchParams(location.search).has("retorno"))
+    return <RetornoSemConta local={armazem.local} />
   if (situacao !== "dentro") return situacao === "abrindo" ? <Carregando /> : <InicioSemConta />
-  if (armazem.local && ["/entrar", "/plano"].includes(caminho)) return <Redirecionar para="/" />
+  if (!ANDROID && (caminho === "/entrar" || caminho === "/criar-conta")) {
+    if (armazem.local) return <InicioSemConta />
+    if (caminho === "/entrar" && armazem.conexao === "entrar") return <Entrar />
+    return <Redirecionar para={INICIO_APP} />
+  }
+  if (ANDROID && armazem.local && caminho === "/plano") return <Redirecionar para="/" />
+  if (!ANDROID && armazem.local && !DEMO && caminho !== "/" && caminho !== "/criar-conta" && caminho !== "/entrar") return <Redirecionar para="/" />
   if (caminho === "/entrar") return <Entrar />
 
   if (!armazem.aberto || (!armazem.atualizadoEm && armazem.sincronizando)) return <Carregando />
@@ -156,13 +172,13 @@ export default function App() {
 
   // Conta nova: a entrada com o Google não passa pelo aceite.
   const [perfil] = armazem.dados.perfis
-  if (!armazem.local && perfil && !perfil.termos_aceitos_em) return <AceitarTermos perfil={perfil} />
+  if (!armazem.local && perfil && (!perfil.termos_aceitos_em || (COMERCIAL && perfil.termos_versao !== VERSAO_DOS_TERMOS))) return <AceitarTermos perfil={perfil} />
 
   const id = caminho.match(UUID)?.[0]
   const padrao = caminho.replace(UUID, ":id")
   const formulario = FORMULARIOS[padrao]
   const tela = formulario ?? PRINCIPAIS[padrao]
-  if (!tela) return <Redirecionar para="/" />
+  if (!tela) return <Redirecionar para={INICIO_APP} />
   return (
     <Casca semBarra={Boolean(formulario)}>
       {/* A chave troca o formulário inteiro quando o endereço muda. */}

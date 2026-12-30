@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react"
+import { COMERCIAL } from "@/lib/distribuicao"
 import { cotacaoValida, lerQuadro, precoDoEstado } from "@/dominio/cotacao"
 import type { Cotacao, PrecosPorEstado } from "@/dominio/cotacao"
 import { hoje } from "@/dominio/formato"
@@ -51,6 +52,7 @@ const cepea = fonte<Cotacao>("https://www.cepea.org.br/br/widgetproduto.js.php?i
 const conab = fonte<PrecosPorEstado>("https://raw.githubusercontent.com/camsaudiovisual/milhogestor/precos/milho-por-estado.json", "milhogestor-conab", JSON.parse)
 
 export function buscarCotacoes() {
+  if (COMERCIAL) return
   void cepea.buscar()
   void conab.buscar()
 }
@@ -60,6 +62,7 @@ export function useCotacoes(estados: string[]) {
   useEffect(buscarCotacoes, [])
   const campinas = cepea.useGuardado()
   const precos = conab.useGuardado()
+  if (COMERCIAL) return { cepea: null, conab: [] }
   return {
     cepea: cotacaoValida(campinas, hoje()) ? campinas : null,
     conab: estados.map((uf) => precoDoEstado(precos, uf, hoje())).filter((p) => p !== null),

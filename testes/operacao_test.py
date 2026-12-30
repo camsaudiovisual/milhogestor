@@ -50,6 +50,20 @@ class Operacao(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pulso.enviar(codigo, "success")
 
+    def test_cabecalhos_da_demonstracao(self):
+        def medir(headers):
+            def abrir(pedido, timeout):
+                resposta = Resposta(b"<title>MilhoGestor</title>", "text/html")
+                resposta.headers.update(headers)
+                return resposta
+            monitorar.medir("demonstracao", "https://teste.invalid/", abrir)
+        completos = {"Content-Security-Policy": "frame-ancestors 'none'", "X-Frame-Options": "DENY",
+                     "X-Content-Type-Options": "nosniff", "Strict-Transport-Security": "max-age=31536000"}
+        medir(completos)
+        for nome in completos:
+            with self.assertRaises(ValueError):
+                medir({k: v for k, v in completos.items() if k != nome})
+
     def test_sonda(self):
         def medir(conteudo):
             def abrir(pedido, timeout):
@@ -114,6 +128,8 @@ class Operacao(unittest.TestCase):
             db.execute("insert into fotos values(?,?)", (nome, jpeg))
             db.execute("insert into sessoes (id,n,usada_em) values('sessao-privada',1,1)")
             db.execute("insert into sessoes_email (id,firebase_refresh) values('sessao-privada','renovacao-privada')")
+            db.execute("insert into autenticador values(1,'chave-privada','reserva-privada',1,null,0)")
+            db.execute("insert into desafios values('desafio-privado',1,'segunda-renovacao')")
             db.commit()
             with zipfile.ZipFile(bruto, "w") as z:
                 for arquivo in ("main.sqlite", "main.sqlite-wal"):
@@ -130,6 +146,8 @@ class Operacao(unittest.TestCase):
             dados = json.loads(z.read("milhogestor.json"))
             self.assertNotIn("sessoes", dados["dados"])
             self.assertNotIn("sessoes_email", dados["dados"])
+            for tabela in ("inicio_sessao", "autenticador", "desafios", "tentativas_mfa"):
+                self.assertNotIn(tabela, dados["dados"])
             self.assertEqual(dados["usuario"], usuario)
             self.assertEqual(dados["dados"]["diario"][0]["fotos"], [nome])
             self.assertEqual(z.read("fotos/" + nome), jpeg)

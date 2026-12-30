@@ -34,10 +34,11 @@ function emGrade(itens: [string, string][]) {
   return linhas
 }
 
-export function gerarPdf(r: Relatorio, { produtor, emitidoEm, logo }: { produtor: string; emitidoEm: string; logo?: Uint8Array }) {
+export function gerarPdf(r: Relatorio, { produtor, emitidoEm, logo, exemplo = false }: { produtor: string; emitidoEm: string; logo?: Uint8Array; exemplo?: boolean }) {
   const deitado = r.blocos.some((b) => b.tipo === "tabela" && b.colunas.length > 6)
   const doc = new jsPDF({ orientation: deitado ? "landscape" : "portrait", format: "a4", compress: true })
-  doc.setProperties({ title: `${r.titulo} - MilhoGestor`, creator: "MilhoGestor" })
+  const aviso = "Exemplo • Dados fictícios"
+  doc.setProperties({ title: `${exemplo ? aviso + " - " : ""}${r.titulo} - MilhoGestor`, creator: "MilhoGestor" })
   doc.setLanguage("pt-BR")
   const largura = doc.internal.pageSize.getWidth()
   const altura = doc.internal.pageSize.getHeight()
@@ -50,6 +51,8 @@ export function gerarPdf(r: Relatorio, { produtor, emitidoEm, logo }: { produtor
   doc.setFontSize(10).text("Milho", x, 19.5)
   doc.setTextColor(MILHO).text("Gestor", x + doc.getTextWidth("Milho"), 19.5)
   doc.setFont("helvetica", "normal").setFontSize(9).setTextColor("#ffffff").text(`Emitido em ${emitidoEm}`, largura - MARGEM, 19.5, { align: "right" })
+
+  if (exemplo) doc.setFont("helvetica", "bold").setTextColor(MILHO).text(aviso, largura / 2, 19.5, { align: "center" })
 
   let y = FAIXA + 5
   const grade = (itens: [string, string][]) => {
@@ -126,7 +129,8 @@ export function gerarPdf(r: Relatorio, { produtor, emitidoEm, logo }: { produtor
   for (let i = 1; i <= paginas; i++) {
     doc.setPage(i)
     doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(SUAVE)
-    doc.text(limpo(`${r.titulo} - ${produtor}`), MARGEM, altura - 9)
+    if (exemplo) doc.setFont("helvetica", "bold").setTextColor(VERDE)
+    doc.text(exemplo ? aviso : limpo(`${r.titulo} - ${produtor}`), MARGEM, altura - 9)
     doc.text(`Página ${i} de ${paginas}`, largura - MARGEM, altura - 9, { align: "right" })
   }
   return doc

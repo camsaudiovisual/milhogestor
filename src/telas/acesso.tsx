@@ -8,16 +8,20 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
-import { salvar } from "@/dados/armazem"
+import { salvar, useArmazem } from "@/dados/armazem"
+import { perfilLocal } from "@/dados/android"
+import { lerSimulacao } from "@/lib/simulacao"
 import { abrirPerfilLocal, acessarPorEmail, entrarComGoogle, sair, useConta, VERSAO_DOS_TERMOS } from "@/dados/conta"
 import type { AcaoEmail } from "@/dados/conta"
 import { comEmail, comGoogle } from "@/dados/supabase"
 import type { Perfil } from "@/dominio/tipos"
 import { ANDROID } from "@/lib/android"
 import { useTelaLivre } from "@/lib/versao"
-import { enderecoDe, Link, navegar, useEndereco } from "@/lib/rotas"
+import { enderecoDe, INICIO_APP, Link, navegar, useEndereco } from "@/lib/rotas"
 import { cn } from "cn"
 import { Apresentacao } from "./apresentacao"
+import { Oferta, Suporte } from "./oferta"
+import { PRECO, SUPORTE } from "@/lib/distribuicao"
 
 function Moldura({ titulo, texto, foto = "colheitadeira", children }: { titulo: string; texto?: string; foto?: "colheitadeira" | "fazenda"; children: ReactNode }) {
   useEffect(() => {
@@ -83,18 +87,32 @@ const Ou = () => comGoogle && (
   <p className="my-4 flex items-center gap-3 text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">ou</p>
 )
 
+function AvisoDaSimulacao() {
+  if (ANDROID || !lerSimulacao()) return null
+  return <p className="text-sm text-muted-foreground">Simulação guardada nesta aba. Depois de entrar, escolha “Usar simulação” no painel da primeira fazenda.</p>
+}
+
 export function InicioSemConta() {
   const rota = useEndereco().split("?")[0]
+  const { usuario, situacao } = useConta()
+  const comConta = situacao === "dentro" && !!usuario && !perfilLocal(usuario.id)
+  const { aberto, dados: { fazendas } } = useArmazem()
   const porEmail = comEmail && (rota === "/criar-conta" || rota === "/entrar")
+  const pediuPainel = !ANDROID && rota !== "/" && !porEmail
   useTelaLivre(!porEmail)
-  function abrir(exemplo: boolean, rota = "/") {
-    navegar(rota, true)
+  function abrir(exemplo: boolean) {
+    if (!ANDROID) return location.assign(enderecoDe("/painel?demo=1"))
+    navegar("/", true)
     abrirPerfilLocal(exemplo)
+  }
+  function continuarSimulacao() {
+    if (comConta) navegar("/comecar?simulacao=1")
+    else navegar(comEmail ? "/criar-conta" : INICIO_APP)
   }
   const titulo = comGoogle ? "Entre na sua conta" : "Por onde quer começar?"
   useEffect(() => {
-    if (!porEmail) document.title = ANDROID ? `${titulo} - MilhoGestor` : "MilhoGestor - Caderno de campo para milho"
-  }, [titulo, porEmail])
+    if (!porEmail && !pediuPainel) document.title = ANDROID ? `${titulo} - MilhoGestor` : "MilhoGestor - Caderno de campo para milho"
+  }, [titulo, porEmail, pediuPainel])
 
   if (porEmail) return <AcessoEmail criar={rota === "/criar-conta"} />
 
@@ -106,22 +124,45 @@ export function InicioSemConta() {
   )
   const exemplo = <Button size="lg" variant={comGoogle ? "secondary" : "default"} onClick={() => abrir(true)}>Explorar fazenda de exemplo</Button>
   const registros = <Button size="lg" variant={comGoogle ? "secondary" : "outline"} onClick={() => abrir(false)}>Meus registros</Button>
-  if (!ANDROID) return (
-    <Apresentacao google={comGoogle} comecar={(valores) => abrir(false, `/comecar?${new URLSearchParams(valores)}`)}>
-      <div className="opcoes-entrada">
-        <BotaoGoogle />
-        {criar}
-        {entrar}
+  const acesso = (
+    <>
+      <BotaoGoogle />
+      {criar}
+      {entrar}
+    </>
+  )
+  if (pediuPainel) return (
+    <Moldura titulo="Entre para abrir seu painel" texto={comGoogle
+      ? "Acesse sua conta ou crie uma para registrar sua lavoura."
+      : "O acesso à conta está indisponível nesta versão. Você pode consultar a fazenda de exemplo."}>
+      <div className="grid gap-3">
+        <AvisoDaSimulacao />
+        {acesso}
         {exemplo}
-        {!comGoogle && registros}
+        <Link para="/" className="inline-flex min-h-11 items-center justify-center font-semibold text-primary underline underline-offset-4">
+          Voltar à página inicial
+        </Link>
       </div>
-      {comGoogle && (
-        <div className="perfil-local">
-          <span>Salve só neste navegador em</span>
-          {registros}
-        </div>
-      )}
-      {!comGoogle && <p className="mt-3 text-sm">Os registros ficam só neste navegador.</p>}
+    </Moldura>
+  )
+  if (!ANDROID) return (
+    <Apresentacao
+      comConta={comConta}
+      comecar={comGoogle && (!comConta || (aberto && !fazendas.length)) ? continuarSimulacao : undefined}
+      oferta={PRECO > 0 && <Oferta comConta={comConta} />}
+      suporte={SUPORTE && <Suporte />}
+      linksLegais={<>
+        <Link para="/termos">Termos de uso</Link>
+        {comGoogle && <Link para="/excluir-conta">Excluir conta</Link>}
+      </>}
+    >
+      <div className="opcoes-entrada">
+        {comConta ? <Button size="lg" onClick={() => navegar(INICIO_APP)}>Voltar ao painel</Button> : acesso}
+        {exemplo}
+        <Button size="lg" variant="outline" onClick={() => window.alert("O app Android está em fase de testes. O download será liberado após a confirmação da compra. As vendas ainda estão fechadas.")}>
+          Android em testes
+        </Button>
+      </div>
     </Apresentacao>
   )
   return (
@@ -140,9 +181,7 @@ export function InicioSemConta() {
             ? "Seus registros ficam salvos na conta e abrem em outro celular. Na primeira vez, a conta é criada na hora."
             : "Explore uma safra de milho pronta ou registre sua lavoura em um perfil separado."}
         </p>
-        <BotaoGoogle />
-        {criar}
-        {entrar}
+        {acesso}
         <Ou />
         {exemplo}
         {registros}
@@ -224,6 +263,7 @@ function AcessoEmail({ criar = false, conta }: { criar?: boolean; conta?: string
           : acao === "resend" ? "Informe o e-mail e a senha do cadastro para pedir outro link." : undefined
     }>
       <form method="post" onSubmit={(e) => void enviar(e)} className="grid min-w-0 gap-4" aria-busy={ocupado}>
+        {!conta && <AvisoDaSimulacao />}
         {aviso && <p role="status" className="rounded-xl bg-secondary p-3 text-secondary-foreground">{aviso}</p>}
         <Field>
           <FieldLabel htmlFor="email">E-mail</FieldLabel>
@@ -255,7 +295,7 @@ function AcessoEmail({ criar = false, conta }: { criar?: boolean; conta?: string
           {!conta && entrar && <Button type="button" variant="link" className="px-0" disabled={ocupado} onClick={() => trocar("signup")}>Criar conta</Button>}
           {!entrar && <Button type="button" variant="link" className="px-0" disabled={ocupado} onClick={() => trocar("password")}>Entrar com e-mail</Button>}
         </div>
-        <Button type="button" variant="outline" onClick={() => navegar("/", true)} disabled={ocupado}>
+        <Button type="button" variant="outline" onClick={() => navegar(conta ? INICIO_APP : "/", true)} disabled={ocupado}>
           {conta ? "Voltar para o app" : "Voltar ao início"}
         </Button>
       </form>
@@ -270,7 +310,7 @@ export function Entrar() {
   return (
     <Moldura titulo="Entrar de novo" texto={`Escolha ${usuario?.email ?? "sua conta"} para enviar os registros guardados neste aparelho.`}>
       <BotaoGoogle />
-      <Link para="/" className="mt-3 inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4">
+      <Link para={INICIO_APP} className="mt-3 inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4">
         Voltar para o app
       </Link>
     </Moldura>
@@ -283,11 +323,16 @@ function Aceite({ aceito, mudar, erro }: { aceito: boolean; mudar: (aceito: bool
       <div className="flex items-start gap-3">
         <Checkbox id="aceito" className="mt-0.5" checked={aceito} onCheckedChange={mudar} aria-invalid={erro ? true : undefined} />
         <label htmlFor="aceito" className="leading-snug">
-          Li e aceito como meus dados são usados.{" "}
-          {/* No Android não existe outra aba: a política abre no app e volta para cá. */}
-          <a href={enderecoDe("/privacidade")} target={ANDROID ? undefined : "_blank"} className="font-semibold text-primary underline underline-offset-4">
-            Ler a política de privacidade
-          </a>
+          Li e aceito como meus dados são usados. Concordo com os termos de uso.{" "}
+          <span className="block">
+            <a href={enderecoDe("/termos")} target={ANDROID ? undefined : "_blank"} className="mr-3 inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4">
+              Termos de uso
+            </a>{" "}
+            {/* No Android não existe outra aba: a política abre no app e volta para cá. */}
+            <a href={enderecoDe("/privacidade")} target={ANDROID ? undefined : "_blank"} className="mr-3 inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4">
+              Ler a política de privacidade
+            </a>
+          </span>
         </label>
       </div>
       {erro && <FieldError>{erro}</FieldError>}

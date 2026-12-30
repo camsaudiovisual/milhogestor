@@ -1,507 +1,337 @@
 .mostruario {
-  --duracao-cena: 5s;
-  isolation: isolate;
   --reproducao: paused;
-  --cor-fundo: #083f2c;
-  color: #fcfaeb;
-  background: var(--cor-fundo);
-  padding: clamp(2.5rem, 4.5vw, 4rem) max(5%, (100% - 70rem) / 2);
+  --espaco-demo: clamp(28px, 6.25vw, 104px);
+  --texto-demo: #425b4e;
+  position: relative;
+  height: 345svh;
+  color: var(--titulo);
+  background: #f4f6ec;
+  border-radius: var(--raio-site) var(--raio-site) 0 0;
+  margin-top: calc(-1 * var(--raio-site));
+}
+.dark .mostruario {
+  --texto-demo: #d2e6d8;
+  background: var(--papel);
+}
+.sol .mostruario { --texto-demo: #111; }
+.mostruario[data-rodando="true"] { --reproducao: running; }
+.demo-pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
-  gap: clamp(2.25rem, 5vw, 5rem);
-  border-radius: 0 0 clamp(1.75rem, 4.5vw, 5rem) clamp(1.75rem, 4.5vw, 5rem);
-  overflow: clip;
-  overflow-wrap: anywhere;
 }
-
-.dark .mostruario {
-  --cor-fundo: #062f21;
+.palco-safra {
+  width: var(--largura-site);
+  display: grid;
+  margin-inline: auto;
+  grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
+  gap: var(--espaco-demo);
+  align-items: center;
 }
-.mostruario[data-rodando="true"] {
-  --reproducao: running;
+.roteiro { min-width: 0; max-width: 620px; }
+.nome-fazenda {
+  font-size: clamp(14px, 1.1vw, 18px);
+  font-weight: 560;
+  letter-spacing: -.025em;
+  margin-bottom: clamp(18px, 4svh, 54px);
 }
-
-.mostruario h2 {
-  font-size: clamp(2.5rem, 4.95vw, 4.8rem);
+.nome-fazenda span { margin-inline: 8px; opacity: .86; }
+.legendas-safra { display: grid; }
+.legenda-cena {
+  grid-area: 1 / 1;
+  align-self: start;
+  min-width: 0;
 }
-.mostruario h2 em {
+.legenda-cena[aria-hidden="true"] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.legenda-cena h2 {
+  font-size: clamp(40px, min(4.75vw, 9.5svh), 78px);
+  line-height: 1;
+  font-weight: 540;
+  letter-spacing: -.064em;
+}
+.legenda-cena em {
   display: block;
-  color: #ffd25b;
+  color: var(--primary);
+  letter-spacing: -.042em;
+}
+.dark .legenda-cena em { color: var(--milho); }
+.legenda-cena p {
+  color: var(--texto-demo);
+  font-size: clamp(17px, 1.4vw, 22px);
+  letter-spacing: -.02em;
+  line-height: 1.53;
+  max-width: 27em;
+  margin-top: clamp(18px, 2.7svh, 32px);
+  text-wrap: pretty;
 }
 
 .escolha-tela {
-  margin: clamp(1rem, 3vw, 2.35rem) 0 1rem;
+  display: grid;
+  grid-template-columns: .92fr .98fr 1.1fr;
+  gap: 14px;
+  margin-block: clamp(24px, 5.4svh, 76px) clamp(18px, 3.8svh, 40px);
 }
 .escolha-tela button {
+  display: flex;
+  align-items: baseline;
   position: relative;
-  text-align: left;
-  display: grid;
-  align-items: center;
-  width: 100%;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 1rem;
-  row-gap: 0.2rem;
-  padding-block: 1rem;
-  min-height: 44px;
-  border-bottom: 1px solid #fff4;
-  color: #d0e4d7;
-  font-size: 1rem;
-  line-height: 1.35;
+  min-height: 46px;
+  min-width: 0;
+  padding: 6px 0 14px;
+  gap: clamp(6px, .7vw, 10px);
+  border-bottom: 2px solid color-mix(in srgb, currentColor 24%, transparent);
+  font-size: clamp(16px, 1.4vw, 22px);
+  font-weight: 510;
+  letter-spacing: -.03em;
 }
-.escolha-tela strong {
-  font-size: 1.35rem;
-  font-weight: 590;
-  letter-spacing: -0.025em;
-}
-.escolha-tela button span:first-child {
+.escolha-tela button span {
+  font-size: max(12px, .59em);
   font-variant-numeric: tabular-nums;
-  font-weight: 550;
 }
-.escolha-tela button span:last-of-type {
-  grid-column: 2;
-  text-wrap: pretty;
+.escolha-tela button:has(~ [aria-pressed="true"]) { border-bottom-color: currentColor; }
+.escolha-tela button[aria-pressed="true"], .acoes-demo button:is(:hover, :focus-visible), .escolha-tela button:is(:hover, :focus-visible) {
+  color: var(--primary);
 }
-.escolha-tela button[aria-pressed="true"],
-.escolha-tela button:hover {
-  color: white;
-}
-.escolha-tela button[aria-pressed="true"] {
-  border-bottom-color: #e5b44177;
-}
-.escolha-tela button[aria-pressed="true"] :is(strong, span:first-child) {
-  color: #ffd25b;
-}
+.mostruario :is(a, button):focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
+.dark .escolha-tela button[aria-pressed="true"] { color: var(--milho); }
+.escolha-tela button[aria-pressed="true"] { font-weight: 680; }
 .escolha-tela i {
   position: absolute;
-  height: 3px;
   inset: auto 0 -2px;
-  background: #ffd25b;
-  border-radius: 2px;
+  height: 3px;
+  background: currentColor;
   transform-origin: left;
+  transform: scaleX(var(--fracao, 0));
 }
-.mostruario button:focus-visible {
-  outline-color: var(--milho);
-}
-.controle-demo {
+.acoes-demo, .controle-demo {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem 1.4rem;
+  gap: 6px clamp(14px, 1.6vw, 26px);
 }
-.controle-demo button {
-  font-weight: 600;
-}
-.controle-demo button:first-child:not(.proxima-tela) {
-  padding: 0.5rem 1.2rem;
-  border-radius: 2rem;
-  border: 1px solid #fff8;
-  min-width: min(100%, 9rem);
-}
-.controle-demo button svg {
-  flex: none;
-}
-
-.mostruario figure {
-  width: min(100%, 36rem);
-  justify-self: center;
-  position: relative;
-}
-.mostruario figcaption {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 0.625rem;
-  margin-top: 0.45rem;
-  color: #d4e4db;
-  font-size: 0.9375rem;
-  line-height: 1.25;
-}
-.mostruario figcaption button {
+.acoes-demo button {
   display: inline-flex;
+  min-height: 46px;
+  gap: 8px;
   align-items: center;
-  justify-content: flex-end;
-  gap: 0.45rem;
-  min-height: 44px;
-  font-weight: 600;
-  color: white;
-  text-underline-offset: 0.2em;
+  justify-content: center;
+  font-size: clamp(14px, 1.07vw, 17px);
+  letter-spacing: -.02em;
+  font-weight: 575;
 }
-.mostruario figcaption button:hover {
-  text-decoration: underline;
+.controle-demo button:first-child {
+  border-radius: 99px;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  min-width: 8rem;
+  padding: 0 18px;
 }
-.etapa-resumo {
-  display: none;
+.pular-simulador {
+  font-size: clamp(14px, 1.07vw, 17px);
+  font-weight: 550;
+  margin-top: clamp(8px, 2svh, 26px);
 }
 
-/* Só o enquadramento externo varia. A foto, o vidro e a câmera compartilham a mesma escala. */
-.campo-demo {
+.dispositivo-safra {
   position: relative;
-  aspect-ratio: 0.89;
-  overflow: clip;
-  border-radius: clamp(1.4rem, 3vw, 2.6rem);
-  background: #032c1f;
-  box-shadow: 0 24px 48px -28px #001a14a6;
+  min-width: 0;
+  height: min(74vw, 80svh);
+}
+.quadro-safra {
+  position: relative;
   isolation: isolate;
-}
-.fotografia {
-  position: absolute;
+  container-type: size;
   width: 100%;
-  aspect-ratio: 1122 / 1402;
-  left: 0;
-  top: -1.5%;
-  background: url("/fotos/celular-no-campo.webp") center / cover no-repeat;
-}
-/* O vidro vai de (366, 82) a (858, 1122) na imagem de 1122 × 1402 px. */
-.celular {
-  position: absolute;
-  left: 32.56%;
-  top: 5.85%;
-  width: 43.9%;
-  height: 74.24%;
-  border-radius: 13.4% / 6.3%;
+  height: 100%;
+  display: grid;
+  place-items: center;
   overflow: clip;
-  color: #111;
+  border-radius: var(--raio-site);
+  background: var(--mata);
 }
-/* Igualar o branco da foto ao fundo do app sem cobrir a lente nem o reflexo do vidro. */
-.celular::before {
+.quadro-safra::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(#f4f7f3 95%, #ebeeeb);
-  mix-blend-mode: multiply;
+  background: radial-gradient(ellipse 86% 67% at 50% 105%, #e0af33, #80a345 37%, transparent 90%);
 }
-.estado-aparelho {
-  display: block;
-  width: 100%;
+.cenario-safra {
+  position: absolute;
+  inset: -22%;
+  background: repeating-radial-gradient(ellipse at 50% 110%, transparent 0 19px, #d7ee7429 20px 20.55px, transparent 21px 27px);
 }
-.celular::after {
+.celular {
+  position: relative;
+  width: min(69cqw, 42cqh);
+}
+.cena { position: absolute; inset: 0; }
+.cena .captura:not(:first-child), .toque-demo, .foco-saca, .foco-diesel { opacity: 0; }
+.toque-demo {
+  position: absolute;
+  width: 11%;
+  aspect-ratio: 1;
+  background: #ffc928aa;
+  border-radius: 50%;
+  border: 2px solid var(--mata);
+  left: 72.5%;
+  top: 63.7%;
+}
+.toque-demo[data-alvo="despesa"] { left: 44%; top: 91.5%; }
+.toque-demo::after {
   content: "";
   position: absolute;
-  inset: auto 34% 1.17%;
-  height: 0.55%;
-  background: #111;
-  border-radius: 100px;
+  inset: -12%;
+  border: 2px solid var(--milho);
+  border-radius: 50%;
 }
-.cena {
+
+/* A ampliação usa os mesmos pixels da linha de combustível e do custo no painel de 390 × 760. */
+.foco-diesel, .foco-saca {
   position: absolute;
-  inset: 6.02% 0 2.9%;
-  background: #f3f6f2;
-  overflow: clip;
+  left: 50%;
+  pointer-events: none;
+  border-radius: 9px;
+  box-shadow: 0 0 0 1.5px var(--milho), 0 9px 18px -5px #02221470;
 }
-.cena img {
-  display: block;
-  width: 100%;
-  height: 100%;
+.foco-diesel {
+  top: 45.1%;
+  width: 83.7%;
+  aspect-ratio: 348/59;
+  background-size: 112.069% 1288.136%;
+  background-position: 50% 42.66%;
+}
+.foco-saca {
+  top: 39.5%;
+  width: 86.2%;
+  aspect-ratio: 358/41;
+  background-size: 108.94% 1853.659%;
+  background-position: 50% 35.605%;
 }
 
 /* A ampliação preserva a cena e seu relógio. */
-.mostruario [data-ampliada="true"] {
-  .fotografia {
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    background-image: none;
-  }
-  .celular {
-    inset: 0;
-    margin: auto;
-    width: auto;
-    height: 100%;
-    aspect-ratio: 390 / 760;
-    border-radius: 0;
-  }
-  .cena {
-    inset: 0;
-  }
-  .estado-aparelho, .celular::before, .celular::after {
-    display: none;
-  }
+[data-ampliada="true"] .celular {
+  width: min(98cqw, 50cqh);
+  transform: none !important;
 }
-
-.cena .feita, .toque, .barras, .lancamento, .circulo-custo {
-  position: absolute;
-  display: none;
-}
-
-@container app (width < 53rem) {
-  .mostruario {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    gap: 1.25rem;
-    padding-block: min(7vw, 2.5rem) 1.5rem;
-  }
-  .mostruario h2 {
-    font-size: clamp(2rem, 7.8vw, 3.25rem);
-    text-align: center;
-  }
-  .mostruario figure {
-    width: min(100%, 28rem);
-  }
-  .roteiro { width: min(100%, 30rem) }
-  .escolha-tela {
-    display: grid;
-    align-items: stretch;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin: min(0.75rem, 12px) 0;
-  }
-  .escolha-tela button {
-    display: block;
-    padding-block: 0.6rem;
-    text-align: center;
-  }
-  .escolha-tela strong { font-size: 1.05rem }
-  .escolha-tela button span { display: none }
-  .etapa-resumo {
-    display: grid;
-    margin-bottom: min(0.625rem, 10px);
-    color: #e6f1e8;
-    font-size: 0.9375rem;
-    line-height: 1.35;
-    text-align: center;
-    text-wrap: balance;
-  }
-  .controle-demo {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: min(100%, 18.5rem);
-    margin-inline: auto;
-    gap: min(1rem, 4vw);
-  }
-  .controle-demo button:first-child:not(.proxima-tela) {
-    min-width: 0;
-    padding-inline: 0.38rem;
-  }
-  .controle-demo .proxima-tela:only-child { grid-column: 1 / -1 }
-}
-.etapa-resumo span {
-  grid-area: 1 / 1;
-}
-.etapa-resumo [aria-hidden="true"] {
-  visibility: hidden;
-}
-@container app (width < 35rem) {
-  .campo-demo { aspect-ratio: 0.72 }
-  .fotografia {
-    width: 124%;
-    left: -17%;
-  }
-  .mostruario figcaption {
-    font-size: 0.875rem;
-  }
-}
-@container app (width < 24rem) {
-  .escolha-tela strong, .controle-demo { font-size: 0.9375rem }
-  .nome-fazenda { display: none }
-}
-@container app (width < 19.5rem) {
-  .mostruario { gap: 12px }
-  .mostruario h2 { font-size: 1.4rem }
-  .escolha-tela {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-block: 0.4rem;
-  }
-  .escolha-tela button { padding-block: 0.2rem }
-  .escolha-tela button:last-child { grid-column: 1 / -1 }
-  .etapa-resumo { display: none }
-  .controle-demo {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.3rem;
-  }
-  .controle-demo button:first-child:not(.proxima-tela) {
-    width: 48px;
-    height: 48px;
-    padding: 0;
-  }
-  .controle-demo button > span { display: none }
-}
-@media (max-height: 760px) {
-  @container app (width < 35rem) {
-    .mostruario { gap: 12px; padding-block: 1.25rem }
-    .mostruario figure { width: min(100%, clamp(258px, 53svh, 370px)) }
-    .mostruario h2 { font-size: clamp(1.375rem, 7.5vw, 1.75rem) }
-    .mostruario h2 em { display: inline }
-    .escolha-tela { margin-block: 0.5rem }
-    .etapa-resumo { margin-bottom: 0.45rem }
-  }
-}
-@media (max-height: 680px) {
-  @container app (width < 35rem) {
-    .campo-demo { aspect-ratio: 0.87 }
-    .fotografia { width: 102%; left: -3% }
-  }
-}
-@media (max-height: 780px) {
-  @container app (width >= 35rem) {
-    .mostruario {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      column-gap: clamp(1.25rem, 4vw, 4rem);
-      padding-block: min(4svh, 3rem);
-    }
-    .mostruario figure { width: min(100%, 60svh) }
-    .mostruario h2 { font-size: clamp(1.8rem, min(5vw, 9svh), 3.9rem) }
-  }
-}
-@media (max-height: 580px) {
-  @container app (width >= 35rem) {
-    .mostruario {
-      padding: 0.8rem max(3%, (100% - 61rem) / 2);
-      column-gap: 1rem;
-    }
-    .mostruario h2 {
-      font-size: clamp(1.85rem, min(5.2vw, 10.5svh), 3rem);
-      text-align: center;
-    }
-    .escolha-tela {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      margin: 0.75rem 0;
-    }
-    .escolha-tela button {
-      display: block;
-      text-align: center;
-      padding: 0.25rem 0;
-    }
-    .escolha-tela strong { font-size: min(1rem, 2.5vw) }
-    .escolha-tela button span { display: none }
-    .etapa-resumo {
-      display: grid;
-      text-wrap: balance;
-      font-size: 0.94rem;
-      text-align: center;
-      line-height: 1.35;
-      margin-bottom: 0.75rem;
-    }
-    .controle-demo {
-      display: grid;
-      width: min(100%, 18rem);
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      margin-inline: auto;
-      gap: 0.8rem;
-      font-size: 0.9375rem;
-    }
-    .controle-demo button:first-child:not(.proxima-tela) {
-      min-width: 0;
-      padding-inline: 0.35rem;
-    }
-    .controle-demo .proxima-tela:only-child { grid-column: 1 / -1 }
-    .mostruario figure { width: min(100%, calc(100svh - 72px), 420px) }
-    .campo-demo { aspect-ratio: 1 }
-    .fotografia { top: -4% }
-    .mostruario figcaption {
-      font-size: 0.8125rem;
-      margin-top: 0;
-    }
-    .nome-fazenda { display: none }
-  }
-}
+[data-ampliada="true"] :is(.estado-aparelho, .foco-diesel, .foco-saca) { display: none; }
+[data-ampliada="true"] :is(.moldura-app, .vidro-app) { display: contents; }
+[data-ampliada="true"] :is(.moldura-app, .vidro-app)::before,
+[data-ampliada="true"] :is(.moldura-app, .vidro-app)::after { display: none; }
+[data-ampliada="true"] .visor-app { position: relative; top: 0; border-radius: 9px; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .mostruario[data-entrada-rolando] figure {
-    translate: 0 calc(1.5rem * var(--chegada));
+  .mostruario:is([data-rodando="true"], [data-modo="rolagem"]) .legenda-cena[aria-hidden="false"] {
+    transition: opacity 230ms var(--curva-site);
   }
-  .mostruario[data-entrada-rolando] .campo-demo {
-    clip-path: inset(0 calc(4% * var(--chegada)) 0 round 1.6rem);
-  }
-  .mostruario h2 {
-    translate: 0 calc(0.75rem * var(--chegada, 0));
-  }
-
   /* Uma única duração coordena o progresso e a cena. Pausar conserva o quadro, inclusive fora da janela. */
-  .escolha-tela i {
-    animation: tempo-de-tela var(--duracao-cena) linear both var(--reproducao);
+  .mostruario:not([data-modo="rolagem"]) .escolha-tela i {
+    animation: progresso-cena var(--duracao-cena) linear var(--inicio-cena, 0ms) both;
+    animation-play-state: var(--reproducao);
   }
-  .cena {
-    animation: trocar-cena 340ms var(--entrada) var(--reproducao);
-  }
-  .cena .feita {
-    display: block;
-    inset: 0;
-    animation: tirar-pendencia var(--duracao-cena) both var(--reproducao);
-  }
-  .toque {
-    display: block;
-    width: 9%;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: #ffffff66;
-    border: 2px solid white;
-    box-shadow: 0 0 0 4px #075b254d, 0 3px 10px #073e2970;
-    left: 58%;
-    top: 63%;
-    animation: tocar-na-tela var(--duracao-cena) both var(--reproducao);
-  }
-  .lancamento {
-    display: block;
-    inset: 0;
-    animation: salvar-despesa var(--duracao-cena) both var(--reproducao);
-  }
-  .digitar {
-    position: absolute;
-    top: 30.6%;
-    height: 3.2%;
-    width: 12.4%;
-    left: 20.5%;
-    background: white;
-    border-left: 1px solid #143e28;
-    animation: digitar-valor var(--duracao-cena) steps(5) both var(--reproducao);
-  }
-  .lancamento .toque {
-    left: 71%;
-    top: 92.5%;
-  }
-  .barras {
-    display: grid;
-    inset: 29.25% 7.95% 30.5%;
-    grid-template-rows: repeat(6, 5.25%);
-    align-content: space-between;
-  }
-  .barras i {
-    background: #e9edea;
-    transform-origin: right;
-    border-radius: 1em;
-    animation: comparar-gastos var(--duracao-cena) both var(--reproducao);
-  }
-  .circulo-custo {
-    display: block;
-    width: 25%;
-    left: 63.35%;
-    top: 34.35%;
-    animation: marcar-custo var(--duracao-cena) both var(--reproducao);
+  .mostruario:not([data-modo="rolagem"]) .toque-demo::after {
+    animation: pulso-toque 760ms ease-out infinite;
+    animation-play-state: var(--reproducao);
   }
 }
-@keyframes tempo-de-tela {
-  from { transform: scaleX(0) }
-  to { transform: scaleX(1) }
+@keyframes progresso-cena {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
-@keyframes trocar-cena {
-  from { opacity: 0.85 }
+@keyframes pulso-toque {
+  from { opacity: .8; transform: scale(.8); }
+  to { opacity: 0; transform: scale(1.45); }
 }
-@keyframes tocar-na-tela {
-  0%, 21% { opacity: 0; transform: translate(54%, 84%) scale(1.35) }
-  31% { opacity: 1; transform: none }
-  36% { opacity: 1; transform: scale(0.76) }
-  44%, 100% { opacity: 0; transform: scale(1.45) }
+@media (max-width: 1120px), (max-height: 690px) {
+  .mostruario { --espaco-demo: 3.8vw; }
+  .escolha-tela { margin-block: 20px 14px; gap: 9px; }
+  .legenda-cena p { margin-top: 14px; font-size: 17px; }
+  .acoes-demo, .controle-demo { column-gap: 13px; }
+  .nome-fazenda { margin-bottom: 20px; }
+  .controle-demo button:first-child { min-width: 0; padding: 0 14px; }
 }
-@keyframes tirar-pendencia {
-  0%, 38% { opacity: 0 }
-  45%, 100% { opacity: 1 }
+@media (max-width: 945px) {
+  .escolha-tela button { gap: 4px; }
+  .acoes-demo, .controle-demo { column-gap: 9px; }
+  .acoes-demo button { font-size: 14px; gap: 5px; }
+  .controle-demo button:first-child { padding-inline: 12px; }
+  .controle-demo .proxima-tela { text-decoration: underline; text-underline-offset: 3px; }
+  .controle-demo .proxima-tela svg { display: none; }
 }
-@keyframes digitar-valor {
-  0%, 7% { transform: translateX(0) }
-  29%, 32% { transform: translateX(100%); opacity: 1 }
-  33%, 100% { transform: translateX(100%); opacity: 0 }
+@media (max-width: 700px) and (min-height: 521px) {
+  .mostruario { height: 310svh; }
+  .demo-pin { padding: 14px var(--recuo); }
+  .palco-safra {
+    width: min(100%, 490px);
+    height: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: clamp(14px, 3.1svh, 32px);
+  }
+  .dispositivo-safra { grid-row: 1; height: min(100%, 590px); }
+  .roteiro { text-align: center; }
+  .legenda-cena h2 {
+    font-size: clamp(27px, 7.75vw, 44px);
+    line-height: 1.04;
+  }
+  .legenda-cena em { display: inline; }
+  .legenda-cena p {
+    max-width: 27em;
+    font-size: clamp(15px, 4vw, 18px);
+    line-height: 1.36;
+    margin: 12px auto 0;
+  }
+  .escolha-tela button, .acoes-demo, .controle-demo { justify-content: center; }
+  .nome-fazenda { margin-bottom: 12px; }
+  .escolha-tela { margin-block: 14px; }
+  .pular-simulador { margin-top: 3px; }
+  .acoes-demo, .controle-demo { column-gap: 14px; }
 }
-@keyframes salvar-despesa {
-  0%, 40% { transform: none; opacity: 1 }
-  50%, 100% { transform: translateY(10%); opacity: 0 }
+@media (max-width: 375px), (max-width: 815px) and (min-width: 701px) {
+  .escolha-tela button { font-size: 14px; }
+  .escolha-tela button span { display: none; }
+  .acoes-demo, .controle-demo { column-gap: 10px; }
+  .acoes-demo button { font-size: 13px; }
+  .controle-demo button:first-child { padding-inline: 10px; }
+  .controle-demo button:first-child svg { display: none; }
 }
-@keyframes comparar-gastos {
-  0%, 46% { transform: scaleX(1) }
-  69%, 100% { transform: scaleX(0) }
+@media (max-width: 700px) and (max-height: 730px) {
+  .nome-fazenda { display: none; }
+  .legenda-cena p { font-size: 15px; margin-top: 8px; }
+  .escolha-tela { margin-block: 8px 12px; }
+  .palco-safra { gap: 14px; }
 }
-@keyframes marcar-custo {
-  0%, 22% { stroke-dasharray: 1; stroke-dashoffset: 1 }
-  39%, 100% { stroke-dasharray: 1; stroke-dashoffset: 0 }
+@media (max-height: 550px) and (min-width: 570px) {
+  .palco-safra {
+    width: min(94%, 1060px);
+    grid-template-columns: minmax(0, 1.16fr) minmax(0, .84fr);
+    grid-template-rows: auto;
+    gap: 3.5vw;
+    height: auto;
+  }
+  .dispositivo-safra { grid-row: 1; grid-column: 2; height: 91svh; }
+  .nome-fazenda { display: none; }
+  .legenda-cena h2 { font-size: clamp(25px, 4.2vw, 44px); }
+  .legenda-cena em { display: inline; }
+  .legenda-cena p { font-size: clamp(14px, 1.85vw, 17px); line-height: 1.34; margin-top: 10px; }
+  .escolha-tela { margin-block: 12px; }
+  .pular-simulador { margin-top: 6px; }
+}
+@media (prefers-reduced-motion: reduce), (max-height: 360px), (max-height: 520px) and (max-width: 569px) {
+  .mostruario { height: auto; }
+  .demo-pin { position: relative; height: auto; padding-block: calc(var(--altura-barra) + env(safe-area-inset-top) + 24px) 36px; }
+  .palco-safra { height: auto; grid-template-rows: auto; }
+  .dispositivo-safra { height: clamp(340px, 58vw, 650px); }
+  .escolha-tela button[aria-pressed="true"] { border-bottom-color: currentColor; }
+}
+@media (max-height: 520px) and (max-width: 569px) {
+  .palco-safra { grid-template-columns: 1fr; }
+  .dispositivo-safra { grid-row: 1; }
+  .legenda-cena h2 { font-size: clamp(24px, 7.7vw, 40px); }
+  .legenda-cena em { display: inline; }
 }

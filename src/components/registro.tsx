@@ -56,7 +56,7 @@ export function NaoEncontrado({ voltarPara }: { voltarPara: string }) {
   )
 }
 
-type Props<T extends Gravavel> = Pick<PropsDoFormulario, "campos" | "aoMudar" | "contas" | "icones" | "topo" | "children"> & {
+type Props<T extends Gravavel> = Pick<PropsDoFormulario, "campos" | "aoMudar" | "confirmarAntesDeSalvar" | "contas" | "icones" | "topo" | "children"> & {
   tabela: T
   /** Sem id, o formulário cria um registro novo. */
   id?: string

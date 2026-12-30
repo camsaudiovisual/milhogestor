@@ -10,6 +10,7 @@ lerna-debug.log*
 node_modules
 __pycache__/
 dist
+dist-site/
 dist-local
 dist-android/
 dist-demonstracao/
@@ -19,6 +20,7 @@ android/build/
 *.p12
 *.jks
 *.apk
+*.aab
 *.idsig
 *.pem
 keystore.properties

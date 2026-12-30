@@ -44,13 +44,13 @@ function semInternet(base: string): Plugin {
 }
 
 /** Só o próprio app roda código, e ele só conversa com o servidor da conta, com os dois endereços de onde lê o preço do milho e com os dois da previsão do tempo. */
-function politicaDeSeguranca(servidor = ""): Plugin {
+function politicaDeSeguranca(servidor = "", comercial = false): Plugin {
   const politica = [
     "default-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self' data:",
-    `connect-src 'self' https://www.cepea.org.br https://raw.githubusercontent.com/camsaudiovisual/milhogestor/precos/milho-por-estado.json https://api.open-meteo.com/v1/forecast https://geocoding-api.open-meteo.com/v1/search ${servidor}`,
+    comercial ? `connect-src 'self' ${servidor}` : `connect-src 'self' https://www.cepea.org.br https://raw.githubusercontent.com/camsaudiovisual/milhogestor/precos/milho-por-estado.json https://api.open-meteo.com/v1/forecast https://geocoding-api.open-meteo.com/v1/search ${servidor}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
@@ -72,11 +72,26 @@ const esperarTema: Plugin = {
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }) => {
   const android = mode === "android"
+  if (readdirSync(resolve(raiz, "public"), { recursive: true }).some((nome) => /\.(apk|aab)$/i.test(String(nome))))
+    throw new Error("Guarde os instaladores Android fora da pasta pública.")
   const base = mode === "demonstracao" ? "/milhogestor/" : "/"
   // O pacote pronto ignora o .env.local, para nada deste computador ir junto. Quem publica informa os valores no ambiente.
   const pasta = command === "build" ? false : raiz
   const env = loadEnv(mode, pasta)
   const nuvem = env.VITE_LOGIN_GOOGLE === "sim"
+  const comercial = env.VITE_COMERCIAL === "sim" || (android && env.VITE_PLAY === "sim")
+  if (env.VITE_WHATSAPP && !/^55[1-9]\d{9,10}$/.test(env.VITE_WHATSAPP)) throw new Error("Use WhatsApp com 55, DDD e número, só dígitos.")
+  if (!android && env.VITE_VENDAS_ATIVAS === "sim") {
+    if (!comercial || !/^\d{3,6}$/.test(env.VITE_PRECO_PRODUTOR_CENTAVOS) || Number(env.VITE_PRECO_PRODUTOR_CENTAVOS) < 100)
+      throw new Error("Use VITE_COMERCIAL=sim e informe o preço em centavos inteiros.")
+    if (mode !== "teste" && (mode === "demonstracao" || !nuvem || !env.VITE_IDENTIFICACAO?.trim() || !env.VITE_SUPORTE))
+      throw new Error("Vendas exigem site próprio na raiz, conta, identificação comercial e suporte.")
+  }
+  if (comercial && mode !== "teste") {
+    for (const chave of ["VITE_SUPORTE", "VITE_CONTATO_PRIVACIDADE"]) {
+      if (env[chave] && (!/^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(env[chave]) || /@example\.(com|org|net)$|\.(invalid|test)$/i.test(env[chave]))) throw new Error("Confira o e-mail em " + chave)
+    }
+  }
   if (env.VITE_LOGIN_EMAIL === "sim" && !nuvem && mode !== "teste")
     throw new Error("Ative o servidor de contas com VITE_LOGIN_GOOGLE=sim antes de oferecer e-mail e senha.")
   const faltando = ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY", "VITE_RESPONSAVEL", "VITE_CONTATO_PRIVACIDADE"].filter((v) => !env[v])
@@ -84,7 +99,7 @@ export default defineConfig(({ command, mode }) => {
   return {
     base,
     envDir: pasta,
-    plugins: [react(), tailwindcss(), esperarTema, !android && semInternet(base), politicaDeSeguranca(nuvem ? origemDoServidor(env.VITE_SUPABASE_URL) : "")],
+    plugins: [react(), tailwindcss(), esperarTema, !android && semInternet(base), politicaDeSeguranca(nuvem ? origemDoServidor(env.VITE_SUPABASE_URL) : "", comercial)],
     resolve: { alias: { "@": resolve(raiz, "./src") } },
     build: {
       chunkSizeWarningLimit: 900,

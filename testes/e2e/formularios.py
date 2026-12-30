@@ -37,7 +37,7 @@ def TST_E2E_30(p):
     cadastrar(p)
     apagar = []
     for tabela, rota, primeiro, valores, corrigido, novo in CADASTROS:
-        ir(p, "/")
+        ir(p, "/painel")
         ir(p, rota)
         if primeiro:
             for obrigatorio in p.locator("form input[aria-required=true]").all():
@@ -48,7 +48,7 @@ def TST_E2E_30(p):
         assert not p.falhas, (tabela, p.falhas)
         linha = linhas(p, tabela)[0]
         aberto = endereco(tabela, linha)
-        ir(p, "/")
+        ir(p, "/painel")
         ir(p, aberto)
         for nome, valor in valores.items():
             assert campo(p, nome).input_value() == valor, (tabela, nome, campo(p, nome).input_value())
@@ -63,13 +63,13 @@ def TST_E2E_30(p):
     ir(p, "/safras/nova")
     assert "já está cadastrada" in recusado(p, "epoca", epoca="verao", ano_agricola="2025/2026")
     for tabela, aberto in reversed(apagar):
-        ir(p, "/")
+        ir(p, "/painel")
         ir(p, aberto)
         p.get_by_role("button", name=re.compile("^Apagar ")).click()
         tocar(p, "Apagar")
         # Uma confirmação da exclusão anterior pode ainda estar na tela.
         # Este registro só terminou de ser apagado quando o próprio formulário fechou.
-        p.wait_for_url("**/fazendas" if tabela == "talhoes" else p.base + "/")
+        p.wait_for_url("**/fazendas" if tabela == "talhoes" else p.base + "/painel")
         expect(p.get_by_role("alertdialog")).to_have_count(0)
         ver(p, "Registro apagado")
         enviado(p)

@@ -25,6 +25,7 @@ jobs:
           persist-credentials: false
       - name: Verificar página e banco
         env:
+          DEMO_URL: https://milhogestor.pages.dev/
           SITE_URL: ${{ vars.SITE_URL }}
           API_URL: ${{ vars.VITE_SUPABASE_URL }}
         run: python3 -B .github/monitorar.py

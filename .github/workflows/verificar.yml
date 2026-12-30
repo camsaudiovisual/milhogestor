@@ -25,3 +25,5 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: python3 -B testes/operacao_test.py
+      - name: Ensaiar restauração com dados e chaves descartáveis
+        run: python3 -B testes/recuperacao_comercial.py

@@ -1,12 +1,9 @@
 """Site de demonstração, sem conta, na subpasta do GitHub Pages. Rode npm run demonstracao antes de executar este arquivo."""
-from datetime import date, timedelta
-
-from android import guardados, trocar
-from base import CEPEA, CONAB, MUNICIPIOS, RAIZ, TEMPO, campo, executar, expect, ir, salvar, tocar, ver
+from base import CEPEA, CONAB, MUNICIPIOS, RAIZ, TEMPO, executar, expect, tocar, ver
 
 
 def TST_E2E_96(p):
-    """Abre na subpasta, funciona sem internet, guarda os registros no navegador e não chama nenhum servidor de contas."""
+    """Abre na subpasta, mantém a consulta sem internet, sem criar perfil ou chamar o servidor de contas."""
     consultadas = []
     p.on("request", lambda r: consultadas.append(r.url))
     p.goto("/milhogestor/")
@@ -14,71 +11,31 @@ def TST_E2E_96(p):
     p.evaluate("navigator.serviceWorker.ready.then(() => 1)")
     tocar(p, "Explorar fazenda de exemplo")
     ver(p, "Fazenda Santa Rita")
-    p.locator('a[href="/milhogestor/mais"]').click()
-    p.wait_for_url("**/milhogestor/mais")
-    tocar(p, "Trocar de perfil")
-    tocar(p, "Meus registros")
-    p.reload()
-    ver(p, "Cadastre a fazenda")
+    p.wait_for_url("**/milhogestor/painel?demo=1")
     p.context.set_offline(True)
-    ir(p, "/fazendas/nova")
     p.reload()
-    salvar(p, nome="Do navegador", municipio="Ipu", uf="CE", area_total_ha=50)
-    p.reload()
-    ver(p, "Do navegador")
-    assert not guardados(p)["fila"]
-    ir(p, "/envio")
-    ver(p, "Limpar os dados dele apaga tudo.")
+    ver(p, "Fazenda Santa Rita")
+    p.get_by_role("link", name="Fazendas", exact=True).click()
+    p.wait_for_url("**/milhogestor/fazendas?demo=1")
+    ver(p, "Baixada")
+    expect(p.get_by_role("link", name="Nova fazenda")).to_have_count(0)
+    p.get_by_role("link", name="Mais", exact=True).click()
+    p.wait_for_url("**/milhogestor/mais?demo=1")
+    expect(p.get_by_role("button", name="Trocar de perfil")).to_have_count(0)
     expect(p.get_by_role("button", name="Verificar atualização")).to_have_count(0)
-    ir(p, "/perfil")
-    with p.expect_download():
-        tocar(p, "Baixar backup")
-    trocar(p)
-    tocar(p, "Explorar fazenda de exemplo")
-    ir(p, "/relatorios")
+    p.get_by_role("link", name="Relatórios", exact=True).click()
+    p.wait_for_url("**/milhogestor/relatorios?demo=1")
     with p.expect_download() as pdf:
         tocar(p, "Baixar PDF")
     assert pdf.value.path().read_bytes().startswith(b"%PDF")
+    p.get_by_role("link", name="Voltar à página inicial").click()
+    p.wait_for_url("**/milhogestor/")
+    expect(p.get_by_role("button", name="Meus registros")).to_have_count(0)
+    assert not p.evaluate("localStorage.getItem('milhogestor-usuario')")
     p.context.set_offline(False)
     p.goto("/milhogestor/privacidade")
     ver(p, "O GitHub hospeda este site.")
     assert all(url.startswith((p.base + "/milhogestor/", "blob:", CEPEA.rstrip("*"), CONAB, TEMPO.rstrip("*"), MUNICIPIOS.rstrip("*"))) for url in consultadas), consultadas
-
-
-def TST_E2E_97(p):
-    """Apagar o perfil em uma aba fecha o mesmo perfil na outra."""
-    p.goto("/milhogestor/")
-    tocar(p, "Meus registros")
-    ver(p, "Cadastre a fazenda")
-    outra = p.context.new_page()
-    outra.goto(p.base + "/milhogestor/")
-    ver(outra, "Cadastre a fazenda")
-    ir(p, "/perfil")
-    tocar(p, "Apagar este perfil")
-    p.locator("#confirmar-exclusao").fill("EXCLUIR")
-    tocar(p, "Apagar perfil")
-    ver(p, "Explorar fazenda de exemplo")
-    ver(outra, "Explorar fazenda de exemplo")
-
-
-def TST_E2E_98(p):
-    """Com fazendas em mais de um estado, o app oferece os preços recentes e a pessoa escolhe."""
-    dia = date.today() - timedelta(days=5)
-    semana = dict(de=str(dia - timedelta(days=4)), ate=str(dia))
-    precos = dict(CE=dict(semana, kg=1.17), MT=dict(semana, kg=0.72), PA=dict(de="2026-01-05", ate="2026-01-09", kg=2))
-    p.context.route(CONAB, lambda r: r.fulfill(json=precos, headers={"access-control-allow-origin": "*"}))
-    p.goto("/milhogestor/")
-    tocar(p, "Meus registros")
-    p.wait_for_function("() => localStorage['milhogestor-conab']")
-    for nome, uf in (("Do Ceará", "CE"), ("Do Mato Grosso", "MT"), ("Do Pará", "PA")):
-        ir(p, "/fazendas/nova")
-        salvar(p, nome=nome, municipio="Centro", uf=uf, area_total_ha=10)
-    ir(p, "/safras/nova")
-    usar = p.get_by_role("button", name="Usar ")
-    expect(campo(p, "preco_saca_previsto")).to_have_value("")
-    expect(usar).to_have_text(["Usar R$\xa070,20, Conab em CE", "Usar R$\xa043,20, Conab em MT"])
-    usar.last.click()
-    expect(campo(p, "preco_saca_previsto")).to_have_value("43,20")
 
 
 def TST_E2E_58(p):
@@ -147,7 +104,7 @@ def TST_E2E_58(p):
     assert abs(grande["width"] / grande["height"] - 390 / 760) < 0.001
     assert abs(grande["x"] + grande["width"] / 2 - quadro["x"] - quadro["width"] / 2) < 1
     assert congelada() == pausa
-    tocar(p, "Ver foto")
+    tocar(p, "Reduzir tela")
     assert tela.bounding_box()["width"] == pequena
     assert congelada() == pausa
     tocar(p, "Continuar demonstração")
@@ -216,22 +173,8 @@ def TST_E2E_59(p):
     assert not p.evaluate("localStorage.getItem('milhogestor-usuario')")
 
 
-def TST_E2E_118(p):
-    """Do simulador, a pessoa vai para o cadastro rápido com o preço e os gastos preenchidos, no perfil local."""
-    p.goto("/milhogestor/")
-    p.get_by_label("Preço da saca (R$)").fill("70")
-    p.get_by_label("Gastos (R$)").fill("5.000")
-    tocar(p, "Começar com essa safra")
-    p.wait_for_url("**/comecar?**")
-    expect(campo(p, "preco")).to_have_value("70")
-    expect(campo(p, "gastos")).to_have_value("5.000")
-    salvar(p, nome="Cedro", municipio="Crato", uf="CE", area_0=6)
-    p.wait_for_url("**/milhogestor/")
-    ver(p, "R$ 5.000")
-
-
 def TST_E2E_78(p):
-    """A vitrine não cria perfil. O custo leva ao Financeiro e a busca preserva o tipo do diário."""
+    """A vitrine não cria perfil. O custo leva ao Financeiro em modo de consulta."""
     p.goto("/milhogestor/")
     p.get_by_role("link", name="Ver como funciona").click()
     custo_simulado = p.get_by_label("Simulação do custo por saca")
@@ -261,17 +204,103 @@ def TST_E2E_78(p):
     custo = p.get_by_role("link", name="Custo estimado por saca")
     expect(custo).to_contain_text("R$ 15,63")
     custo.click()
-    p.wait_for_url("**/milhogestor/financeiro")
-    p.locator('a[href="/milhogestor/registrar"]:visible').click()
-    busca = p.get_by_role("textbox", name="Buscar atividade")
-    busca.fill("inexistente")
-    ver(p, "Nenhuma atividade encontrada")
-    tocar(p, "Limpar busca")
-    expect(busca).to_be_focused()
-    busca.fill("ADUBACAO")
-    expect(p.locator(".conteudo a")).to_have_count(1)
-    p.get_by_role("link", name="Adubação").click()
-    expect(campo(p, "tipo")).to_have_value("adubacao")
+    p.wait_for_url("**/milhogestor/financeiro?demo=1")
+    expect(p.get_by_role("link", name="Registrar", exact=True)).to_have_count(0)
+    expect(p.get_by_role("link", name="Voltar à página inicial")).to_have_count(1)
+
+
+def TST_E2E_134(p):
+    """A rolagem sincroniza as cinco capturas, os textos e os destaques nos dois sentidos."""
+    p.emulate_media(reduced_motion="no-preference")
+    p.goto("/milhogestor/")
+    vitrine = p.locator("#vitrine")
+    vitrine.wait_for()
+    p.evaluate("document.fonts.ready")
+    palco = vitrine.locator(".demo-pin")
+    for largura, altura in [(390, 844), (1280, 800)]:
+        p.set_viewport_size(dict(width=largura, height=altura))
+        expect(palco).to_have_css("position", "sticky")
+        inicio, percurso = vitrine.evaluate("""e => [
+          scrollY + e.getBoundingClientRect().top, e.offsetHeight - e.querySelector('.demo-pin').offsetHeight
+        ]""")
+        assert percurso > altura
+
+        def rolar(fracao):
+            p.evaluate("top => scrollTo({top, behavior: 'instant'})", inicio + percurso * fracao)
+            p.evaluate("new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => ok())))")
+
+        cenas = [(.12, "Diário", "diario", ".toque-demo"), (.25, "Diário", "feita", None),
+                 (.42, "Gastos", "despesa", ".toque-demo"), (.58, "Gastos", "gastos", ".foco-diesel"),
+                 (.89, "Resultado", "resultado", ".foco-saca")]
+        for fracao, nome, captura, detalhe in cenas + cenas[-2::-1]:
+            rolar(fracao)
+            expect(vitrine).to_have_attribute("data-rodando", "false")
+            expect(vitrine.get_by_role("button", pressed=True)).to_have_accessible_name(nome)
+            assert abs(palco.bounding_box()["y"]) <= 1
+            expect(vitrine.locator(".legenda-cena[aria-hidden=false]")).to_have_css("opacity", "1")
+            camada = vitrine.locator(".captura-" + captura)
+            camada.evaluate("i => i.decode()")
+            expect(camada).to_have_css("opacity", "1")
+            assert camada.evaluate("i => [...i.parentElement.querySelectorAll('img')].filter(x => +getComputedStyle(x).opacity > 0).at(-1) === i")
+            if detalhe:
+                assert vitrine.locator(detalhe).evaluate("e => +getComputedStyle(e).opacity > .8")
+        rolar(1.15)
+        assert palco.bounding_box()["y"] < -20
+        expect(p.locator("#simulador")).to_be_in_viewport()
+    assert not p.evaluate("localStorage.getItem('milhogestor-usuario')")
+
+
+def TST_E2E_135(p):
+    """A seleção por teclado mantém o foco. A reprodução cede imediatamente à âncora do simulador."""
+    p.emulate_media(reduced_motion="no-preference")
+    p.goto("/milhogestor/")
+    vitrine = p.locator("#vitrine")
+    p.get_by_role("link", name="Ver como funciona").press("Enter")
+    expect(vitrine).to_have_attribute("data-rodando", "true")
+    expect(vitrine).to_be_focused()
+    p.keyboard.press("Tab")
+    expect(vitrine.get_by_role("button", name="Diário", exact=True)).to_be_focused()
+    p.keyboard.press("ArrowRight")
+    gastos = vitrine.get_by_role("button", name="Gastos", exact=True)
+    expect(gastos).to_be_focused()
+    expect(gastos).to_have_attribute("aria-pressed", "true")
+    p.keyboard.press("Space")
+    expect(vitrine).to_have_attribute("data-rodando", "true")
+    vitrine.get_by_role("link", name="Ir para o simulador").press("Enter")
+    expect(p.locator("#simulador")).to_be_focused()
+    expect(p.get_by_label("Gastos (R$)")).to_be_in_viewport(ratio=1)
+    expect(vitrine).to_have_attribute("data-rodando", "false")
+
+
+def TST_E2E_136(p):
+    """Um link direto resiste à recarga. Voltar pelo menu reproduz a sequência sem saltar uma tela."""
+    p.set_viewport_size(dict(width=1280, height=800))
+    p.emulate_media(reduced_motion="no-preference")
+    p.goto("/milhogestor/#simulador")
+    p.reload()
+    expect(p.locator("#simulador")).to_be_focused()
+    expect(p.get_by_label("Gastos (R$)")).to_be_in_viewport(ratio=1)
+    p.get_by_role("link", name="Conheça o app", exact=True).click()
+    vitrine = p.locator("#vitrine")
+    expect(vitrine).to_have_attribute("data-rodando", "true")
+    # Um salto para o fim da próxima cena seguido de um retorno só aparece entre quadros.
+    vitrine.evaluate("""e => {
+      window.percursoDemo = []
+      function medir() {
+        const barra = e.querySelector('i[data-rodada]')?.getAnimations()[0]
+        if (barra && barra.playbackRate === 1) barra.playbackRate = 6
+        window.percursoDemo.push([e.dataset.etapa, scrollY])
+        if (e.dataset.rodando === 'true') requestAnimationFrame(medir)
+      }
+      medir()
+    }""")
+    expect(vitrine.get_by_role("button", name="Rever demonstração")).to_be_visible()
+    amostras = p.evaluate("window.percursoDemo")
+    assert set(i for i, _ in amostras) == {"0", "1", "2"}
+    assert all(y2 >= y1 - 1 for (_, y1), (_, y2) in zip(amostras, amostras[1:])), amostras
+    for etapa in ("0", "1", "2"):
+        posicoes = [y for i, y in amostras if i == etapa]
+        assert max(posicoes) - min(posicoes) > 300, etapa
 
 
 if __name__ == "__main__":

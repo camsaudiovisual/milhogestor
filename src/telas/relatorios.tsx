@@ -30,6 +30,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { toast } from "@/components/ui/toast"
+import { EXEMPLO } from "@/dados/android"
 import { useDados } from "@/dados/armazem"
 import { useRecorte } from "@/dados/recorte"
 import { dataBR, hoje } from "@/dominio/formato"
@@ -50,6 +51,16 @@ import { useTelaLarga } from "@/lib/hooks"
 import { gerarPdf } from "@/lib/pdf"
 
 const PDF = "application/pdf"
+const dataPorExtenso = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" })
+const porExtenso = (iso: string) => dataPorExtenso.format(new Date(`${iso}T00:00:00Z`))
+
+function periodo(de: string, ate: string) {
+  if (de && ate) return de === ate ? porExtenso(de) : `De ${porExtenso(de)} até ${porExtenso(ate)}`
+  if (de) return `A partir de ${porExtenso(de)}`
+  if (ate) return `Até ${porExtenso(ate)}`
+  return "Todo o período selecionado"
+}
+
 const PODE_COMPARTILHAR = ANDROID || Boolean(
   navigator.canShare?.({
     files: [new File([""], "relatorio.pdf", { type: PDF })],
@@ -315,7 +326,10 @@ export default function Relatorios() {
       </Pagina>
     )
 
-  const datasTrocadas = Boolean(f.de && f.ate && f.ate < f.de)
+  const erroDeData = (valor: string) => valor && !/^20\d\d-\d\d-\d\d$/.test(valor) ? "Use uma data entre 2000 e 2099." : undefined
+  const erroInicial = erroDeData(f.de)
+  const erroFinal = erroDeData(f.ate) ?? (!erroInicial && f.de && f.ate && f.ate < f.de ? "A data final vem antes da inicial." : undefined)
+  const datasInvalidas = Boolean(erroInicial || erroFinal)
   const r = montarRelatorio(d, tipo, f)
   const fazenda = (id: string) => d.fazendas.find((x) => x.id === id)?.nome
   const talhoes = d.talhoes.filter(
@@ -326,14 +340,16 @@ export default function Relatorios() {
     const logo = await fetch(enderecoDe("/icones/apple-touch-icon.png"))
       .then(async (resposta) => new Uint8Array(await resposta.arrayBuffer()))
       .catch(() => undefined)
+    const exemplo = d.perfis[0]?.id === EXEMPLO.id
     const pdf = gerarPdf(r, {
+      exemplo,
       produtor: d.perfis[0]?.nome ?? "",
       emitidoEm: dataBR(hoje()),
       logo,
     })
     return new File(
       [pdf.output("blob")],
-      `${r.titulo} - ${r.filtros[0][1]}.pdf`.replaceAll("/", "-"),
+      `${exemplo ? "Exemplo - Dados fictícios - " : ""}${r.titulo} - ${r.filtros[0][1]}.pdf`.replaceAll("/", "-"),
       { type: PDF }
     )
   }
@@ -419,23 +435,25 @@ export default function Relatorios() {
               <Data
                 rotulo="Data inicial"
                 valor={f.de}
+                erro={erroInicial}
                 aoMudar={(de) => mudar({ de })}
               />
               <Data
                 rotulo="Data final"
                 valor={f.ate}
-                erro={
-                  datasTrocadas
-                    ? "A data final vem antes da inicial."
-                    : undefined
-                }
+                erro={erroFinal}
                 aoMudar={(ate) => mudar({ ate })}
               />
             </FieldGroup>
+            {!datasInvalidas && (
+              <p role="status" className="text-sm font-medium text-muted-foreground">
+                {periodo(f.de, f.ate)}
+              </p>
+            )}
             <div className="flex flex-col gap-3 @min-[40rem]/app:flex-row">
               <Button
                 size="lg"
-                disabled={datasTrocadas}
+                disabled={datasInvalidas}
                 onClick={() => void entregar("baixar")}
               >
                 <HugeiconsIcon
@@ -450,7 +468,7 @@ export default function Relatorios() {
                 <Button
                   size="lg"
                   variant="outline"
-                  disabled={datasTrocadas}
+                  disabled={datasInvalidas}
                   onClick={() => void entregar("compartilhar")}
                 >
                   <HugeiconsIcon
@@ -470,7 +488,7 @@ export default function Relatorios() {
             )}
           </CardContent>
         </Card>
-        {!datasTrocadas && (
+        {!datasInvalidas && (
           <section
             className="flex min-w-0 flex-col gap-4"
             aria-label={r.titulo}

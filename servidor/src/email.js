@@ -32,7 +32,7 @@ async function chamar(env, operacao, dados) {
 
 export function credenciais({ email, password }, acao) {
   const endereco = typeof email === "string" ? email.trim().toLowerCase() : ""
-  if (endereco.length > 254 || !/^[^\s@\x00-\x1f]+@[^\s@\x00-\x1f]+\.[^\s@\x00-\x1f]+$/.test(endereco))
+  if (endereco.length > 254 || [...endereco].some((c) => c.charCodeAt(0) < 32) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(endereco))
     throw new Erro(400, "email_address_invalid")
   if (acao === "recover") return { email: endereco }
   if (typeof password !== "string" || !password || password.length > 4096) throw invalido()
@@ -103,11 +103,12 @@ export async function renovarIdentidade(env, refresh, uid, email) {
   }
 }
 
-export async function apagarIdentidade(env, id, senha) {
+export async function apagarIdentidade(env, id, senha, confirmar) {
   const conta = await env.DB.prepare("select firebase_uid, email from contas where id = ?").bind(id).first()
   if (!conta) return // O D1 já foi apagado e faltou limpar o banco individual.
   if (!conta.firebase_uid) throw invalido()
   const login = await autenticar(env, credenciais({ email: conta.email, password: senha }, "password"))
   if (login.localId !== conta.firebase_uid) throw invalido()
+  await confirmar()
   await chamar(env, "delete", { idToken: login.idToken })
 }

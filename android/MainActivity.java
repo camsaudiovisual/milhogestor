@@ -77,7 +77,8 @@ public final class MainActivity extends Activity {
         }
 
         Arquivos.limpar(this);
-        atualizacoes = new Atualizacoes(this);
+        servidor = lerServidor();
+        atualizacoes = new Atualizacoes(this, servidor);
         raiz = new FrameLayout(this);
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
@@ -101,16 +102,23 @@ public final class MainActivity extends Activity {
         config.setAllowFileAccess(false);
         config.setAllowContentAccess(false);
         config.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        servidor = lerServidor();
         config.setSupportMultipleWindows(false);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest pedido) {
+                if (pedido.isForMainFrame() && pedido.hasGesture() && "mailto".equals(pedido.getUrl().getScheme())) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_SENDTO, pedido.getUrl()));
+                    } catch (android.content.ActivityNotFoundException e) {
+                        Toast.makeText(MainActivity.this, "Abra seu e-mail e escreva para o endereço informado.", Toast.LENGTH_LONG).show();
+                    }
+                    return true;
+                }
                 return !pedido.isForMainFrame() || !pedido.getUrl().toString().startsWith(ORIGEM);
             }
 
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest pedido) {
                 Uri uri = pedido.getUrl();
-                if (!pedido.isForMainFrame() && (doServidor(uri) || PRECOS.contains(uri.toString()) || doTempo(uri))) return null;
+                if (!pedido.isForMainFrame() && (doServidor(uri) || (!Distribuicao.COMERCIAL && (PRECOS.contains(uri.toString()) || doTempo(uri))))) return null;
                 if (!uri.toString().startsWith(ORIGEM) || !"GET".equals(pedido.getMethod())) return negado();
                 String caminho = uri.getPath();
                 if (caminho == null || caminho.contains("..") || !caminho.matches("/[A-Za-z0-9_./-]*")) return negado();
@@ -182,14 +190,17 @@ public final class MainActivity extends Activity {
     }
 
     private void ouvirFala() {
+        // O reconhecedor do sistema usa o microfone. O MilhoGestor recebe apenas o texto.
         Intent ouvir = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
             .putExtra(RecognizerIntent.EXTRA_PROMPT, "Fale o que você fez");
         try {
             startActivityForResult(ouvir, OUVIR);
+        } catch (SecurityException e) {
+            evento("milho-fala", "{falha:'permissao'}");
         } catch (RuntimeException e) {
-            evento("milho-fala", "{falha:true}");
+            evento("milho-fala", "{falha:'indisponivel'}");
         }
     }
 
@@ -277,6 +288,9 @@ public final class MainActivity extends Activity {
     /** A página empacotada não fornece endereços de rede, caminhos ou destinos de escrita. */
     private final class Ponte {
         @JavascriptInterface public String versao() { return atualizacoes.versao; }
+        @JavascriptInterface public void sessaoAtualizacao(String acesso, boolean renovacao) {
+            runOnUiThread(() -> atualizacoes.sessao(acesso, renovacao));
+        }
         @JavascriptInterface public void verificar() { runOnUiThread(() -> atualizacoes.verificar(true)); }
         @JavascriptInterface public void ocupado(boolean valor) { runOnUiThread(() -> atualizacoes.ocupado(valor)); }
         @JavascriptInterface public void entrar(String endereco) { runOnUiThread(() -> abrirLogin(endereco)); }

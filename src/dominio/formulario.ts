@@ -75,7 +75,7 @@ export function lerCampos(campos: Campo[], valores: Valores) {
       continue
     }
     if (c.tipo === "numero" || c.tipo === "inteiro") {
-      const n = lerNumero(texto)!
+      const n = lerNumero(texto) ?? NaN
       const erro = erroDoNumero(c, n)
       if (erro) erros[c.nome] = erro
       lido[c.nome] = n

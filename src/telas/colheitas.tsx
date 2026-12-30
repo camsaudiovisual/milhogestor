@@ -246,7 +246,11 @@ export function FormularioColheita({ id }: { id?: string }) {
           return conta ? { quantidade: paraCampo(conta.liquido), medida: "kg" } : undefined
         }
         // Colheu tudo o que faltava: marca como terminada. Colheu menos: desmarca, e a pessoa decide.
-        if (nome === "area_colhida_ha") return { encerrada: v.area_colhida_ha === paraCampo(falta(v.talhao_id, v.safra_id)) ? "sim" : "" }
+        if (nome === "area_colhida_ha") {
+          const area = lerNumero(v.area_colhida_ha)
+          if (area === lerNumero(antes.area_colhida_ha ?? "")) return
+          return { encerrada: area === falta(v.talhao_id, v.safra_id) ? "sim" : "" }
+        }
         if (nome !== "talhao_id" && nome !== "safra_id") return
         // Ao trocar a safra, o talhão escolhido pode não ter milho nela.
         const talhao = comMilho(v.safra_id).find((o) => o.valor === v.talhao_id)?.valor ?? ""

@@ -33,6 +33,14 @@ def medir(nome, url, abrir):
                 raise ValueError("Resposta de saúde inválida")
         elif "text/html" not in tipo or MARCA not in conteudo:
             raise ValueError("Site não identificado")
+        if nome == "demonstracao":
+            politica = r.headers.get("Content-Security-Policy", "").lower()
+            hsts = r.headers.get("Strict-Transport-Security", "").lower()
+            if ("frame-ancestors 'none'" not in [d.strip() for d in politica.split(";")]
+                    or r.headers.get("X-Content-Type-Options", "").lower() != "nosniff"
+                    or r.headers.get("X-Frame-Options", "").upper() != "DENY"
+                    or not hsts.startswith("max-age=") or int(hsts.split(";")[0][8:]) < 31536000):
+                raise ValueError("Proteções ausentes na demonstração")
     tempo = time.monotonic() - inicio
     print(f"{nome} {tempo * 1000:.0f} ms", flush=True)
     if tempo > 5:
@@ -44,7 +52,10 @@ if __name__ == "__main__":
     site = os.getenv("SITE_URL", "")
     api = os.getenv("API_URL", "")
     falhas = 0
-    for nome, url in [("site", site), ("api", api.rstrip("/") + "/readyz")]:
+    alvos = [("site", site), ("api", api.rstrip("/") + "/readyz")]
+    if os.getenv("DEMO_URL"):
+        alvos.append(("demonstracao", os.environ["DEMO_URL"]))
+    for nome, url in alvos:
         try:
             medir(nome, url, abrir)
         except Exception as erro:

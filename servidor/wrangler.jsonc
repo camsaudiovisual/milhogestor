@@ -7,15 +7,21 @@
   "preview_urls": false,
   "observability": { "logs": { "enabled": true, "invocation_logs": false }, "redact_query_string": true },
   // SEGREDO, GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET são secrets da Cloudflare e nunca entram neste arquivo.
+  // CHAVE_MFA é um secret exclusivo por ambiente (32 bytes aleatórios em hexadecimal).
+  // Configure depois de atualizar os clientes. Não troque a chave com cadastros ativos.
   // FIREBASE_API_KEY é opcional e fica somente no Worker, para contas com e-mail e senha.
   "vars": {
-    "RETORNOS": ["br.com.camsaudiovisual.milhogestor://entrar", "https://camsaudiovisual.github.io/milhogestor/"],
-    "ORIGENS": ["https://appassets.androidplatform.net", "https://camsaudiovisual.github.io"],
+    "RETORNOS": ["br.com.camsaudiovisual.milhogestor://entrar", "https://camsaudiovisual.github.io/milhogestor/", "https://milhogestor.pages.dev/"],
+    "ORIGENS": ["https://appassets.androidplatform.net", "https://camsaudiovisual.github.io", "https://milhogestor.pages.dev"],
+    "VENDAS_WEB": "nao",
+    // "ANDROID_VERSAO": "0.1.29",
     "LOG_REQUESTS": "false"
   },
   "durable_objects": { "bindings": [{ "name": "CONTAS", "class_name": "Conta" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Conta"] }],
   "d1_databases": [{ "binding": "DB", "database_name": "milhogestor", "database_id": "a30e5c86-7b56-4425-bc17-b7464f7f2b8b", "migrations_dir": "migracoes" }],
+  // Guarde o APK sem URL pública. O Worker libera o objeto só para compras ativas.
+  // "r2_buckets": [{ "binding": "ANDROID_APK", "bucket_name": "milhogestor-apk" }],
   "ratelimits": [
     { "name": "TENTATIVAS", "namespace_id": "2601", "simple": { "limit": 30, "period": 60 } },
     { "name": "API_LIMITES", "namespace_id": "2602", "simple": { "limit": 1200, "period": 60 } },

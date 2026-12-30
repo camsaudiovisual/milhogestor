@@ -1,3 +1,4 @@
+import { TOTP } from "otpauth"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { DatabaseSync } from "node:sqlite"
@@ -81,6 +82,13 @@ test("TST-SRV-36 prontidão exige o limite por endereço e o esquema novo no D1"
     assert.equal(await status(), 503)
     db.exec(migracao("0003_acesso_email"))
     assert.equal(await status(), 200)
+    env.CHAVE_MFA = "invalida"
+    assert.equal(await status(), 503)
+    env.CHAVE_MFA = "ab".repeat(32)
+    const r = await worker.fetch(new Request("https://app/readyz"), env)
+    assert.equal(r.status, 200)
+    assert.equal(r.headers.get("x-milhogestor-mfa"), "ok")
+    assert.deepEqual(await r.json(), { status: "ok", servico: "milhogestor" })
   } finally {
     db.close()
   }
@@ -117,6 +125,33 @@ test("TST-SRV-32 renovação tolera indisponibilidade e encerra sessão revogada
   assert.deepEqual(await conta.renovar({ ...pedido, ...renovada }), {})
   assert.equal(conta.sql("select * from sessoes").length, 0)
   assert.equal(conta.sql("select * from sessoes_email").length, 0)
+})
+
+test("Senha incorreta não consome o código do autenticador nem exclui fotos", async t => {
+  const env = {
+    CHAVE_MFA: "ab".repeat(32), FIREBASE_API_KEY: "local",
+    DB: { prepare: () => ({ bind: () => ({
+      first: async () => ({ email: usuario.email, firebase_uid: usuario.uid }), run: async () => ({}),
+    }) }) },
+  }
+  provedor(t, [
+    ["signInWithPassword", { error: { message: "INVALID_LOGIN_CREDENTIALS" } }, 400],
+    ["signInWithPassword", login], ["lookup", { users: [pessoa] }], ["delete", {}],
+  ])
+  const conta = new Conta({ storage: armazenamento() }, env)
+  const { sessao } = await conta.interno("email", { id: usuario.id, refresh: "uma" })
+  const rpc = (nome, dados) => conta.fetch(new Request("https://conta/rest/v1/rpc/" + nome, {
+    method: "POST", headers: { "x-sessao": sessao }, body: JSON.stringify(dados),
+  }))
+  const { segredo } = await (await rpc("autenticador", { acao: "preparar" })).json()
+  const otp = new TOTP({ secret: segredo })
+  assert.equal((await rpc("autenticador", { acao: "ativar", codigo: otp.generate() })).status, 200)
+  conta.sql("insert into fotos values ('teste.jpg', ?)", new Uint8Array([1, 2, 3]))
+  const codigo = otp.generate({ timestamp: Date.now() + 30000 })
+  const excluir = senha => rpc("excluir_minha_conta", { conta_confirmada: usuario.id, senha, codigo })
+  assert.equal((await excluir("incorreta")).status, 400)
+  assert.equal(conta.sql("select nome from fotos")[0].nome, "teste.jpg")
+  assert.equal((await excluir(dados.password)).status, 204)
 })
 
 test("TST-SRV-33 se o D1 falhar após exclusão da identidade, o banco é bloqueado e termina a limpeza ao reiniciar", async t => {

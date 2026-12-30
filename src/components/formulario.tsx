@@ -25,6 +25,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select"
 import { Spinner } from "@/components/ui/spinner"
+import { BotaoDeVoz } from "./botao-voz"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -166,7 +167,7 @@ export function CampoDoFormulario({
             setDigitando(false)
             // Reescreve no formato brasileiro, para a pessoa ver como o número foi entendido. Nunca arredonda.
             const n = numerico ? lerNumero(valor) : null
-            if (n != null && lerNumero(paraCampo(n)) === n) aoMudar(paraCampo(n))
+            if (n != null && valor !== paraCampo(n) && lerNumero(paraCampo(n)) === n) aoMudar(paraCampo(n))
           }}
         />
         {c.unidade && <span id={`${id}-unidade`} className={cn("pointer-events-none absolute inset-y-0 flex items-center text-muted-foreground", emReais ? "left-4" : "right-4")}>{c.unidade}</span>}
@@ -187,6 +188,7 @@ export function CampoDoFormulario({
         {!c.obrigatorio && <span className="font-normal text-muted-foreground">(opcional)</span>}
       </FieldLabel>
       {controle}
+      {c.tipo === "longo" && c.nome === "observacoes" && <BotaoDeVoz campo={id} aoMudar={aoMudar} />}
       {grupo && <FieldDescription id={`${id}-grupo`}>Fazenda {grupo}</FieldDescription>}
       {c.prontos?.filter((o) => o.valor !== valor).map((o) => (
         <Button key={o.rotulo} type="button" variant="secondary" className="h-auto min-h-11 w-full whitespace-normal" onClick={() => aoMudar(o.valor)}>
@@ -226,6 +228,7 @@ export type PropsDoFormulario = {
   aoMudar?: (v: Valores, nome: string, antes: Valores) => Valores | undefined
   /** Regras que dependem de mais de um campo. */
   conferir?: (lido: Lido) => Record<string, string | undefined>
+  confirmarAntesDeSalvar?: (lido: Lido) => { titulo: string; texto: string; acao: string } | undefined
   /** Contas mostradas acima do botão de salvar. */
   contas?: (lido: Lido) => [rotulo: string, valor: string][]
   gravar: (lido: Lido, fotos: { novas: FotoNova[]; removidas: string[] }, soNaTela: string[]) => Promise<void>
@@ -247,7 +250,8 @@ export function Formulario(p: PropsDoFormulario) {
   const [recuperado, setRecuperado] = useState(rascunho !== null)
   const [valores, setValores] = useState<Valores>(() => ({ ...p.inicial, ...rascunho }))
   const [inicial] = useState(p.inicial)
-  const [erros, setErros] = useState<Record<string, string>>({})
+  const [tentouSalvar, setTentouSalvar] = useState(false)
+  const [confirmando, setConfirmando] = useState(false)
   const [aoAbrir] = useState(p.fotos ?? [])
   const [guardadas, setGuardadas] = useState(aoAbrir)
   const [novas, setNovas] = useState<FotoNova[]>([])
@@ -263,27 +267,45 @@ export function Formulario(p: PropsDoFormulario) {
     else localStorage.removeItem(chave)
   }, [valores, inicial, chave, salvando])
 
-  const campos = p.campos(valores).filter((c) => !c.oculto)
+  const todos = p.campos(valores)
+  const campos = todos.filter((c) => !c.oculto)
+  const { lido, erros: porCampo } = lerCampos(todos, valores)
+
+  function validar() {
+    const erros = { ...porCampo }
+    for (const [nome, erro] of Object.entries(p.conferir?.(lido) ?? {})) if (erro && !erros[nome]) erros[nome] = erro
+    return erros
+  }
+
+  // Uma alteração também pode corrigir (ou invalidar) outros campos do formulário.
+  const erros = tentouSalvar ? validar() : {}
+  const confirmacao = confirmando ? p.confirmarAntesDeSalvar?.(lido) : undefined
 
   function mudar(nome: string, valor: string) {
-    setErros(({ [nome]: _corrigido, ...resto }) => resto)
     setValores((antes) => {
       const depois = { ...antes, [nome]: valor }
       return { ...depois, ...p.aoMudar?.(depois, nome, antes) }
     })
   }
 
-  async function enviar(e: FormEvent) {
+  function enviar(e: FormEvent) {
     e.preventDefault()
+    void salvar(false)
+  }
+
+  async function salvar(confirmado: boolean) {
     if (salvando || preparandoFotos) return
-    const todos = p.campos(valores)
-    const { lido, erros: porCampo } = lerCampos(todos, valores)
-    for (const [nome, erro] of Object.entries(p.conferir?.(lido) ?? {})) if (erro && !porCampo[nome]) porCampo[nome] = erro
-    setErros(porCampo)
-    const primeiro = campos.find((c) => porCampo[c.nome])
+    setTentouSalvar(true)
+    if (confirmado) setConfirmando(false)
+    const atuais = tentouSalvar ? erros : validar()
+    const primeiro = campos.find((c) => atuais[c.nome])
     if (primeiro) {
       const alvo = form.current!.querySelector<HTMLElement>(`#campo-${primeiro.nome}`)
       ;(primeiro.tipo === "botoes" ? alvo?.querySelector<HTMLElement>("button") : alvo)?.focus()
+      return
+    }
+    if (!confirmado && p.confirmarAntesDeSalvar?.(lido)) {
+      setConfirmando(true)
       return
     }
     setSalvando(true)
@@ -318,11 +340,11 @@ export function Formulario(p: PropsDoFormulario) {
     }
   }
 
-  const contas = p.contas?.(lerCampos(p.campos(valores), valores).lido) ?? []
+  const contas = p.contas?.(lido) ?? []
 
   return (
     <Pagina titulo={p.titulo} voltarPara={p.voltarPara} estreita>
-      <form ref={form} noValidate onFocusCapture={() => toast.close(AVISO)} onSubmit={(e) => void enviar(e)}>
+      <form ref={form} noValidate onFocusCapture={() => toast.close(AVISO)} onSubmit={enviar}>
         {recuperado && (
           <Alert className="mb-4">
             <AlertTitle>Recuperamos o que você tinha começado</AlertTitle>
@@ -334,7 +356,7 @@ export function Formulario(p: PropsDoFormulario) {
                 className="min-h-11 px-0 text-left underline"
                 onClick={() => {
                   setValores(inicial)
-                  setErros({})
+                  setTentouSalvar(false)
                   setRecuperado(false)
                 }}
               >
@@ -392,6 +414,18 @@ export function Formulario(p: PropsDoFormulario) {
           </Button>
         </div>
       </form>
+      {p.confirmarAntesDeSalvar && <AlertDialog open={!!confirmacao} onOpenChange={setConfirmando}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirmacao?.titulo}</AlertDialogTitle>
+            <AlertDialogDescription>{confirmacao?.texto}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction disabled={salvando} onClick={() => void salvar(true)}>{confirmacao?.acao}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>}
       {p.children}
       {p.apagar && (
         <>

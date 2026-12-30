@@ -192,7 +192,7 @@ export function FormularioVenda({ id }: { id?: string }) {
           { nome: "situacao", rotulo: "Situação", tipo: "botoes", obrigatorio: true, opcoes: opcoesDe(SITUACOES_VENDA) },
           { nome: "safra_id", rotulo: "Safra", tipo: "escolha", obrigatorio: true, opcoes: opcoes.safras, meia: true },
           { nome: "fazenda_id", rotulo: "Fazenda", tipo: "escolha", obrigatorio: true, opcoes: opcoes.fazendas, meia: true },
-          { nome: "sacas", rotulo: "Quantidade vendida", tipo: "numero", obrigatorio: true, positivo: true, unidade: "sacas", meia: true, ajuda: livre == null ? undefined : `Colhido e sem vender: ${numero(Math.max(0, livre), 0)} sacas.` },
+          { nome: "sacas", rotulo: "Quantidade vendida", tipo: "numero", obrigatorio: true, positivo: true, unidade: "sacas", meia: true, ajuda: livre == null ? undefined : `Colhido e sem vender: ${numero(Math.max(0, livre))} sacas.` },
           { nome: "preco_saca", rotulo: "Preço da saca", tipo: "numero", obrigatorio: true, positivo: true, maximo: 100_000, comum: [20, 200], unidade: "R$", meia: true },
           { nome: "data", rotulo: "Data da venda", tipo: "data", obrigatorio: true, meia: true },
           { nome: "comprador", rotulo: "Comprador", tipo: "texto", meia: true, sugestoes: [...new Set(d.vendas.flatMap((x) => x.comprador ?? []))].sort() },
@@ -200,13 +200,27 @@ export function FormularioVenda({ id }: { id?: string }) {
         ]
       }}
       conferir={(l) => ({ data: String(l.data) > hoje() ? "Esta data ainda não chegou." : undefined })}
+      confirmarAntesDeSalvar={(l) => {
+        if (l.situacao !== "entregue") return
+        const livre = disponivel(l.safra_id, l.fazenda_id)
+        const quantidade = Number(l.sacas)
+        if (livre == null || quantidade - livre < 0.005) return
+        // Uma correção no comprador ou preço de uma entrega já confirmada não consome mais estoque.
+        if (editando?.situacao === "entregue" && editando.fazenda_id === l.fazenda_id &&
+            editando.safra_id === l.safra_id && quantidade <= editando.sacas) return
+        return {
+          titulo: "Entrega acima do estoque disponível",
+          texto: `Você informou ${numero(quantidade)} sc, mas há ${numero(Math.max(0, livre))} sc livres nesta fazenda e safra, descontados os contratos. Confirme apenas se usou estoque externo ou uma colheita ainda não registrada. Se a entrega é futura, cancele e escolha a opção de contrato.`,
+          acao: "Confirmar entrega",
+        }
+      }}
       contas={(l) => {
         const sacas = Number(l.sacas) || 0
         const livre = disponivel(l.safra_id, l.fazenda_id)
         if (!sacas) return []
         return [
           ...(Number(l.preco_saca) ? [["Valor da venda", dinheiro(sacas * Number(l.preco_saca))] as [string, string]] : []),
-          ...(livre == null ? [] : [livre - sacas < -0.5 ? (["Passa do colhido em", sc(sacas - livre)] as [string, string]) : (["Sobra sem vender", sc(Math.max(0, livre - sacas))] as [string, string])]),
+          ...(livre == null ? [] : [sacas - livre >= 0.005 ? (["Passa do saldo livre em", `${numero(sacas - livre)} sc`] as [string, string]) : (["Sobra sem vender", sc(Math.max(0, livre - sacas))] as [string, string])]),
         ]
       }}
     />

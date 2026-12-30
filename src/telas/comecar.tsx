@@ -9,6 +9,8 @@ import { opcoesDe } from "@/dominio/formulario"
 import type { Campo, Lido } from "@/dominio/formulario"
 import { EPOCAS, UFS } from "@/dominio/listas"
 import type { Safra } from "@/dominio/tipos"
+import { guardarSimulacao, lerSimulacao, validarSimulacao } from "@/lib/simulacao"
+import { INICIO_APP } from "@/lib/rotas"
 import { FormularioFazenda } from "./fazendas"
 
 const MAXIMO_DE_TALHOES = 20
@@ -16,11 +18,14 @@ const MAXIMO_DE_TALHOES = 20
 /** Fazenda, talhões e safra de uma vez, para quem está abrindo o app pela primeira vez. */
 export function Comecar() {
   const d = useDados()
+  const [simulacao] = useState(() => new URLSearchParams(location.search).get("simulacao") === "1" ? lerSimulacao() : null)
   const [jaTinha] = useState(d.fazendas.length > 0)
   const [ids] = useState(() => ({ fazenda: novoId(), safra: novoId(), despesa: novoId(), talhoes: Array.from({ length: MAXIMO_DE_TALHOES }, novoId) }))
   if (jaTinha) return <FormularioFazenda />
 
   const pedido = new URLSearchParams(location.search)
+  const preco = simulacao?.preco ?? pedido.get("preco")?.slice(0, 20) ?? ""
+  const gastos = simulacao ? (validarSimulacao(simulacao).gastos > 0 ? simulacao.gastos : "") : pedido.get("gastos")?.slice(0, 20) ?? ""
   const maximo = Math.min(MAXIMO_DE_TALHOES, planoAtual(d)?.max_talhoes ?? MAXIMO_DE_TALHOES)
   const ano = anoAgricola()
   const quantos = (n: number | null) => (n != null && Number.isInteger(n) && n > 0 ? Math.min(n, maximo) : 0)
@@ -30,8 +35,11 @@ export function Comecar() {
   return (
     <Formulario
       titulo="Cadastro rápido"
-      voltarPara="/"
-      inicial={{ quantos: "1", talhao_0: "Talhão 1", epoca: epocaDoMes(), preco: pedido.get("preco")?.slice(0, 20) ?? "", gastos: pedido.get("gastos")?.slice(0, 20) ?? "" }}
+      voltarPara={INICIO_APP}
+      inicial={{ quantos: "1", talhao_0: "Talhão 1", epoca: epocaDoMes(), preco, gastos }}
+      topo={simulacao ? () => (
+        <p className="mb-4 text-muted-foreground">Confira os gastos e o preço da simulação antes de salvar. A previsão de {simulacao.sacas} sacas é só uma referência. Informe a produtividade por hectare ao registrar o plantio.</p>
+      ) : undefined}
       campos={(v) => [
         { nome: "nome", rotulo: "Nome da fazenda", tipo: "texto", obrigatorio: true },
         { nome: "municipio", rotulo: "Município", tipo: "texto", obrigatorio: true, meia: true },
@@ -74,6 +82,7 @@ export function Comecar() {
               }]
             : []),
         ])
+        guardarSimulacao(null)
         escolher({ safraId, fazendaId: ids.fazenda })
       }}
       avisoDeSalvo="Safra criada. Agora registre o plantio."

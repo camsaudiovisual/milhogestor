@@ -55,6 +55,8 @@ export function resumo(d: Dados, recorte: Recorte) {
   let aColher = 0
   let semEstimativa = 0
   let receitaFutura = 0
+  let sacasExcedentes = 0
+  let receitaExcedente = 0
   let faltaPreco = false
   for (const g of porSafraETalhao(plantios, colheitas)) {
     if (g.areaRestante <= 0) continue
@@ -64,7 +66,9 @@ export function resumo(d: Dados, recorte: Recorte) {
   // O que ainda não tem venda entra pelo preço previsto da safra. O que já foi combinado sai dessa conta, sem passar de uma fazenda para outra.
   for (const s of d.safras)
     for (const f of fazendas) {
-      const { semVenda, previsto } = restante({ ...d, plantios, colheitas, vendas: lotes }, s.id, f.id)
+      const { semVenda, previsto, excedente, preco } = restante({ ...d, plantios, colheitas, vendas: lotes }, s.id, f.id)
+      sacasExcedentes += excedente
+      receitaExcedente += excedente * (preco ?? 0)
       if (semVenda <= 0) continue
       if (previsto == null) faltaPreco = true
       else receitaFutura += semVenda * previsto
@@ -75,7 +79,8 @@ export function resumo(d: Dados, recorte: Recorte) {
   const custoPorHa = dividir(gastos, areaPlantada)
   /** Só existe quando toda a produção tem estimativa e preço. Lavoura perdida tem: é prejuízo. */
   const resultadoEstimado = faltaPreco || semEstimativa > 0 || !(plantios.length + colheitas.length) ? null : receitaEstimada - gastos
-  const precoMedioEsperado = resultadoEstimado == null ? null : dividir(receitaEstimada, producaoEstimada)
+  // Um lote pode incluir estoque externo. Só a parcela da lavoura determina seu preço por saca.
+  const precoMedioEsperado = resultadoEstimado == null ? null : dividir(receitaEstimada - receitaExcedente, producaoEstimada)
 
   return {
     areaTotal,
@@ -105,6 +110,8 @@ export function resumo(d: Dados, recorte: Recorte) {
     custoPorSaca: semEstimativa ? null : dividir(gastos, producaoEstimada),
     resultado: vendas - gastos,
     receitaEstimada,
+    sacasExcedentes,
+    receitaExcedente,
     resultadoEstimado,
   }
 }
@@ -119,10 +126,11 @@ function restante(d: Dados, safraId: string, fazendaId: string) {
   const lotes = soma(vendas, (v) => v.sacas)
   // Meio centésimo de saca é sobra de conta de computador.
   const semVenda = livre - lotes > 0.005 ? livre - lotes : 0
+  const excedente = lotes - livre >= 0.005 ? lotes - livre : 0
   const valorDosLotes = soma(vendas, (v) => v.sacas * v.preco_saca)
   const preco =
     semVenda <= 0 ? dividir(valorDosLotes, lotes) : previsto == null ? null : (valorDosLotes + semVenda * previsto) / livre
-  return { semVenda, previsto, /** Preço médio do milho que não foi vendido na própria colheita. */ preco }
+  return { semVenda, previsto, excedente, /** Preço médio do milho que não foi vendido na própria colheita. */ preco }
 }
 
 /** Junta plantios e colheitas do mesmo talhão na mesma safra. */

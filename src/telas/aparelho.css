@@ -1,0 +1,124 @@
+/* Uma moldura compartilhada pela capa e pela demonstração. O tamanho depende do espaço disponível. */
+.moldura-app {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 390 / 802;
+  padding: 3.05%;
+  border-radius: 15.9% / 7.7%;
+  background: linear-gradient(124deg, #808782 1%, #212921 11%, #636d68 19%, #111613 25%, #080b0a 75%, #8f9891 91%, #202622 97%);
+  box-shadow:
+    inset 0 0 0 1px #0008, inset 0 0 0 2.5px #eff8ed99, inset 0 0 0 4px #121a16,
+    0 1px 0 1px #ffffff75, 0 25px 44px -18px #03170d65, 0 6px 14px -5px #07140d55;
+}
+
+.moldura-app::before,
+.moldura-app::after {
+  content: "";
+  position: absolute;
+  top: 22%;
+  left: -0.58%;
+  width: 0.95%;
+  height: 8%;
+  background: linear-gradient(#737a74, #111916);
+  border-radius: 3px 0 0 3px;
+}
+.moldura-app::after {
+  inset: 29% -0.58% auto auto;
+  height: 12%;
+  border-radius: 0 3px 3px 0;
+}
+
+/* Igualar o branco da foto ao fundo do app sem cobrir a lente nem o reflexo do vidro. */
+.vidro-app {
+  position: relative;
+  height: 100%;
+  background: #f3f5f3;
+  overflow: clip;
+  border-radius: 14% / 6.65%;
+}
+.vidro-app::after {
+  content: "";
+  position: absolute;
+  inset: auto 34% 0.9%;
+  height: 0.62%;
+  border-radius: 100px;
+  background: #161b18;
+}
+.estado-aparelho {
+  width: 100%;
+  color: #111913;
+  font-family: "Figtree Variable", sans-serif;
+}
+.visor-app {
+  position: absolute;
+  width: 100%;
+  top: 6.04%;
+  aspect-ratio: 390 / 760;
+  overflow: clip;
+}
+.captura {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.leque-safra {
+  --largura-tela: min(25vw, 35.5svh);
+  position: relative;
+  display: grid;
+  justify-items: center;
+  margin: clamp(40px, 6svh, 65px) auto -90px;
+  width: min(100%, 1100px);
+  height: calc(var(--largura-tela) * 2.03);
+  perspective: 1450px;
+  transform: translateY(calc(-96px * var(--partida, 0)));
+}
+.leque-safra > div {
+  position: absolute;
+  top: 0;
+  width: var(--largura-tela);
+  transform-origin: 50% 95%;
+}
+.previa-diario { --lado: -1; }
+.previa-gastos { --lado: 1; }
+.previa-diario,
+.previa-gastos {
+  transform: translate3d(calc(var(--lado) * (91% - 42% * var(--partida, 0))), calc(42px + 42px * var(--partida, 0)), -102px)
+    rotateZ(calc(var(--lado) * (7.8deg - 5deg * var(--partida, 0)))) rotateY(calc(var(--lado) * -6deg));
+  filter: brightness(0.9);
+}
+.previa-resultado {
+  z-index: 1;
+  transform: scale(calc(1 + 0.08 * var(--partida, 0)));
+}
+@media (min-width: 701px) and (max-aspect-ratio: 4/5) {
+  .leque-safra {
+    --largura-tela: 32vw;
+    margin-block: 7svh -40px;
+  }
+}
+@media (max-height: 550px) and (min-width: 701px) {
+  .leque-safra { --largura-tela: min(29vw, 250px); }
+}
+@media (max-width: 700px) {
+  .leque-safra {
+    --largura-tela: clamp(190px, 50vw, 285px);
+    margin-block: clamp(40px, 6svh, 58px) -12px;
+  }
+  .previa-diario,
+  .previa-gastos {
+    transform: translate3d(calc(var(--lado) * (70% - 25% * var(--partida, 0))), 34px, -145px)
+      rotateZ(calc(var(--lado) * 11deg));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .leque-safra .moldura-app {
+    animation: aparecer-aparelho 1.2s var(--curva-site) 490ms backwards;
+  }
+  .previa-diario .moldura-app { animation-delay: 620ms; }
+  .previa-gastos .moldura-app { animation-delay: 705ms; }
+}
+@keyframes aparecer-aparelho {
+  from { opacity: 0; transform: translateY(14%) scale(0.975); }
+}

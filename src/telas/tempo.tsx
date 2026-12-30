@@ -26,7 +26,7 @@ import { DIAS_DA_SEMANA, dataBR, hoje, numero, semanaDe } from "@/dominio/format
 import { condicaoDoCeu, fraseDaSemana } from "@/dominio/tempo"
 import type { Ceu, Dia, Previsao } from "@/dominio/tempo"
 import type { Fazenda } from "@/dominio/tipos"
-import { Link } from "@/lib/rotas"
+import { INICIO_APP, Link } from "@/lib/rotas"
 
 const CEU: Record<Ceu, { icone: IconSvgElement; cor: string }> = {
   limpo: { icone: Sun03Icon, cor: "text-pendente" },
@@ -207,7 +207,7 @@ export function TempoDaFazenda() {
   const { localizando, localizar } = useLocalizar(fazenda)
   if (!fazenda)
     return (
-      <Pagina titulo="Previsão do tempo" voltarPara="/" estreita>
+      <Pagina titulo="Previsão do tempo" voltarPara={INICIO_APP} estreita>
         <Vazio icone={CloudIcon} titulo="Cadastre a fazenda para ver a previsão" texto="O app usa o município dela.">
           <BotaoLink para="/fazendas/nova">Nova fazenda</BotaoLink>
         </Vazio>
@@ -238,7 +238,7 @@ export function TempoDaFazenda() {
   )
   if (!previsao)
     return (
-      <Pagina titulo="Previsão do tempo" voltarPara="/" estreita>
+      <Pagina titulo="Previsão do tempo" voltarPara={INICIO_APP} estreita>
         <div className="flex flex-col gap-4">
           {!falha || buscando ? (
             <div role="status" aria-label="Buscando a previsão"><Skeleton className="h-72 rounded-2xl" /></div>

@@ -48,7 +48,7 @@ def TST_E2E_70(p):
         ver(p, f"{i} de 4 concluídos")
         p.locator('li[aria-current="step"]').get_by_role("link", name=passo).tap()
         salvar(p, **dados)
-        p.wait_for_url("**/")
+        p.wait_for_url("**/painel")
         enviado(p)
     p.reload()
     enviado(p)
@@ -237,7 +237,7 @@ def TST_E2E_75(p):
     p.goto("/colheitas/nova")
     salvar(p, medida="Quilos", quantidade=0)
     enviado(p)
-    conferir(tela(p, "/"), "Produção estimada 0 sacas", "Produtividade colhida 0 sc/ha", "R$ 600,00 de prejuízo")
+    conferir(tela(p, "/painel"), "Produção estimada 0 sacas", "Produtividade colhida 0 sc/ha", "R$ 600,00 de prejuízo")
     conferir(tela(p, "/financeiro"), "Prejuízo estimado R$ 600,00", "Custo por saca Sem produção")
     p.set_viewport_size(dict(width=1280, height=800))
     conferir(tela(p, "/safras"), "0 sc")
@@ -249,7 +249,7 @@ def TST_E2E_75(p):
     salvar(p)
     enviado(p)
     assert linhas(p, "colheitas")[0]["quantidade_kg"] == 18000
-    conferir(tela(p, "/"), "Produção estimada 360 sacas", "R$ 24.600,00 de lucro")
+    conferir(tela(p, "/painel"), "Produção estimada 360 sacas", "R$ 24.600,00 de lucro")
 
 
 def TST_E2E_76(p):

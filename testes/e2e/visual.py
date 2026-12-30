@@ -27,6 +27,11 @@ def TST_E2E_110(p):
     expect(p.get_by_role("button", name="Sol forte", exact=True)).to_have_attribute("aria-pressed", "true")
     assert p.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(255, 255, 255)"
     percorrer(p, PRINCIPAIS + formularios(ids), lambda _: p.evaluate(CONTRASTE))
+    p.set_viewport_size(dict(width=1280, height=800))
+    ir(p, "/painel")
+    expect(p.locator(".pagina-painel")).to_have_css("background-color", "rgb(255, 255, 255)")
+    expect(p.locator(".pagina-painel .cabecalho h1")).to_have_css("color", "rgb(0, 0, 0)")
+    assert not p.evaluate(CONTRASTE)
 
 
 def TST_E2E_111(p):
@@ -113,7 +118,7 @@ def TST_E2E_114(p):
     gravar(p, "despesas", fazenda_id=f, safra_id=s, categoria="fretes", descricao="Frete", valor=600, data="2025-10-20")
     plantio = linhas(p, "plantios")[0]["id"]
     gravar(p, "acompanhamentos", plantio_id=plantio, estagio="vegetativo", data="2025-11-01", ocorrencia="praga", observacoes="Perto da mata")
-    p.goto("/")
+    p.goto("/painel")
     enviado(p)
     p.evaluate(ABERTOS)
     tocar(p, "Enviar resumo da safra")

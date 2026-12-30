@@ -11,7 +11,7 @@ from offline import anotar, escolher_foto
 def TST_E2E_115(p):
     """Uma tela só cadastra fazenda, talhões, safra e o que já foi gasto. O erro aparece no campo certo e nada entra pela metade."""
     cadastrar(p)
-    p.goto("/")
+    p.goto("/painel")
     p.get_by_role("link", name="Cadastrar fazenda, talhões e safra").click()
     campo(p, "quantos").fill("2")
     expect(campo(p, "talhao_1")).to_have_value("Talhão 2")

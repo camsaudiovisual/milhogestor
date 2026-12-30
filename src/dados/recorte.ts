@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore } from "react"
+import { DEMO } from "@/lib/rotas"
 import { ordemDaSafra } from "@/dominio/calculos"
 import { useDados } from "./armazem"
 
@@ -8,7 +9,7 @@ type Escolha = { safraId?: string; fazendaId?: string }
 const CHAVE = "milhogestor-recorte"
 let escolha: Escolha = {}
 try {
-  const salvo = JSON.parse(localStorage.getItem(CHAVE) ?? "{}")
+  const salvo = !DEMO && JSON.parse(localStorage.getItem(CHAVE) ?? "{}")
   if (typeof salvo?.safraId === "string") escolha.safraId = salvo.safraId
   if (typeof salvo?.fazendaId === "string") escolha.fazendaId = salvo.fazendaId
 } catch {
@@ -18,7 +19,7 @@ const ouvintes = new Set<() => void>()
 
 export function escolher(parcial: Escolha) {
   escolha = { ...escolha, ...parcial }
-  localStorage.setItem(CHAVE, JSON.stringify(escolha))
+  if (!DEMO) localStorage.setItem(CHAVE, JSON.stringify(escolha))
   ouvintes.forEach((f) => f())
 }
 

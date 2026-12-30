@@ -12,21 +12,33 @@ export const perfilLocal = (id: string | undefined) => id === PESSOAL.id || id =
 
 export async function prepararAparelho(db: IDBDatabase, id: string) {
   if (id !== PESSOAL.id && id !== EXEMPLO.id) throw new Error("Perfil local inválido.")
-  if (await pedido(db.transaction("meta").objectStore("meta").get("atualizadoEm"))) return
+  const leitura = db.transaction(["meta", "fazendas"])
+  const [atualizadoEm, fazendas] = await Promise.all([
+    pedido(leitura.objectStore("meta").get("atualizadoEm")),
+    pedido<number>(leitura.objectStore("fazendas").count()),
+  ])
+  if (atualizadoEm && (id !== EXEMPLO.id || fazendas > 0)) return
   const exemplo = id === EXEMPLO.id ? (await import("./exemplo.json")).default : null
   const tx = db.transaction([...TABELAS, "meta"], "readwrite", { durability: "strict" })
   // Dois inícios simultâneos não podem sobrescrever um perfil já aberto.
-  if (await pedido(tx.objectStore("meta").get("atualizadoEm"))) return
-  tx.objectStore("perfis").add({
+  const [jaAtualizado, jaComFazendas] = await Promise.all([
+    pedido(tx.objectStore("meta").get("atualizadoEm")),
+    pedido<number>(tx.objectStore("fazendas").count()),
+  ])
+  if (jaAtualizado && (id !== EXEMPLO.id || jaComFazendas > 0)) return
+  if (exemplo) {
+    for (const tabela of TABELAS) tx.objectStore(tabela).clear()
+  }
+  tx.objectStore("perfis").put({
     id, nome: exemplo ? "João Batista" : "Produtor", telefone: null, peso_saca_kg: 60,
     termos_aceitos_em: null, termos_versao: null,
   } satisfies Perfil)
-  tx.objectStore("planos").add({
+  tx.objectStore("planos").put({
     id: "basico", nome: "Local", ordem: 1, max_fazendas: null, max_talhoes: null, preco_mensal: null,
   } satisfies Plano)
   if (exemplo) {
     for (const [tabela, linhas] of Object.entries(exemplo))
-      for (const linha of linhas) tx.objectStore(tabela).add(linha)
+      for (const linha of linhas) tx.objectStore(tabela).put(linha)
   }
   tx.objectStore("meta").put(new Date().toISOString(), "atualizadoEm")
   await fim(tx)

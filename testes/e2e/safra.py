@@ -28,7 +28,7 @@ def TST_E2E_104(p):
     salvar(p, sacas="200", preco_saca="60", comprador="Cerealista")
     ir(p, "/vendas/nova")
     preencher(p, situacao="Contrato, entrego depois", sacas="350", preco_saca="66")
-    ver(p, "Passa do colhido em")
+    ver(p, "Passa do saldo livre em")
     salvar(p, sacas="100")
     enviado(p)
     ir(p, "/vendas")
@@ -103,7 +103,7 @@ def TST_E2E_107(p):
     enviado(p)
 
     def lancar(tipo, **valores):
-        ir(p, "/")
+        ir(p, "/painel")
         ir(p, f"/diario/novo?tipo={tipo}&talhao={t}")
         campo(p, "outros").get_by_text("Norte").click()
         preencher(p, **valores)

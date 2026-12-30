@@ -200,6 +200,8 @@ export type Plano = {
 }
 
 export type Assinatura = {
+  vendas_ativas?: boolean
+  android_liberado?: boolean
   id: string
   plano_id: string
   situacao: "teste" | "ativa" | "atrasada" | "cancelada"

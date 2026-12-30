@@ -1,4 +1,4 @@
-name: Publicar MilhoGestor
+name: Verificar Android e publicar somente a demonstração web
 
 on:
   push:
@@ -25,8 +25,6 @@ jobs:
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
       VITE_RESPONSAVEL: ${{ vars.VITE_RESPONSAVEL }}
       VITE_CONTATO_PRIVACIDADE: ${{ vars.VITE_CONTATO_PRIVACIDADE }}
-    outputs:
-      numero: ${{ steps.versao.outputs.numero }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,15 +68,11 @@ jobs:
             fi
           done
           exit "$falha"
+      - name: Recusar instaladores no site
+        run: test -z "$(find dist-demonstracao/milhogestor -iname '*.apk' -o -iname '*.aab')"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist-demonstracao/milhogestor
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: compilado
-          path: android/build/MilhoGestor-sem-assinatura.apk
-          if-no-files-found: error
-          retention-days: 1
 
   site:
     needs: compilar
@@ -93,57 +87,3 @@ jobs:
     steps:
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: site
-
-  publicar:
-    needs: compilar
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    env:
-      NUMERO: ${{ needs.compilar.outputs.numero }}
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: compilado
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-      - name: Assinar e conferir o certificado
-        env:
-          CHAVE: ${{ secrets.MILHOGESTOR_CHAVE_BASE64 }}
-          SENHA: ${{ secrets.MILHOGESTOR_SENHA }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          chave="$(mktemp)"
-          trap 'rm -f -- "$chave"' EXIT
-          printf '%s' "$CHAVE" | tr -d '[:space:]' | base64 -d > "$chave"
-          ferramentas="$ANDROID_HOME/build-tools/36.0.0"
-          "$ferramentas/apksigner" sign --ks "$chave" --ks-key-alias milhogestor \
-            --ks-pass env:SENHA --key-pass env:SENHA --out MilhoGestor.apk MilhoGestor-sem-assinatura.apk
-          "$ferramentas/apksigner" verify --verbose --print-certs MilhoGestor.apk | tee assinatura.txt
-          grep -Fq 'certificate SHA-256 digest: 6fe03bf0a2695e7f1f2e0173b6d7de2729eb3c64c48725cab05d4f6d2f42e9ea' assinatura.txt
-          "$ferramentas/aapt2" dump badging MilhoGestor.apk > pacote.txt
-          grep -Fq "package: name='br.com.camsaudiovisual.milhogestor' versionCode='$((1000+NUMERO))' versionName='0.1.$NUMERO'" pacote.txt
-          sha256sum MilhoGestor.apk > MilhoGestor.apk.sha256
-      - name: Disponibilizar a nova versão
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          tag="v0.1.$NUMERO"
-          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
-            echo "Existe um envio mais recente na main."
-            exit 0
-          fi
-          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Versão já publicada."
-            exit 0
-          fi
-          gh release create "$tag" MilhoGestor.apk MilhoGestor.apk.sha256 -R "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "MilhoGestor $tag para Android" --latest \
-            --notes "Baixe **MilhoGestor.apk** e abra o arquivo. Da versão 0.1.10 em diante, o app se atualiza sozinho. Não desinstale a versão anterior. Android 8 ou superior com WebView atualizado. Os perfis sem conta ficam só no celular. Em Meu perfil, você pode baixar um backup com as fotos."

@@ -66,6 +66,27 @@ test("TST-DOM-40 venda em lote sai do saldo e entra pelo preço dela, sem contar
   assert.match(dependentes(d, "fazendas", "f1")!, /1 venda/)
 })
 
+test("Venda além da produção fica separada dos talhões e não infla o preço médio da safra", () => {
+  const d = {
+    ...base,
+    plantios: [plantio({ area_plantada_ha: 20 })], colheitas: [],
+    despesas: [despesa({ valor: 1000 })],
+    vendas: [venda({ sacas: 5000, preco_saca: 60 })],
+  }
+  const q = resumo(d, recorte)
+  perto(q.pontoDeEquilibrio, 1000 / 20 / 60)
+  assert.deepEqual([q.vendas, q.producaoEstimada, q.sacasExcedentes, q.receitaExcedente], [300_000, 2000, 3000, 180_000])
+  const talhoes = resultadoPorTalhao(d, recorte)
+  perto(talhoes.reduce((s, l) => s + l.receitaPorHa! * l.areaPlantada, 0) + q.receitaExcedente, q.receitaEstimada)
+  const outra = { ...base.fazendas[0], id: "f2" }
+  const semMisturar = resumo({
+    ...base, fazendas: [...base.fazendas, outra],
+    vendas: [venda({ fazenda_id: outra.id, sacas: 100, preco_saca: 70, situacao: "contrato" })],
+  }, { safraId: "s1", fazendaId: null })
+  assert.deepEqual([semMisturar.sacasExcedentes, semMisturar.receitaExcedente], [100, 7000])
+  perto(semMisturar.pontoDeEquilibrio, 120_000 / 40 / 60)
+})
+
 test("TST-DOM-26 ponto de equilíbrio é o custo por hectare dividido pelo preço médio", () => {
   perto(resumo(base, recorte).pontoDeEquilibrio, 120_000 / 40 / 60)
   assert.equal(resumo({ ...base, safras: [{ ...base.safras[0], preco_saca_previsto: null }] }, recorte).pontoDeEquilibrio, null)

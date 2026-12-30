@@ -40,7 +40,7 @@ def TST_E2E_119(p):
     conferir(texto(p), "Máxima de 32° e mínima de 21°", "Chuva provável em 3 dias, com 80% de chance.", "Open-Meteo")
     assert p.locator("main li").count() == 10
     quantos = len(pedidos)
-    ir(p, "/")
+    ir(p, "/painel")
     ir(p, "/tempo")
     ver(p, "Próximos dias")
     assert len(pedidos) == quantos, "não busca de novo em menos de meia hora"
@@ -56,7 +56,7 @@ def TST_E2E_119(p):
     p.reload()
     ver(p, "Esta é a última previsão guardada")
     expect(p.get_by_text("Boa hora para pulverizar")).to_have_count(0)
-    ir(p, "/")
+    ir(p, "/painel")
     ver(p, "Última previsão, buscada")
     email = p.email
     sair(p)
@@ -169,7 +169,7 @@ def TST_E2E_125(p):
     assert "latitude=-11.99&longitude=-55.54&" in pedidos[-1], pedidos[-1]
     ir(p, "/tempo")
     tocar(p, "Usar o município da fazenda")
-    ir(p, "/")
+    ir(p, "/painel")
     ver(p, "Vale, CE")
     expect(p.pergunta).to_have_count(0)
 

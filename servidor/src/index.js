@@ -3,6 +3,9 @@ import { agora, Conta, lerJson, resumo, UUID } from "./conta.js"
 import { emJson, Erro, json } from "./http.js"
 import { credenciais, entrarPorEmail, pedirMensagem } from "./email.js"
 
+import { auditar, conferirAutenticador } from "./seguranca.js"
+import { conferirVendas, notificacao } from "./cobranca.js"
+
 export { Conta }
 
 const VALIDADE = 3600
@@ -68,7 +71,12 @@ async function interno(env, id, acao, corpo) {
 
 const lerConta = (env, id) => env.DB.prepare("select id, email, criado_em, firebase_uid from contas where id = ?").bind(id).first()
 
-async function responderSessao(env, conta, { sessao, n }) {
+async function responderSessao(env, conta, { sessao, n, desafio }, login = false) {
+  if (desafio) {
+    const ticket = await selar(env, "mfa", { id: conta.id, desafio, exp: agora() + 300 })
+    return json({ error: "mfa_required", error_code: "mfa_required", ticket }, 401)
+  }
+  if (login && sessao) auditar("entrada", conta.id)
   if (!sessao) throw new Erro(400, "refresh_token_not_found", "Acesso vencido")
   const expires_at = agora() + VALIDADE
   const acesso = { sub: conta.id, email: conta.email, aud: "authenticated", role: "authenticated", session_id: sessao, exp: expires_at }
@@ -170,7 +178,7 @@ async function porEmail(env, corpo, acao) {
     return json({ ok: true })
   }
   const { conta, refresh } = await entrarPorEmail(env, dados)
-  return responderSessao(env, conta, await interno(env, conta.id, "email", { id: conta.id, refresh }))
+  return responderSessao(env, conta, await interno(env, conta.id, "email", { id: conta.id, refresh }), true)
 }
 
 async function mensagem(req, env, url) {
@@ -179,12 +187,23 @@ async function mensagem(req, env, url) {
 
 async function token(req, env, url) {
   const corpo = await lerJson(req)
+  if (url.searchParams.get("grant_type") === "mfa") {
+    const prova = await abrir(env, "mfa", corpo.ticket)
+    if (!prova || prova.exp <= agora()) throw new Erro(400, "desafio_expirado")
+    const conta = await lerConta(env, prova.id)
+    if (!conta) throw new Erro(400, "desafio_expirado")
+    const resultado = await interno(env, conta.id, "mfa", { desafio: prova.desafio, codigo: corpo.codigo })
+    if (resultado.erro === "limite_mfa") throw new Erro(429, "limite_mfa")
+    if (resultado.erro === "autenticador_indisponivel") throw new Erro(503, resultado.erro)
+    if (!resultado.sessao) throw new Erro(400, resultado.erro || "desafio_expirado")
+    return responderSessao(env, conta, resultado, true)
+  }
   if (url.searchParams.get("grant_type") === "password") return porEmail(env, corpo, "password")
   if (url.searchParams.get("grant_type") === "pkce") {
     const [id, codigo] = String(corpo.auth_code ?? "").split(".")
     const conta = UUID.test(id) && codigo ? await lerConta(env, id) : null
     if (!conta) throw new Erro(400, "flow_state_not_found", "Código inválido")
-    return responderSessao(env, conta, await interno(env, id, "trocar", { codigo, verificador: String(corpo.code_verifier ?? "") }))
+    return responderSessao(env, conta, await interno(env, id, "trocar", { codigo, verificador: String(corpo.code_verifier ?? "") }), true)
   }
   if (url.searchParams.get("grant_type") !== "refresh_token") throw new Erro(400, "unsupported_grant_type")
   const pedido = await abrir(env, "renovar", corpo.refresh_token)
@@ -196,6 +215,7 @@ async function token(req, env, url) {
 async function logout(req, env) {
   const { sub, session_id } = await lerAcesso(req, env)
   await interno(env, sub, "sair", { sessao: session_id })
+  auditar("saida", sub)
   return new Response(null, { status: 204 })
 }
 
@@ -205,10 +225,21 @@ async function saude(req, env, pronto) {
     await limitar(env.TENTATIVAS, "saude", ipDoPedido(req))
     if (!(env.SEGREDO?.length >= 32 && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.API_LIMITES?.limit && env.POR_CONTA?.limit && env.POR_EMAIL?.limit))
       throw new Erro(503, "indisponivel")
+    if (env.LOGIN_EMAIL === "sim" && !env.FIREBASE_API_KEY) throw new Erro(503, "indisponivel")
+    try {
+      await conferirVendas(env)
+    } catch {
+      throw new Erro(503, "indisponivel")
+    }
     const plano = await env.DB.prepare("select 1 as ok, exists(select firebase_uid from contas) from planos where id = 'basico'").first()
     if (!plano?.ok || !(await interno(env, "saude", "verificar", {})).ok) throw new Erro(503, "indisponivel")
   }
-  return json({ status: "ok", servico: "milhogestor" })
+  const resposta = json({ status: "ok", servico: "milhogestor" })
+  if (pronto && env.CHAVE_MFA !== undefined) {
+    await conferirAutenticador(env)
+    resposta.headers.set("x-milhogestor-mfa", "ok")
+  }
+  return resposta
 }
 
 const LOGIN = {
@@ -216,10 +247,34 @@ const LOGIN = {
   "POST signup": mensagem, "POST resend": mensagem, "POST recover": mensagem,
 }
 
+// Filtro local antes do banco e dos provedores. O webhook e o retorno do Google
+// têm validação própria e não dependem de uma origem do navegador.
+function filtrar(req, env, url) {
+  const caminho = url.pathname
+  if (url.href.length > 8192) throw new Erro(414, "url_longa")
+  if (!["GET", "POST", "DELETE", "PATCH", "OPTIONS"].includes(req.method)) throw new Erro(405, "metodo_invalido")
+  if (/^\/(rest|storage|auth)\/v1\//.test(caminho) && caminho !== "/auth/v1/callback") {
+    const origem = req.headers.get("origin")
+    if (origem && !env.ORIGENS?.includes(origem)) throw new Erro(403, "origem_invalida")
+    if (req.headers.has("x-http-method-override") || req.headers.has("x-method-override"))
+      throw new Erro(400, "metodo_invalido")
+    if (req.method !== "OPTIONS" && caminho.startsWith("/rest/v1/rpc/") &&
+        !/^\/rest\/v1\/rpc\/(autenticador|carimbos|comprar_produtor|excluir_minha_conta)$/.test(caminho))
+      throw new Erro(404, "PGRST202")
+    // A rotina de fotos já mede o fluxo durante o envio, inclusive sem Content-Length.
+    if (!caminho.startsWith("/storage/") && Number(req.headers.get("content-length")) > 200_000)
+      throw new Erro(413, "muito_grande")
+  }
+}
+
 async function atender(req, env, url) {
   const comprimento = Number(req.headers.get("content-length"))
   if (Number.isFinite(comprimento) && comprimento > 6 * 1024 * 1024) throw new Erro(413, "muito_grande")
   if (url.pathname === "/healthz" || url.pathname === "/readyz") return saude(req, env, url.pathname === "/readyz")
+  if (url.pathname === "/pagamentos/mp") {
+    await limitar(env.API_LIMITES, "pagamento", ipDoPedido(req))
+    return notificacao(req, env, url)
+  }
   if (url.pathname.startsWith("/auth/v1/")) {
     const nome = `${req.method} ${url.pathname.slice(9)}`
     const rota = Object.hasOwn(LOGIN, nome) ? LOGIN[nome] : null
@@ -235,10 +290,15 @@ async function atender(req, env, url) {
     }
     return rota(req, env, url)
   }
-  if (!/^\/(rest\/v1|storage\/v1\/object)\/./.test(url.pathname)) throw new Erro(404, "rota_desconhecida")
+  const android = url.pathname === "/android/download" || url.pathname === "/android/versao"
+  if (android && req.method !== "GET") throw new Erro(405, "metodo_invalido")
+  if (!android && !/^\/(rest\/v1|storage\/v1\/object)\/./.test(url.pathname)) throw new Erro(404, "rota_desconhecida")
   await limitar(env.API_LIMITES, "origem", ipDoPedido(req))
   const { sub, session_id } = await lerAcesso(req, env)
   await limitar(env.POR_CONTA, "conta", sub)
+  if (url.pathname === "/rest/v1/rpc/autenticador") await limitar(env.POR_CONTA, "autenticador", sub)
+  if (android) await limitar(env.POR_EMAIL, "android", sub)
+  if (url.pathname === "/rest/v1/rpc/comprar_produtor") await limitar(env.POR_EMAIL, "comprar", sub)
   if (url.pathname === "/rest/v1/rpc/excluir_minha_conta") await limitar(env.POR_EMAIL, "excluir", sub)
   // A conta confere a sessão: sem isso, o acesso ainda valeria até uma hora depois de sair.
   const pedido = new Request(req)
@@ -252,15 +312,14 @@ export default {
     const origem = req.headers.get("origin")
     const inicio = performance.now()
     let resposta
-    if (req.method === "OPTIONS") resposta = new Response(null, { status: 204 })
-    else
-      try {
-        resposta = await atender(req, env, url)
-      } catch (e) {
-        // Falha nossa responde 503: o app guarda a fila e a sessão e tenta depois. Um 4xx aqui descartaria as duas.
-        resposta = e instanceof Erro ? emJson(e) : url.pathname.startsWith("/auth/v1/") && req.method === "GET" ? pagina(503) : emJson(new Erro(503, "indisponivel", "Tente de novo em instantes"))
-        if (e instanceof Erro && e.code === "over_request_rate_limit") resposta.headers.set("retry-after", "60")
-      }
+    try {
+      filtrar(req, env, url)
+      resposta = req.method === "OPTIONS" ? new Response(null, { status: 204 }) : await atender(req, env, url)
+    } catch (e) {
+      // Falha nossa responde 503: o app guarda a fila e a sessão e tenta depois. Um 4xx aqui descartaria as duas.
+      resposta = e instanceof Erro ? emJson(e) : url.pathname.startsWith("/auth/v1/") && req.method === "GET" ? pagina(503) : emJson(new Erro(503, "indisponivel", "Tente de novo em instantes"))
+      if (e instanceof Erro && e.code === "over_request_rate_limit") resposta.headers.set("retry-after", "60")
+    }
     resposta = new Response(resposta.body, resposta)
     if (!resposta.headers.has("cache-control")) resposta.headers.set("cache-control", "no-store")
     if (resposta.status === 429) resposta.headers.set("retry-after", "60")
@@ -272,7 +331,7 @@ export default {
     if (url.protocol === "https:") resposta.headers.set("strict-transport-security", "max-age=31536000; includeSubDomains")
     const ms = Math.round(performance.now() - inicio)
     resposta.headers.set("server-timing", `app;dur=${ms}`)
-    const rota = /^\/(auth|storage|rest|healthz|readyz)\b/.exec(url.pathname)?.[1] ?? "outra"
+    const rota = /^\/(auth|storage|rest|healthz|readyz|pagamentos|android)\b/.exec(url.pathname)?.[1] ?? "outra"
     const log = JSON.stringify({ evento: "pedido", rota, status: resposta.status, ms })
     if (resposta.status >= 500) console.error(log)
     else if (resposta.status === 429 || ms >= 1500 || env.LOG_REQUESTS === "true") console.log(log)

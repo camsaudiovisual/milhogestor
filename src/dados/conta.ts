@@ -1,15 +1,17 @@
+import { guardarSimulacao } from "@/lib/simulacao"
 import { useSyncExternalStore } from "react"
 import { isAuthRetryableFetchError } from "@supabase/supabase-js"
-import { abrirArmazem, comTrava, fecharArmazem, lerEstado, sincronizar } from "./armazem"
+import { abrirExemploWeb, abrirArmazem, comTrava, fecharArmazem, lerEstado, sincronizar } from "./armazem"
 import { apagarBanco } from "./local"
 import { EXEMPLO, perfilLocal, PESSOAL } from "./android"
 import { ANDROID } from "@/lib/android"
+import { PLAY } from "@/lib/distribuicao"
 import { fecharTempo } from "./tempo"
-import { enderecoDe, navegar } from "@/lib/rotas"
+import { DEMO, enderecoDe, INICIO_APP, navegar } from "@/lib/rotas"
 import { comEmail, comGoogle, supabase, url } from "./supabase"
 
 /** Muda quando o texto da tela de privacidade mudar; fica gravada junto do aceite. */
-export const VERSAO_DOS_TERMOS = "2026-12-28"
+export const VERSAO_DOS_TERMOS = "2026-12-29"
 
 type Usuario = { id: string; email: string; porEmail?: boolean }
 type Conta = {
@@ -39,10 +41,14 @@ export const useConta = () =>
 
 function abrirConta(usuario: Usuario) {
   const anterior = conta.usuario
-  if (conta.situacao === "dentro" && anterior?.id === usuario.id) return
+  if (conta.situacao === "dentro" && anterior?.id === usuario.id) {
+    if (usuario.id === EXEMPLO.id && (!lerEstado().aberto || !lerEstado().dados.fazendas.length))
+      void abrirArmazem(usuario.id, true)
+    return
+  }
   // Entrou outra conta neste aparelho: a cópia da anterior só fica se ainda tiver algo para enviar.
   const { aberto, semArmazenamento, pendentes, fotosPendentes } = lerEstado()
-  if (anterior && !perfilLocal(anterior.id) && anterior.id !== usuario.id && aberto && !semArmazenamento && !pendentes.length && !fotosPendentes)
+  if (anterior && !perfilLocal(anterior.id) && anterior.id !== usuario.id && !perfilLocal(usuario.id) && aberto && !semArmazenamento && !pendentes.length && !fotosPendentes)
     void limparAparelho(anterior.id)
   localStorage.setItem(CHAVE, JSON.stringify(usuario))
   definir({ situacao: "dentro", usuario, falha: "" })
@@ -54,12 +60,19 @@ function abrirConta(usuario: Usuario) {
  * O login é conferido depois, na sincronização, e nunca apaga o que está guardado.
  */
 export function iniciarConta() {
+  if (DEMO) {
+    abrirExemploWeb()
+    definir({ situacao: "dentro", usuario: EXEMPLO })
+    return
+  }
   let salvo: Usuario | null = null
   try {
     const perfil = JSON.parse(localStorage.getItem(CHAVE) ?? "null")
     const local = [EXEMPLO, PESSOAL].find((p) => perfilLocal(p.id) && p.id === perfil?.id)
     // Com o Google ligado, abrir o app sem conta começa na tela de login. Recarregar a mesma aba mantém o perfil.
-    if (local) salvo = !comGoogle || sessionStorage.getItem(CHAVE) ? local : null
+    if (local) {
+      if (ANDROID && (!comGoogle || sessionStorage.getItem(CHAVE))) salvo = local
+    }
     else if (supabase && typeof perfil?.id === "string" && typeof perfil?.email === "string") salvo = perfil
   } catch {
     // A preferência de entrada não contém os registros. É seguro escolher o perfil outra vez.
@@ -76,12 +89,16 @@ export function iniciarConta() {
   supabase.auth.onAuthStateChange((evento, sessao) => {
     // Quem está em um perfil sem conta só sai dele quando termina um login.
     if (perfilLocal(conta.usuario?.id) && evento !== "SIGNED_IN") return
+    if (ANDROID && !PLAY) window.MilhoGestor?.sessaoAtualizacao(sessao?.access_token ?? "",
+      evento === "TOKEN_REFRESHED" && sessao?.user.id === conta.usuario?.id)
     if (sessao) {
       // Fora do callback: dentro dele, o supabase-js trava se for chamado de novo.
-      setTimeout(() => abrirConta({
-        id: sessao.user.id, email: sessao.user.email ?? "",
-        ...(sessao.user.app_metadata.provider === "email" && { porEmail: true }),
-      }))
+      setTimeout(() => {
+        abrirConta({
+          id: sessao.user.id, email: sessao.user.email ?? "",
+          ...(sessao.user.app_metadata.provider === "email" && { porEmail: true }),
+        })
+      })
     } else if (evento === "INITIAL_SESSION" && !salvo) definir({ situacao: "fora" })
   })
 
@@ -93,12 +110,28 @@ export function iniciarConta() {
   if (volta.has("error")) {
     definir({ falha: erroDeRetorno(volta) })
     history.replaceState(history.state, "", location.pathname)
-  } else if (volta.has("code"))
+  } else if (volta.has("code")) {
     // O supabase-js troca o código sozinho ao abrir, mas não avisa quando ele já não vale.
     void supabase.auth.getSession().then(({ data }) => {
-      history.replaceState(history.state, "", location.pathname)
-      if (!data.session) definir({ falha: FALHA_NA_VOLTA })
+      if (data.session) navegar(INICIO_APP, true)
+      else {
+        history.replaceState(history.state, "", location.pathname)
+        definir({ falha: FALHA_NA_VOLTA })
+      }
     })
+  }
+}
+
+export async function verificarAtualizacao() {
+  const app = window.MilhoGestor
+  if (!ANDROID || PLAY || !app) return
+  const id = conta.usuario?.id
+  if (!supabase || !id || perfilLocal(id)) return app.verificar()
+  const { data, error } = await supabase.auth.getSession()
+  if (id !== conta.usuario?.id) return
+  if (error) throw error
+  app.sessaoAtualizacao(data.session?.user.id === id ? data.session.access_token : "", true)
+  app.verificar()
 }
 
 export function abrirPerfilLocal(exemplo: boolean) {
@@ -148,7 +181,7 @@ export async function acessarPorEmail(acao: AcaoEmail, email: string, senha: str
   if (acao === "password") {
     const { data, error } = await supabase.auth.signInWithPassword({ email: dados.email, password: senha })
     if (!error) {
-      navegar("/", true)
+      navegar(INICIO_APP, true)
       if (conta.usuario?.id === data.user.id) void sincronizar({ baixar: true, entrou: true })
       return
     }
@@ -162,6 +195,7 @@ export async function acessarPorEmail(acao: AcaoEmail, email: string, senha: str
     if (resposta?.ok) return
     codigo = resposta?.status === 429 ? "over_request_rate_limit" : (await resposta?.json().catch(() => null))?.code
   }
+  if (codigo === "mfa_required") throw new Error("A verificação em duas etapas foi cancelada ou expirou. Entre de novo.")
   if (codigo === "email_not_confirmed") return "pendente"
   if (codigo === "identity_conflict") throw new Error("Este endereço já usa outra forma de entrada. Tente continuar com o Google.")
   if (codigo === "invalid_credentials") throw new Error("Confira o e-mail e a senha. Se criou a conta pelo Google, use o botão do Google.")
@@ -205,9 +239,12 @@ async function limparAparelho(userId: string) {
 
 /** Sai da conta e apaga deste aparelho tudo o que era dela. Um perfil sem conta só fecha, com os registros guardados. */
 export async function sair() {
+  if (DEMO) return navegar("/")
   const { usuario } = conta
   // Troca de tela junto com a saída: antes dela, o Início da conta apareceria por um instante, com a pergunta da localização.
   const fora = () => {
+    guardarSimulacao(null)
+    if (ANDROID && !PLAY) window.MilhoGestor?.sessaoAtualizacao("", false)
     navegar("/", true)
     window.MilhoGestor?.limparHistorico()
     definir({ situacao: "fora", usuario: null })
@@ -226,7 +263,8 @@ export async function sair() {
 }
 
 /** LGPD: apaga as fotos, a conta e, em cascata, todos os registros no servidor. */
-export async function excluirConta(id: string, senha?: string) {
+export async function excluirConta(id: string, senha?: string, codigo?: string) {
+  if (DEMO) throw new Error("A demonstração é somente para consulta.")
   if (perfilLocal(id)) {
     if (id !== conta.usuario?.id) throw new Error("O perfil aberto mudou.")
     fecharArmazem()
@@ -241,7 +279,7 @@ export async function excluirConta(id: string, senha?: string) {
   const pasta = supabase.storage.from("fotos")
   const excluir = async () => {
     await conferirConta(id)
-    return supabase.rpc("excluir_minha_conta", { conta_confirmada: id, ...(senha && { senha }) })
+    return supabase.rpc("excluir_minha_conta", { conta_confirmada: id, ...(codigo && { codigo }), ...(senha && { senha }) })
   }
   // A trava impede que uma sincronização mande foto nova no meio da exclusão.
   await comTrava(id, async () => {
@@ -258,6 +296,9 @@ export async function excluirConta(id: string, senha?: string) {
       }
       ;({ error } = await excluir())
     }
+    if (error?.code === "codigo_invalido") throw new Error("Digite um código novo do autenticador. Nada foi apagado.")
+    if (error?.code === "autenticador_indisponivel") throw new Error("O autenticador está indisponível. Nada foi apagado.")
+    if (error?.code === "limite_mfa") throw new Error("Aguarde cinco minutos e tente novamente.")
     if (error?.code === "invalid_credentials") throw new Error("Confira a senha da conta. Nada foi apagado.")
     if (error?.code === "over_request_rate_limit") throw new Error("Muitas tentativas. Espere alguns minutos e tente de novo.")
     if (error && senha) throw new Error("Não foi possível confirmar o fim da exclusão. Confira a conexão e tente de novo.")

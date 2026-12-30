@@ -17,12 +17,12 @@ const LOCAL = `http://localhost:${PORTA}`
 export const SERVIDOR = "https://milho.supabase.co"
 export const VOLTA = "br.com.camsaudiovisual.milhogestor://entrar"
 export const SEGREDO = "segredo-somente-dos-testes-0123456789"
-const ESQUEMA = (await Promise.all(["0001_inicial.sql", "0002_indices.sql", "0003_acesso_email.sql"].map((nome) => readFile(new URL(`migracoes/${nome}`, PASTA), "utf8")))).join("\n")
+const ESQUEMA = (await Promise.all(["0001_inicial.sql", "0002_indices.sql", "0003_acesso_email.sql", "0004_pedidos.sql", "0005_origem_compra.sql"].map((nome) => readFile(new URL(`migracoes/${nome}`, PASTA), "utf8")))).join("\n")
 const emulador = process.env.FIREBASE_AUTH_EMULATOR_HOST
 if (emulador && !/^127\.0\.0\.1:\d{1,5}$/.test(emulador)) throw new Error("Use o Firebase Auth Emulator em 127.0.0.1:PORTA.")
 const rede = globalThis.fetch
 const VARIAVEIS = {
-  SEGREDO, GOOGLE_CLIENT_ID: "cliente", GOOGLE_CLIENT_SECRET: "chave",
+  SEGREDO, CHAVE_MFA: "ab".repeat(32), GOOGLE_CLIENT_ID: "cliente", GOOGLE_CLIENT_SECRET: "chave",
   ...(emulador ? { FIREBASE_API_KEY: "demo-milhogestor" } : {}),
   RETORNOS: [VOLTA, "https://site.exemplo/app/", `${LOCAL}/`, `${LOCAL}/milhogestor/`], ORIGENS: ["https://site.exemplo", LOCAL],
 }
@@ -54,7 +54,21 @@ function d1(db) {
     first: async () => db.prepare(sql).get(...valores) ?? null,
     run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...valores).changes) } }),
   })
-  return { prepare: preparar, exec: async (sql) => void db.exec(sql) }
+  return {
+    prepare: preparar, exec: async (sql) => void db.exec(sql),
+    async batch(comandos) {
+      db.exec("begin")
+      try {
+        const resultados = []
+        for (const comando of comandos) resultados.push(await comando.run())
+        db.exec("commit")
+        return resultados
+      } catch (erro) {
+        db.exec("rollback")
+        throw erro
+      }
+    },
+  }
 }
 
 export function armazenamento() {
@@ -117,13 +131,20 @@ function comNode() {
   return { env, DB: env.DB, pedir: (caminho, opcoes) => servidor.fetch(new Request(SERVIDOR + caminho, opcoes), env), fechar() {} }
 }
 
-async function comMiniflare(pasta) {
+async function comMiniflare(pasta, { bindings = {}, r2Buckets = [] } = {}) {
   const { Miniflare, convertV4MiniflareOptions } = await import(pathToFileURL(join(pasta, "dist/src/index.js")))
   const mf = new Miniflare(convertV4MiniflareOptions({
-    modules: await Promise.all(["index.js", "conta.js", "http.js", "email.js"].map(async (nome) => ({ type: "ESModule", path: nome, contents: await readFile(new URL(`src/${nome}`, PASTA), "utf8") }))),
+    modules: [
+      ...await Promise.all(["index.js", "conta.js", "http.js", "email.js", "cobranca.js", "seguranca.js"].map(async (nome) => ({
+        type: "ESModule", path: nome, contents: await readFile(new URL(`src/${nome}`, PASTA), "utf8"),
+      }))),
+      { type: "ESModule", path: "otpauth", contents: await readFile(new URL("../node_modules/otpauth/dist/otpauth.esm.js", PASTA), "utf8") },
+    ],
     compatibilityDate: "2026-12-01",
     compatibilityFlags: ["fetch_redirect_error"],
-    bindings: VARIAVEIS,
+    host: "127.0.0.1",
+    bindings: { ...VARIAVEIS, ...bindings },
+    r2Buckets,
     durableObjects: { CONTAS: { className: "Conta", useSQLite: true } },
     d1Databases: ["DB"],
     ratelimits: {
@@ -134,11 +155,11 @@ async function comMiniflare(pasta) {
     },
     outboundService: googleDeMentira,
   }))
-  return { DB: await mf.getD1Database("DB"), pedir: (caminho, opcoes) => mf.dispatchFetch(SERVIDOR + caminho, { redirect: "manual", ...opcoes }), fechar: () => mf.dispose() }
+  return { DB: await mf.getD1Database("DB"), bucket: (nome) => mf.getR2Bucket(nome), pedir: (caminho, opcoes) => mf.dispatchFetch(SERVIDOR + caminho, { redirect: "manual", ...opcoes }), fechar: () => mf.dispose() }
 }
 
-export async function abrirNuvem() {
-  const nuvem = await (process.env.MINIFLARE ? comMiniflare(process.env.MINIFLARE) : comNode())
+export async function abrirNuvem(motor = process.env.MINIFLARE, opcoes) {
+  const nuvem = await (motor ? comMiniflare(motor, opcoes) : comNode())
   for (const comando of ESQUEMA.replace(/--.*$/gm, "").split(";").map((c) => c.trim()).filter(Boolean)) await nuvem.DB.prepare(comando).run()
   return nuvem
 }
@@ -173,15 +194,15 @@ async function entregar(url) {
 
 /** Entrega o app pronto e o servidor no mesmo endereço, só para este computador. */
 export function iniciarServidor(nuvem) {
-  http.createServer(async (req, res) => {
+  return http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`)
     const partes = []
     for await (const p of req) partes.push(p)
     try {
       const r = /^\/auth\/v1\/(authorize|google-de-teste)$/.test(url.pathname) ? await login(nuvem, url)
-        : /^\/(auth|rest|storage)\/v1\/|^\/(readyz|healthz)$/.test(url.pathname) ? await nuvem.pedir(url.pathname + url.search, {
+        : /^\/(auth|rest|storage)\/v1\/|^\/(readyz|healthz|pagamentos\/mp|android\/(download|versao))$/.test(url.pathname) ? await nuvem.pedir(url.pathname + url.search, {
             method: req.method, body: partes.length ? Buffer.concat(partes) : undefined,
-            headers: Object.fromEntries(Object.entries(req.headers).filter(([k]) => ["authorization", "content-type", "prefer", "origin", "access-control-request-headers"].includes(k))),
+            headers: Object.fromEntries(Object.entries(req.headers).filter(([k]) => ["authorization", "content-type", "prefer", "origin", "access-control-request-headers", "x-request-id", "x-signature"].includes(k))),
           })
         : await entregar(url)
       res.writeHead(r.status, Object.fromEntries(r.headers)).end(Buffer.from(await r.arrayBuffer()))
